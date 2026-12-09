@@ -16,7 +16,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p packages/core && tsc -p packages/ai && tsc -p packages/sources && npm run typecheck -w apps/web",
     "e2e": "playwright test",
-    "potluck": "node packages/cli/dist/potluck.js"
+    "potluck": "node packages/cli/dist/potluck.js",
+    "release": "bash scripts/release.sh"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

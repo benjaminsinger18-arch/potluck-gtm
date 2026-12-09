@@ -280,6 +280,12 @@ potluck lookalike accounts.csv --customers won.csv -o lookalike.csv
 
 Everything runs offline except bridge requests that you start from the app.
 
+### Releasing a new CLI version (maintainers)
+```sh
+npm run release -- 0.1.1
+```
+This sets the version, commits, tags `v0.1.1` and pushes. GitHub Actions (`.github/workflows/release.yml`) tests, builds and publishes to npm through trusted publishing: no token, no 2FA prompt. Pushing code without a tag only updates the website.
+
 ## 15. A weekly routine
 
 1. **Monday:** import new accounts, press Find info, then Save today.
