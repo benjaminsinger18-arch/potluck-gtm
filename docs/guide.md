@@ -41,6 +41,7 @@ You have three ways to run Potluck. All three are the same app.
 | Way | When to use it | How |
 |:---|:---|:---|
 | **Website** | Quickest. | Open https://potluck-gtm.vercel.app |
+| **As an app** | You want it in your dock or on your phone's home screen. | Open the website, then "Install" in the address bar (Chrome/Edge) or Share → "Add to Home Screen" (Safari). Same vault as the website. |
 | **On your computer** | You want the sources that need the local bridge (website scan, SEC EDGAR), or you want to work offline. | `npx potluck-gtm serve` (needs Node.js 20+) |
 | **Command line only** | You live in the terminal, or you want to script it. | `npx potluck-gtm --help` (see [section 14](#14-command-line)) |
 

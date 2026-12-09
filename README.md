@@ -1,6 +1,8 @@
 # Potluck
 
-**[Read the guide](docs/guide.md)**, or press **Tour** in the app.
+[![npm](https://img.shields.io/npm/v/potluck-gtm)](https://www.npmjs.com/package/potluck-gtm) [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+**Use it:** [in your browser](https://potluck-gtm.vercel.app) (nothing to install; install it as an app from the address bar) · on your computer: `npx potluck-gtm serve` · [read the guide](docs/guide.md)
 
 Free, open-source go-to-market for everyone: startups, engineering teams, small businesses, public-sector teams, college clubs and nonprofits.
 
