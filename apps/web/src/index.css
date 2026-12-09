@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/bricolage-grotesque";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, sans-serif;
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-mute: var(--mute);
+  --color-flesh: var(--flesh);
+  --color-flesh-2: var(--flesh-2);
+  --color-rind: var(--rind);
+  --color-rind-2: var(--rind-2);
+  --color-lime: var(--lime);
+  --color-seed: #1d1533;
+  --color-peach: var(--peach);
+  --color-grape: var(--grape);
+  --color-sky: var(--sky);
+  --color-zinc-100: var(--z100);
+  --color-zinc-200: var(--z200);
+  --color-zinc-300: var(--z300);
+  --color-zinc-400: var(--z400);
+  --color-zinc-500: var(--z500);
+  --color-zinc-600: var(--z600);
+  --color-zinc-700: var(--z700);
+  --color-zinc-800: var(--z800);
+  --animate-float: float 6s ease-in-out infinite;
+}
+
+/* Light is the default; dark is a setting. Tokens: page, paper, plum ink, melon, rind, lime highlighter. */
+:root {
+  color-scheme: light;
+  --ink: #f2f5ef;   /* page: faint rind-tinted off-white */
+  --ink-2: #ffffff; /* paper */
+  --ink-3: #e9eee5; /* sunken */
+  --line: #dde3d8;
+  --fg: #1d1533;    /* plum ink */
+  --mute: #6b6680;
+  --flesh: #e8264b; --flesh-2: #c81f40;
+  --rind: #12804f; --rind-2: #3f9a1f;
+  --lime: #d4f56e;
+  --peach: #c2620a; --grape: #6d3fd6; --sky: #0a6fb0;
+  --z100: #1d1533; --z200: #2a2242; --z300: #3e3657; --z400: #5c5574; --z500: #7f7a92; --z600: #a6a2b4; --z700: #d2d0da; --z800: #ebeaf0;
+}
+.dark {
+  color-scheme: dark;
+  --ink: #16131f; --ink-2: #1f1b2b; --ink-3: #282337; --line: #352f47;
+  --fg: #f6f4fb; --mute: #a39db6;
+  --flesh: #ff4d6b; --flesh-2: #ff8197;
+  --rind: #3ddc97; --rind-2: #a8e063;
+  --lime: #c9ec62;
+  --peach: #ffad4d; --grape: #a98bff; --sky: #5cc2ff;
+  --z100: #f6f4fb; --z200: #e7e4ef; --z300: #cfcadc; --z400: #a39db6; --z500: #7d7791; --z600: #5d5871; --z700: #3f3a52; --z800: #2c2840;
+}
+
+@keyframes float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+
+html, body, #root { height: 100%; }
+body { @apply bg-ink text-zinc-100 font-sans antialiased; font-feature-settings: "ss01"; }
+
+/* Panels are paper: solid, hairline border, no blur, no glow. */
+.glass { @apply bg-ink-2 border border-line; }
+
+/* The highlighter: things a human must check before sending. */
+.mark { color: #1d1533; background: linear-gradient(transparent 12%, var(--lime) 12%, var(--lime) 88%, transparent 88%); border-radius: 3px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+::selection { background: color-mix(in srgb, var(--lime) 80%, transparent); color: var(--fg); }
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+input[type="range"] { accent-color: var(--flesh); }
+:focus-visible { outline: 2px solid var(--flesh); outline-offset: 2px; border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

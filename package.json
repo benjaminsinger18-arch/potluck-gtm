@@ -1,0 +1,24 @@
+{
+  "name": "potluck-gtm-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/ai",
+    "packages/sources",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/web",
+    "build": "npm run build -w @potluck/web",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/core && tsc -p packages/ai && tsc -p packages/sources && npm run typecheck -w apps/web",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "typescript": "~5.9",
+    "vitest": "^4",
+    "yaml": "^2.9.1"
+  }
+}

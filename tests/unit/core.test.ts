@@ -1,0 +1,210 @@
+import { describe, expect, it } from "vitest";
+import {
+  accountsFromCsv, accountsFromDomains, applyLookalike, buildMatcher, computeLift, dedupe, diffConfig, diffSnapshots,
+  draftFor, exportVault, getPack, importVault, nextBatch, norm, parseCsv, rootDomain, scoreAll, shield, toCsv, toEml, unshield,
+  type Account, type ScoringConfig,
+} from "@potluck/core";
+
+const cfg: ScoringConfig = {
+  name: "t", tiers: { A: 60, B: 40 },
+  rules: [
+    { id: "size", label: "Size", field: "employees", op: "between", value: [50, 1000], points: 40 },
+    { id: "hiring", label: "Hiring", field: "jobs", op: "listCount", value: 1, points: 25 },
+    { id: "us", label: "US", field: "country", op: "in", value: ["us"], points: 10 },
+    { id: "free", label: "Free mail", field: "domain", op: "eq", value: "gmail.com", points: -50 },
+  ],
+  overrides: [{ tier: "ENTERPRISE", label: "huge", rule: { field: "employees", op: "gte", value: 10000 } }],
+};
+
+const acct = (id: string, name: string, fields: Account["fields"], lists?: Account["lists"]): Account => ({ id, name, domain: id, fields, lists });
+
+describe("scoring", () => {
+  const accounts = [
+    acct("alpha.com", "Alpha", { employees: 200, country: "US" }, { jobs: ["SRE"] }),
+    acct("beta.com", "Beta", { employees: 200 }),
+    acct("gamma.com", "Gamma", { employees: 20 }),
+    acct("mega.com", "Mega", { employees: 50000 }),
+    acct("cust.com", "Customer Robotics Inc", { employees: 200 }),
+    acct("maybe.io", "Customer Robotics Labs", { employees: 200 }),
+    acct("nope.com", "Nope", { employees: 200 }),
+  ];
+  const scored = scoreAll(accounts, cfg, {
+    customers: [{ name: "Customer Robotics, Inc.", domain: "cust.com" }],
+    excludes: [{ name: "Nope LLC" }],
+  });
+  const by = (id: string) => scored.find((s) => s.account.id === id)!;
+
+  it("assigns tiers from points", () => {
+    expect(by("alpha.com")).toMatchObject({ score: 75, tier: "A" });
+    expect(by("beta.com")).toMatchObject({ score: 40, tier: "B" });
+    expect(by("gamma.com")).toMatchObject({ score: 0, tier: "C" });
+  });
+  it("explains every point", () => {
+    expect(by("alpha.com").why).toEqual(["+40 Size", "+25 Hiring", "+10 US"]);
+  });
+  it("applies overrides, customers and exclusions", () => {
+    expect(by("mega.com").tier).toBe("ENTERPRISE");
+    expect(by("cust.com").tier).toBe("CUSTOMER");
+    expect(by("maybe.io").tier).toBe("CHECK");
+    expect(by("nope.com").tier).toBe("EXCLUDED");
+  });
+  it("sorts deterministically", () => {
+    const again = scoreAll([...accounts].reverse(), cfg, { customers: [{ name: "Customer Robotics, Inc.", domain: "cust.com" }], excludes: [{ name: "Nope LLC" }] });
+    expect(again.map((s) => s.account.id)).toEqual(scored.map((s) => s.account.id));
+    expect(scored[0]!.account.id).toBe("alpha.com");
+  });
+  it("logs weight changes with a date", () => {
+    const after = { ...cfg, rules: cfg.rules.map((r) => (r.id === "size" ? { ...r, points: 30 } : r)), tiers: { A: 70, B: 40 } };
+    expect(diffConfig(cfg, after, "2026-12-08")).toEqual([
+      { at: "2026-12-08", kind: "weight", text: '"Size": 40 → 30' },
+      { at: "2026-12-08", kind: "weight", text: "Tier cutoffs A≥70, B≥40 (were A≥60, B≥40)" },
+    ]);
+  });
+  it("ships packs that score", () => {
+    const p = getPack("generic-b2b");
+    expect(scoreAll([acct("x.com", "X", { employees: 300, industry: "software" })], p.scoring)[0]!.tier).toBe("B");
+  });
+});
+
+describe("matching", () => {
+  it("normalizes legal suffixes and AS numbers", () => {
+    expect(norm("ACME Networks, Inc. (AS12345)")).toBe("acme networks");
+    expect(norm("Café Holdings GmbH")).toBe("cafe");
+  });
+  it("finds root domains", () => {
+    expect(rootDomain("https://www.shop.acme.co.uk/path")).toBe("acme.co.uk");
+    expect(rootDomain("WWW.Acme.com")).toBe("acme.com");
+  });
+  it("matches exact, likely and not at all", () => {
+    const m = buildMatcher([{ name: "Blue Harbor Systems / BHS" }, { name: "Acme", domain: "acme.com" }]);
+    expect(m("Blue Harbor Systems LLC")?.kind).toBe("exact");
+    expect(m("Totally Different", "acme.com")?.kind).toBe("exact");
+    expect(m("Blue Harbor Cloud")?.kind).toBe("likely");
+    expect(m("Harbor Freight")).toBeNull();
+  });
+});
+
+describe("csv", () => {
+  it("parses quotes, commas, newlines and BOM", () => {
+    expect(parseCsv('﻿a,b\n"x, y","he said ""hi"""\r\n"multi\nline",2\n')).toEqual([["a", "b"], ["x, y", 'he said "hi"'], ["multi\nline", "2"]]);
+  });
+  it("detects semicolons", () => {
+    expect(parseCsv("a;b\n1;2")).toEqual([["a", "b"], ["1", "2"]]);
+  });
+  it("blocks formula injection on export", () => {
+    expect(toCsv([["=HYPERLINK(\"x\")", "+1", "ok"]])).toBe("\"'=HYPERLINK(\"\"x\"\")\",'+1,ok\n");
+  });
+  it("imports accounts with guessed columns", () => {
+    const { accounts, columns } = accountsFromCsv("Company Name,Website,Employees\nAcme,https://www.acme.com/,1,200\nBeta,beta.io,50");
+    expect(columns).toEqual({ name: 0, domain: 1 });
+    expect(accounts[1]).toMatchObject({ id: "beta.io", name: "Beta", fields: { Employees: 50 } });
+  });
+  it("dedupes by domain and keeps fields", () => {
+    const d = dedupe([acct("a.com", "A", { x: 1 }), { id: "a2", name: "A Inc", domain: "www.a.com", fields: { y: 2 } }]);
+    expect(d).toHaveLength(1);
+    expect(d[0]!.fields).toEqual({ x: 1, y: 2 });
+  });
+  it("turns pasted domains into accounts", () => {
+    expect(accountsFromDomains("https://acme.com, beta.io\nnot a domain").map((a) => a.id)).toEqual(["acme.com", "beta.io"]);
+  });
+});
+
+describe("lookalike", () => {
+  it("computes lift and blends", () => {
+    const defs = [{ field: "industry" }];
+    const customers = [1, 2, 3, 4].map((i) => acct(`c${i}`, `C${i}`, { industry: "saas" }));
+    const others = [1, 2, 3, 4, 5, 6].map((i) => acct(`o${i}`, `O${i}`, { industry: i < 5 ? "retail" : "saas" }));
+    const lifts = computeLift(customers, others, defs);
+    expect(lifts[0]!.feature).toBe("industry=saas");
+    expect(lifts[0]!.lift).toBeGreaterThan(0);
+    const scored = scoreAll(others, cfg);
+    const blended = applyLookalike(scored, lifts, defs);
+    const saas = blended.find((s) => s.account.id === "o5")!;
+    const retail = blended.find((s) => s.account.id === "o1")!;
+    expect(saas.lookalikePct!).toBeGreaterThan(retail.lookalikePct!);
+    expect(saas.blend).toBe(saas.score + Math.round((saas.lookalikePct! - 50) * 0.4));
+  });
+});
+
+describe("signals", () => {
+  it("diffs snapshots into events", () => {
+    const prev = [acct("a", "A", { ports: 2, stage: "seed" }, { jobs: ["SRE"] }), acct("gone", "Gone", {})];
+    const next = [acct("a", "A", { ports: 4, stage: "series a" }, { jobs: ["SRE", "AE"] }), acct("new", "New", {})];
+    const ev = diffSnapshots(prev, next, "2026-12-08");
+    expect(ev.map((e) => `${e.accountId}:${e.kind}:${e.detail}`)).toEqual([
+      "a:changed:stage: seed → series a",
+      "a:increased:ports: 2 → 4",
+      "a:list_added:New jobs: AE",
+      "gone:removed:Account disappeared (acquired? renamed?)",
+      "new:new_account:New account appeared",
+    ]);
+  });
+});
+
+describe("drafts", () => {
+  const p = { company: "Potluck", product: "Potluck", valueProp: "finds buyers", senderName: "Sam", postalAddress: "", optOutLine: "", euWarning: true };
+  it("renders, flags missing facts and adds a compliance footer", () => {
+    const s = scoreAll([acct("alpha.com", "Alpha", { employees: 200 }, { jobs: ["SRE", "AE"] })], cfg)[0]!;
+    const d = draftFor(s, getPack("generic-b2b").templates, p);
+    expect(d.templateId).toBe("hiring");
+    expect(d.subject).toBe("Alpha is hiring: SRE, AE");
+    expect(d.body).toContain("[hypothesis: the pain this role exists to fix]");
+    expect(d.body).toContain("[verify: postal address]");
+    expect(d.flags).toEqual(expect.arrayContaining(["missing-postal-address", "eu-check-lawful-basis"]));
+  });
+  it("never targets technical-only contacts", () => {
+    const a = { ...acct("n.com", "N", {}), contacts: [{ email: "noc@n.com", kind: "technical" as const }] };
+    const d = draftFor(scoreAll([a], cfg)[0]!, getPack("generic-b2b").templates, p);
+    expect(d.flags.some((f) => f.startsWith("only-technical"))).toBe(true);
+  });
+  it("picks a batch: tiers A then B, one per domain, skips drafted, capped", () => {
+    const list = scoreAll([
+      acct("a.com", "A", { employees: 100 }, { jobs: ["x"] }), acct("b.com", "B", { employees: 100 }),
+      acct("c.com", "C", { employees: 100 }, { jobs: ["x"] }), acct("d.com", "D", {}),
+    ], cfg);
+    expect(nextBatch(list, new Set(["a.com"]), 2).map((s) => s.account.id)).toEqual(["c.com", "b.com"]);
+  });
+  it("writes unsent .eml files", () => {
+    const eml = toEml({ accountId: "a", accountName: "A", templateId: "t", step: 1, subject: "Héllo", body: "Hi", flags: [] });
+    expect(eml).toContain("X-Unsent: 1");
+    expect(eml).toContain("Subject: =?UTF-8?B?");
+  });
+});
+
+describe("privacy", () => {
+  it("shields and restores PII", () => {
+    const src = "Email jane.doe@acme.com or call +1 415-555-0132. Jane Doe at Acme says hi.";
+    const s = shield(src, { names: ["Jane Doe"], companies: ["Acme"] });
+    expect(s.text).not.toMatch(/jane\.doe|555|Jane Doe|Acme/);
+    expect(s.counts).toMatchObject({ EMAIL: 1, PHONE: 1, PERSON: 1, COMPANY: 1 });
+    expect(unshield(s.text, s.map)).toBe(src);
+  });
+  it("round-trips an encrypted vault and rejects a wrong passphrase", async () => {
+    const v = await exportVault("correct horse battery staple", { secret: [1, 2, 3] });
+    expect(JSON.stringify(v)).not.toContain("secret");
+    expect(await importVault("correct horse battery staple", v)).toEqual({ secret: [1, 2, 3] });
+    await expect(importVault("wrong", v)).rejects.toThrow();
+  }, 20000);
+});
+
+import { render as renderTpl } from "@potluck/core";
+it("empty profile values become [verify] instead of blank", () => {
+  const r = renderTpl("{{product}} {{valueProp}}.", { id: "a", name: "A", fields: {} }, { product: "", valueProp: "" });
+  expect(r.text).toBe("[verify: product] [verify: valueProp].");
+  expect(r.missing).toEqual(["product", "valueProp"]);
+});
+
+import { PACKS as ALL_PACKS, scoreAll as scoreAllPacks } from "@potluck/core";
+describe("packs", () => {
+  it("every pack has unique id, rules and sane tiers", () => {
+    const ids = new Set(ALL_PACKS.map((p) => p.id));
+    expect(ids.size).toBe(ALL_PACKS.length);
+    expect(ALL_PACKS.length).toBeGreaterThanOrEqual(19);
+    for (const p of ALL_PACKS) {
+      expect(p.scoring.rules.length).toBeGreaterThan(3);
+      expect(p.scoring.tiers.A).toBeGreaterThan(p.scoring.tiers.B);
+      expect(p.templates.length).toBeGreaterThan(0);
+      expect(() => scoreAllPacks([{ id: "x", name: "X", fields: { employees: 100 } }], p.scoring)).not.toThrow();
+    }
+  });
+});
