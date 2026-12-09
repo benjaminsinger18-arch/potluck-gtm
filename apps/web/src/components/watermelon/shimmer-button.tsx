@@ -6,7 +6,7 @@ type Variant = "melon" | "ghost" | "rind" | "danger";
 interface Props extends HTMLMotionProps<"button"> { variant?: Variant; size?: "sm" | "md" | "lg" }
 
 const styles: Record<Variant, string> = {
-  melon: "bg-flesh text-white hover:bg-flesh-2",
+  melon: "bg-rind text-white hover:brightness-110",
   rind: "bg-rind text-white",
   ghost: "bg-ink-2 text-zinc-100 border border-line hover:border-zinc-500",
   danger: "bg-flesh/10 text-flesh border border-flesh/40 hover:bg-flesh/15",

@@ -37,8 +37,8 @@ export function CommandPalette({ items }: { items: CommandItem[] }) {
             transition={{ type: "tween", ease: "easeOut", duration: 0.16 }}
             className="glass relative w-full max-w-xl overflow-hidden rounded-2xl">
             <div className="flex items-center gap-3 border-b border-line px-4 py-3.5">
-              <Search size={18} className="text-flesh" />
-              <input ref={ref} value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} placeholder="Jump anywhere, run anything…"
+              <Search size={18} className="text-rind" />
+              <input ref={ref} value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} placeholder="Search"
                 onKeyDown={(e) => {
                   if (e.key === "ArrowDown") { e.preventDefault(); setI((v) => (v + 1) % Math.max(list.length, 1)); }
                   if (e.key === "ArrowUp") { e.preventDefault(); setI((v) => (v - 1 + list.length) % Math.max(list.length, 1)); }
@@ -54,11 +54,11 @@ export function CommandPalette({ items }: { items: CommandItem[] }) {
                     const idx = list.indexOf(x);
                     return (
                       <button key={x.id} onMouseEnter={() => setI(idx)} onClick={() => run(x)}
-                        className={cn("relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm", idx === i ? "text-zinc-100" : "text-zinc-400")}>
-                        {idx === i && <motion.div layoutId="cmd-active" className="absolute inset-0 rounded-xl bg-gradient-to-r from-flesh/20 to-transparent" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                        className={cn("relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm", idx === i ? "text-seed" : "text-zinc-400")}>
+                        {idx === i && <motion.div layoutId="cmd-active" className="absolute inset-0 rounded-xl bg-lime" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
                         <span className="relative">{x.icon}</span>
                         <span className="relative flex-1">{x.title}</span>
-                        {x.hint && <span className="relative text-xs text-mute">{x.hint}</span>}
+                        
                       </button>
                     );
                   })}

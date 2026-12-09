@@ -21,7 +21,7 @@ export function Signals() {
   const snapshot = () => {
     update((w) => ({ ...w, snapshots: [...w.snapshots.slice(-2), { at: new Date().toISOString(), accounts: structuredClone(w.accounts) }] }));
     note(`Snapshot taken of ${ws.accounts.length} accounts`);
-    toast("Snapshot saved. Enrich again later, then compare.");
+    toast("Snapshot saved");
   };
   const compare = () => {
     if (!last) return;
@@ -38,21 +38,21 @@ export function Signals() {
 
   return (
     <div>
-      <SectionTitle title="Signals" sub="Potluck compares snapshots of your accounts and turns every change into a trigger: new roles, new tools, growth, launches."
+      <SectionTitle title="Signals"
         right={<div className="flex gap-2">
           <ShimmerButton variant="ghost" onClick={snapshot} disabled={!ws.accounts.length}><Camera size={16} /> Snapshot</ShimmerButton>
           <ShimmerButton onClick={compare} disabled={!last}><GitCompare size={16} /> Compare now</ShimmerButton>
         </div>} />
       <Card className="mb-6">
         <ol className="grid gap-4 text-sm md:grid-cols-3">
-          {[["Snapshot", `Saves today's view.${last ? ` Last: ${last.at.slice(0, 10)}` : ""}`], ["Enrich later", "Run Enrich again in a few days or weeks."], ["Compare", "Every difference becomes a dated signal."]].map(([t, d], i) => (
-            <li key={t} className="flex gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-flesh to-peach font-display font-bold text-zinc-100">{i + 1}</span><div><div className="font-semibold">{t}</div><div className="text-mute">{d}</div></div></li>
+          {[["Snapshot", `Last: ${last ? last.at.slice(0, 10) : "never"}`], ["Enrich later", ""], ["Compare", ""]].map(([t, d], i) => (
+            <li key={t} className="flex gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-rind font-display font-bold text-white">{i + 1}</span><div><div className="font-semibold">{t}</div><div className="text-mute">{d}</div></div></li>
           ))}
         </ol>
       </Card>
       <FluidTabs layoutId="sig-tabs" active={tab} onChange={setTab} tabs={[{ id: "hot", label: `🔥 Act now ${hot.length}` }, { id: "all", label: `All ${ws.events.length}` }]} className="mb-4" />
       {list.length === 0 ? (
-        <Empty icon="📡" title={tab === "hot" ? "No undrafted triggers on A/B accounts" : "No signals yet"}>Take a snapshot, enrich again later, then compare.</Empty>
+        <Empty icon="📡" title={tab === "hot" ? "No triggers" : "No signals yet"} />
       ) : (
         <div className="space-y-2">
           {list.slice(0, 200).map((e, i) => {

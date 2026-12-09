@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Sparkles, Upload, Info } from "lucide-react";
+import { Sparkles, Upload } from "lucide-react";
 import { accountsFromCsv, accountsFromDomains, computeLift, dedupe, type FeatureDef } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { Card, Chip, Empty, Label, SectionTitle, Switch, Textarea } from "@/components/ui";
@@ -57,20 +57,20 @@ export function Lookalike() {
 
   return (
     <div>
-      <SectionTitle title="Lookalike lab" sub="Show Potluck who already bought. It learns which traits over-index among your customers and blends that into every score." />
+      <SectionTitle title="Lookalike lab" />
       <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         <div className="space-y-6">
           <Card>
             <h2 className="mb-1 font-display font-bold">1 · Your won customers <Chip className="ml-1">{ws.customers.length}</Chip></h2>
-            <p className="mb-3 text-sm text-mute">Paste domains (one per line) or a CSV with company + domain columns. Customers are never drafted.</p>
+            
             <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={"customer-one.com\ncustomer-two.io"} />
             <ShimmerButton className="mt-3" variant="ghost" onClick={addCustomers} disabled={!text.trim()}><Upload size={16} /> Add customers</ShimmerButton>
           </Card>
           <Card>
             <h2 className="mb-1 font-display font-bold">2 · Traits to compare</h2>
-            <p className="mb-3 text-sm text-mute">Numbers are bucketed automatically.</p>
+            
             <div className="space-y-2">
-              {candidates.length === 0 && <p className="text-sm text-mute">Import or enrich accounts first.</p>}
+              {candidates.length === 0 && <p className="text-sm text-mute">No traits</p>}
               {candidates.map((d) => (
                 <div key={d.field} className="flex items-center justify-between gap-3 text-sm">
                   <span>{d.field} <span className="text-xs text-mute">{d.list ? "(list)" : d.buckets ? `(buckets ${d.buckets.join(" / ")})` : ""}</span></span>
@@ -82,26 +82,26 @@ export function Lookalike() {
           <Card>
             <Label hint={`${Math.round(ws.lookalike.weight * 100)}%`}>Blend weight</Label>
             <input type="range" min={0} max={1} step={0.05} value={ws.lookalike.weight} onChange={(e) => update((w) => ({ ...w, lookalike: { ...w.lookalike, weight: Number(e.target.value) } }))} className="w-full" aria-label="Blend weight" />
-            <p className="mt-2 text-xs text-mute">blend = score + (lookalike percentile − 50) × weight</p>
+            
             <ShimmerButton className="mt-4 w-full" onClick={run} disabled={customers.length < 2 || !ws.lookalike.defs.length}><Sparkles size={16} /> Learn from {customers.length} customers</ShimmerButton>
           </Card>
         </div>
         <Card>
           <h2 className="mb-3 font-display text-lg font-bold">What your buyers have in common</h2>
-          {ws.lookalike.lifts.length === 0 ? <Empty icon="🔬" title="Nothing learned yet">Add at least 2 customers that are in your account list, pick traits, then hit Learn.</Empty> : (
+          {ws.lookalike.lifts.length === 0 ? <Empty icon="🔬" title="Nothing learned yet" /> : (
             <>
               <div className="h-96">
                 <ResponsiveContainer>
                   <BarChart data={chart} layout="vertical" margin={{ left: 20, right: 10 }}>
-                    <XAxis type="number" stroke="#8a849c" fontSize={11} tickLine={false} axisLine={false} />
-                    <YAxis type="category" dataKey="feature" stroke="#8a849c" fontSize={11} width={150} tickLine={false} axisLine={false} />
+                    <XAxis type="number" stroke="var(--mute)" fontSize={11} tickLine={false} axisLine={false} />
+                    <YAxis type="category" dataKey="feature" stroke="var(--mute)" fontSize={11} width={150} tickLine={false} axisLine={false} />
                     <Tooltip cursor={{ fill: "rgba(127,127,127,0.08)" }} contentStyle={{ background: "var(--ink-2)", border: "1px solid var(--line)", color: "var(--fg)", borderRadius: 12, fontSize: 12 }}
                       formatter={(v, _n, p) => [`${v} (customers ${(p.payload as { customers: number }).customers}, others ${(p.payload as { others: number }).others})`, "log-lift"]} />
-                    <Bar dataKey="lift" radius={[0, 6, 6, 0]} animationDuration={900}>{chart.map((l) => <Cell key={l.feature} fill={l.lift >= 0 ? "#12a866" : "#e8264b"} />)}</Bar>
+                    <Bar dataKey="lift" radius={[0, 6, 6, 0]} animationDuration={900}>{chart.map((l) => <Cell key={l.feature} fill={l.lift >= 0 ? "#0b7d47" : "#c8323b"} />)}</Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <p className="mt-4 flex gap-2 rounded-xl border border-peach/30 bg-peach/5 p-3 text-xs text-zinc-300"><Info size={16} className="shrink-0 text-peach" /> This shows who <b>bought</b>, not who replies to cold email. Treat it as a tiebreaker, not gospel.</p>
+              
             </>
           )}
         </Card>

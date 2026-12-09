@@ -32,7 +32,7 @@ export function Playbook() {
 
   return (
     <div>
-      <SectionTitle title="Playbook" sub="Your ICP, every decision with its date, and open items. Export it as Markdown for Obsidian or Notion."
+      <SectionTitle title="Playbook"
         right={<ShimmerButton variant="ghost" onClick={() => download(`potluck-playbook-${today()}.md`, playbookMarkdown({ title: `${ws.profile.company || "Potluck"} GTM playbook`, icp: ws.icp, scored, log: ws.log }), "text/markdown")}><Download size={16} /> Markdown</ShimmerButton>} />
       {(() => {
         const p = getPack(ws.packId);
@@ -86,7 +86,7 @@ export function Playbook() {
             <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="rounded-xl border border-line bg-ink/70 px-2 text-sm" aria-label="Kind">
               <option value="decision">Decision</option><option value="open">Open item</option><option value="note">Note</option>
             </select>
-            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="We're skipping agencies this quarter because…" />
+            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="" />
             <ShimmerButton type="submit" size="sm" variant="ghost" aria-label="Add"><Plus size={16} /></ShimmerButton>
           </form>
           <ul className="max-h-[460px] space-y-2 overflow-y-auto text-sm">
@@ -94,7 +94,7 @@ export function Playbook() {
               <li key={i} className="flex gap-3">
                 <span className="w-20 shrink-0 font-mono text-xs text-mute">{l.at}</span>
                 {l.kind === "open" ? <button onClick={() => toggleOpen(i)} className="grid h-4 w-4 shrink-0 translate-y-0.5 place-items-center rounded border border-peach" aria-label="Mark done"><Check size={10} className="opacity-0 hover:opacity-100" /></button> : null}
-                <span className={cn(l.kind === "weight" && "text-flesh-2", l.kind === "decision" && "text-zinc-100", l.kind === "note" && "text-zinc-400", l.kind === "open" && "text-peach")}>{l.text}</span>
+                <span className={cn(l.kind === "weight" && "text-peach", l.kind === "decision" && "text-zinc-100", l.kind === "note" && "text-zinc-400", l.kind === "open" && "text-peach")}>{l.text}</span>
               </li>
             ))}
             {!ws.log.length && <li className="text-mute">Nothing logged yet.</li>}

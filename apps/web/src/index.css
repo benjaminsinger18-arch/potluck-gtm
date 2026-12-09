@@ -18,7 +18,7 @@
   --color-rind: var(--rind);
   --color-rind-2: var(--rind-2);
   --color-lime: var(--lime);
-  --color-seed: #1d1533;
+  --color-seed: #0f2419;
   --color-peach: var(--peach);
   --color-grape: var(--grape);
   --color-sky: var(--sky);
@@ -33,30 +33,30 @@
   --animate-float: float 6s ease-in-out infinite;
 }
 
-/* Light is the default; dark is a setting. Tokens: page, paper, plum ink, melon, rind, lime highlighter. */
+/* St. Patrick's theme. Light is the default; dark is a setting. Tokens: clover page, paper, shamrock ink, emerald, gold. */
 :root {
   color-scheme: light;
-  --ink: #f2f5ef;   /* page: faint rind-tinted off-white */
+  --ink: #f1f7ef;   /* page: clover mist */
   --ink-2: #ffffff; /* paper */
-  --ink-3: #e9eee5; /* sunken */
-  --line: #dde3d8;
-  --fg: #1d1533;    /* plum ink */
-  --mute: #6b6680;
-  --flesh: #e8264b; --flesh-2: #c81f40;
-  --rind: #12804f; --rind-2: #3f9a1f;
-  --lime: #d4f56e;
-  --peach: #c2620a; --grape: #6d3fd6; --sky: #0a6fb0;
-  --z100: #1d1533; --z200: #2a2242; --z300: #3e3657; --z400: #5c5574; --z500: #7f7a92; --z600: #a6a2b4; --z700: #d2d0da; --z800: #ebeaf0;
+  --ink-3: #e6efe3; /* sunken */
+  --line: #d6e3d1;
+  --fg: #0f2419;    /* shamrock ink */
+  --mute: #5b6e61;
+  --flesh: #c8323b; --flesh-2: #a82831;      /* errors and destructive only */
+  --rind: #0b7d47; --rind-2: #3f9e3a;        /* emerald: primary + tier A */
+  --lime: #ffdd6b;                            /* gold highlighter */
+  --peach: #a86b00; --grape: #6b3fd0; --sky: #0a6aa8; /* gold text, rainbow accents */
+  --z100: #0f2419; --z200: #1b3326; --z300: #2f4638; --z400: #4c6255; --z500: #748a7c; --z600: #9fb2a5; --z700: #cfdcd2; --z800: #e8efe9;
 }
 .dark {
   color-scheme: dark;
-  --ink: #16131f; --ink-2: #1f1b2b; --ink-3: #282337; --line: #352f47;
-  --fg: #f6f4fb; --mute: #a39db6;
-  --flesh: #ff4d6b; --flesh-2: #ff8197;
-  --rind: #3ddc97; --rind-2: #a8e063;
-  --lime: #c9ec62;
-  --peach: #ffad4d; --grape: #a98bff; --sky: #5cc2ff;
-  --z100: #f6f4fb; --z200: #e7e4ef; --z300: #cfcadc; --z400: #a39db6; --z500: #7d7791; --z600: #5d5871; --z700: #3f3a52; --z800: #2c2840;
+  --ink: #0c1611; --ink-2: #132019; --ink-3: #1a2a21; --line: #26392d;
+  --fg: #eef7f0; --mute: #9bb0a2;
+  --flesh: #ff6b6b; --flesh-2: #ff9494;
+  --rind: #2fc27a; --rind-2: #8fd36a;
+  --lime: #f5c542;
+  --peach: #f5c542; --grape: #b49bff; --sky: #6cc6ff;
+  --z100: #eef7f0; --z200: #dbe8de; --z300: #c3d4c8; --z400: #9bb0a2; --z500: #768b7d; --z600: #586c5f; --z700: #39493f; --z800: #26332b;
 }
 
 @keyframes float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
@@ -68,12 +68,12 @@ body { @apply bg-ink text-zinc-100 font-sans antialiased; font-feature-settings:
 .glass { @apply bg-ink-2 border border-line; }
 
 /* The highlighter: things a human must check before sending. */
-.mark { color: #1d1533; background: linear-gradient(transparent 12%, var(--lime) 12%, var(--lime) 88%, transparent 88%); border-radius: 3px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.mark { color: #0f2419; background: linear-gradient(transparent 12%, var(--lime) 12%, var(--lime) 88%, transparent 88%); border-radius: 3px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
 ::selection { background: color-mix(in srgb, var(--lime) 80%, transparent); color: var(--fg); }
 * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-input[type="range"] { accent-color: var(--flesh); }
-:focus-visible { outline: 2px solid var(--flesh); outline-offset: 2px; border-radius: 6px; }
+input[type="range"] { accent-color: var(--rind); }
+:focus-visible { outline: 2px solid var(--rind); outline-offset: 2px; border-radius: 6px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

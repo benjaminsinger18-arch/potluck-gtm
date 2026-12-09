@@ -26,7 +26,7 @@ export function SectionTitle({ title, sub, right }: { title: ReactNode; sub?: Re
 
 const TIER: Record<string, string> = {
   A: "bg-rind/15 text-rind border-rind/40",
-  B: "bg-flesh/15 text-flesh-2 border-flesh/40",
+  B: "bg-peach/15 text-peach border-peach/40",
   C: "bg-ink-3 text-mute border-line",
   CUSTOMER: "bg-sky/15 text-sky border-sky/40",
   CHECK: "bg-peach/15 text-peach border-peach/40",
@@ -66,12 +66,12 @@ export function ScoreBar({ score, max = 100 }: { score: number; max?: number }) 
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-3">
       <motion.div layout initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }}
-        className={cn("h-full rounded-full", score >= 60 ? "bg-gradient-to-r from-rind to-rind-2" : score >= 40 ? "bg-gradient-to-r from-flesh to-peach" : "bg-zinc-600")} />
+        className={cn("h-full rounded-full", score >= 60 ? "bg-gradient-to-r from-rind to-rind-2" : score >= 40 ? "bg-gradient-to-r from-peach to-peach" : "bg-zinc-600")} />
     </div>
   );
 }
 
-const field = "w-full rounded-xl border border-line bg-ink-2 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 transition focus:border-flesh/60 focus:outline-none focus:ring-2 focus:ring-flesh/20";
+const field = "w-full rounded-xl border border-line bg-ink-2 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 transition focus:border-rind/60 focus:outline-none focus:ring-2 focus:ring-rind/20";
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input className={cn(field, className)} {...p} />;
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cn(field, "min-h-24 text-sm leading-relaxed", className)} {...p} />;
 export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cn(field, "appearance-none pr-8", className)} {...p} />;

@@ -16,53 +16,73 @@ import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { toast } from "@/components/watermelon/toast";
 
+/** Pick a sensible model from what the key can use: the preset default, else a fast/cheap one, else the first. */
+function pickModel(list: string[], preferred?: string, current?: string) {
+  if (current && list.includes(current)) return current;
+  if (preferred && list.includes(preferred)) return preferred;
+  for (const k of ["flash-lite", "flash", "mini", "haiku", "small", "8b"]) { const m = list.find((x) => x.includes(k)); if (m) return m; }
+  return list[0];
+}
+
 function AiTab() {
   const { ws, update, note } = useWs();
   const p = presetFor(ws.ai.kind);
   const [models, setModels] = useState<string[]>([]);
-  const [testing, setTesting] = useState(false);
+  const [state, setState] = useState<"idle" | "testing" | "ok" | "err">(ws.ai.verified ? "ok" : "idle");
+  const [err, setErr] = useState("");
   const set = (patch: Partial<Workspace["ai"]>) => update((w) => ({ ...w, ai: { ...w.ai, ...patch } }));
+  const needsSetup = !["none", "copy"].includes(ws.ai.kind);
+  const ready = !p.needsKey || (ws.ai.apiKey ?? "").length > 10;
 
   const test = async () => {
     const prov = createProvider(ws.ai);
     if (!prov) return;
-    setTesting(true);
+    setState("testing"); setErr("");
     try {
       const list = await withFeature(`ai:${ws.ai.kind}`, () => prov.models());
       setModels(list);
-      toast(`Connected. ${list.length} models available.`);
-    } catch (e) { toast(`Couldn't connect: ${(e as Error).message}`, "err"); }
-    finally { setTesting(false); }
+      set({ model: pickModel(list, p.defaultModel, ws.ai.model), verified: today() });
+      setState("ok");
+      toast("Saved");
+    } catch (e) { setErr((e as Error).message); setState("err"); set({ verified: undefined }); }
   };
+
+  // Test as soon as a key is pasted.
+  const keyRef = useRef(ws.ai.apiKey);
+  useEffect(() => {
+    if (keyRef.current === ws.ai.apiKey) return;
+    keyRef.current = ws.ai.apiKey;
+    setState("idle");
+    if (!ready) return;
+    const t = setTimeout(test, 700);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ws.ai.apiKey]);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
       <Card>
-        <Label>Provider</Label>
         <div className="grid gap-2 sm:grid-cols-2">
           {PRESETS.map((x) => (
-            <button key={x.kind} onClick={() => { set({ kind: x.kind, model: x.defaultModel, baseUrl: undefined }); setModels([]); note(`AI provider set to ${x.label}`, "decision"); }}
-              className={cn("rounded-xl border p-3 text-left text-sm transition", ws.ai.kind === x.kind ? "border-grape/60 bg-grape/10" : "border-line hover:border-white/20")}>
-              <div className="flex items-center justify-between font-semibold">{x.label}{x.local && <span className="text-[10px] font-bold text-rind">LOCAL</span>}</div>
-              <div className="text-xs text-mute">{x.blurb}</div>
+            <button key={x.kind} onClick={() => { if (x.kind === ws.ai.kind) return; set({ kind: x.kind, model: x.defaultModel, baseUrl: undefined, apiKey: undefined, verified: undefined }); setModels([]); setState("idle"); note(`AI provider set to ${x.label}`, "decision"); }}
+              className={cn("flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition", ws.ai.kind === x.kind ? "border-rind bg-rind/10 ring-1 ring-rind" : "border-line hover:border-zinc-500")}>
+              {x.label}{x.local && <span className="text-[11px] font-semibold text-rind">Local</span>}
             </button>
           ))}
         </div>
       </Card>
-      <Card>
-        <h2 className="mb-4 font-display text-lg font-bold">{p.label}</h2>
-        {ws.ai.kind === "none" && <p className="text-sm text-zinc-300">Rules and templates only. Drafts use merge fields and flag anything that needs checking. Nothing goes to any AI.</p>}
-        {ws.ai.kind === "copy" && <p className="text-sm text-zinc-300">Every AI button opens the exact prompt for you to paste into any chat app (free tiers work). You paste the answer back. No key needed.</p>}
-        {!["none", "copy"].includes(ws.ai.kind) && (
+      {needsSetup && (
+        <Card>
+          <h2 className="mb-4 font-display text-lg font-bold">{p.label}</h2>
           <div className="space-y-4">
             {(p.needsKey || ws.ai.kind === "custom") && (
               <div>
-                <Label hint={p.keyUrl ? <a href={p.keyUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-grape hover:underline">get a key <ExternalLink size={11} /></a> : undefined}>API key</Label>
-                <Input type="password" autoComplete="off" value={ws.ai.apiKey ?? ""} onChange={(e) => set({ apiKey: e.target.value })} placeholder="Stored encrypted in your vault" />
+                <Label hint={p.keyUrl ? <a href={p.keyUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-rind hover:underline">Get a key <ExternalLink size={11} /></a> : undefined}>API key</Label>
+                <Input type="password" autoComplete="off" value={ws.ai.apiKey ?? ""} onChange={(e) => set({ apiKey: e.target.value.trim(), verified: undefined })} />
               </div>
             )}
             {(ws.ai.kind === "custom" || p.local) && (
-              <div><Label hint={ws.ai.kind === "custom" ? "custom hosts need the CLI (npx potluck-gtm serve --allow host)" : undefined}>Base URL</Label><Input value={ws.ai.baseUrl ?? p.baseUrl ?? ""} onChange={(e) => set({ baseUrl: e.target.value })} placeholder="https://my-gateway.example/v1" /></div>
+              <div><Label>Base URL</Label><Input value={ws.ai.baseUrl ?? p.baseUrl ?? ""} onChange={(e) => set({ baseUrl: e.target.value, verified: undefined })} /></div>
             )}
             <div>
               <Label>Model</Label>
@@ -70,11 +90,14 @@ function AiTab() {
                 <Select value={ws.ai.model ?? ""} onChange={(e) => set({ model: e.target.value })}>{models.map((m) => <option key={m}>{m}</option>)}</Select>
               ) : <Input value={ws.ai.model ?? ""} onChange={(e) => set({ model: e.target.value })} placeholder={p.defaultModel ?? "model id"} />}
             </div>
-            <ShimmerButton variant="ghost" onClick={test} disabled={testing || (p.needsKey && !ws.ai.apiKey)}><RefreshCw size={15} className={cn(testing && "animate-spin")} /> Test & list models</ShimmerButton>
-            <p className="text-xs text-mute">Requests go straight from your browser to {p.hosts.join(", ") || "your URL"}. No Potluck server in between. The provider's own data policy applies.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <ShimmerButton onClick={test} disabled={state === "testing" || !ready}><RefreshCw size={15} className={cn(state === "testing" && "animate-spin")} /> Test & save</ShimmerButton>
+              {state === "ok" && <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-rind"><CheckCircle2 size={16} /> Connected and saved</span>}
+              {state === "err" && <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-flesh"><XCircle size={16} /> {err || "Couldn't connect"}</span>}
+            </div>
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
     </div>
   );
 }
@@ -93,7 +116,7 @@ function SourcesTab() {
         <Terminal className={bridge ? "text-rind" : "text-mute"} />
         <div className="flex-1 text-sm">
           <div className="font-semibold">Local bridge {bridge ? <span className="text-rind">connected</span> : <span className="text-mute">not running</span>}</div>
-          <div className="text-mute">Some sources can't be called from a browser. Run <code className="rounded bg-ink-3 px-1.5 py-0.5 text-zinc-200">npx potluck-gtm serve</code> and they run on your computer instead.</div>
+          
         </div>
       </Card>
       <div className="grid gap-3 md:grid-cols-2">
@@ -106,9 +129,9 @@ function SourcesTab() {
                 <span className="text-2xl">{s.emoji}</span>
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-2 font-semibold">{s.label} {s.browser ? <Chip className="border-rind/30 text-rind">in browser</Chip> : <Chip className="border-peach/30 text-peach">CLI bridge</Chip>}</div>
-                  <p className="mt-1 text-sm text-mute">{s.blurb}</p>
+                  
                   <p className="mt-2 text-xs text-zinc-400"><b className="text-zinc-300">Sends:</b> {s.sends}</p>
-                  <p className="text-xs text-mute">Hosts: {s.hosts.join(", ")}</p>
+                  
                 </div>
                 <Switch on={on} onChange={(v) => toggle(s.id, v)} label={s.label} />
               </div>
@@ -132,7 +155,7 @@ function PrivacyTab() {
         <Card>
           <h2 className="mb-4 flex items-center gap-2 font-display text-lg font-bold"><ShieldCheck className="text-rind" /> Protections</h2>
           <div className="space-y-4 text-sm">
-            <div className="flex items-start justify-between gap-4"><div><div className="font-semibold">PII shield for cloud AI</div><div className="text-mute">Swaps emails, phones, company and people names for tokens before a prompt leaves, and restores them in the answer.</div></div><Switch on={ws.piiShield} onChange={(v) => update((w) => ({ ...w, piiShield: v }))} label="PII shield" /></div>
+            <div className="flex items-start justify-between gap-4"><div><div className="font-semibold">PII shield for cloud AI</div></div><Switch on={ws.piiShield} onChange={(v) => update((w) => ({ ...w, piiShield: v }))} label="PII shield" /></div>
             <div><Label hint={`${ws.autoLockMin || "never"} min`}>Auto-lock when idle</Label><input type="range" min={0} max={120} step={5} value={ws.autoLockMin} onChange={(e) => update((w) => ({ ...w, autoLockMin: Number(e.target.value) }))} className="w-full" aria-label="Auto-lock minutes" /></div>
             <ul className="space-y-1.5 text-zinc-300">
               <li>✅ AES-256-GCM vault, key derived with PBKDF2 (600k rounds)</li>
@@ -145,17 +168,17 @@ function PrivacyTab() {
         </Card>
         <Card>
           <h2 className="mb-2 font-display font-bold">Allowed right now</h2>
-          <div className="flex flex-wrap gap-1.5">{allowedHosts(ws).map((h) => <Chip key={h} className="border-rind/30">{h}</Chip>)}{!allowedHosts(ws).length && <span className="text-sm text-mute">Nothing. This app is fully offline.</span>}</div>
+          <div className="flex flex-wrap gap-1.5">{allowedHosts(ws).map((h) => <Chip key={h} className="border-rind/30">{h}</Chip>)}{!allowedHosts(ws).length && <span className="text-sm text-mute">None</span>}</div>
         </Card>
         <Card className="border-red-500/30">
           <h2 className="mb-2 font-display font-bold text-flesh">Nuke</h2>
-          <p className="mb-3 text-sm text-mute">Delete every byte Potluck stored in this browser. Export a backup first if you want to keep anything.</p>
+          
           <ShimmerButton variant="danger" onClick={() => setNuke(true)}><Trash2 size={15} /> Delete everything</ShimmerButton>
         </Card>
       </div>
       <Card>
         <div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Zap className="text-peach" /> Egress monitor</h2><button className="text-xs text-mute hover:text-zinc-100" onClick={clearEgress}>Clear</button></div>
-        <p className="mb-3 text-sm text-mute">Every request that tries to leave this tab, live.</p>
+        
         <div className="max-h-[520px] overflow-y-auto">
           <table className="w-full text-xs">
             <thead><tr className="text-left text-mute"><th className="py-1">Time</th><th>Host</th><th>Why</th><th>Status</th></tr></thead>
@@ -170,11 +193,11 @@ function PrivacyTab() {
               ))}
             </tbody>
           </table>
-          {!ev.length && <p className="py-10 text-center text-sm text-mute">🤫 Silence. Nothing has left your device this session.</p>}
+          {!ev.length && <p className="py-10 text-center text-sm text-mute">Nothing sent</p>}
         </div>
       </Card>
       <Modal open={nuke} onClose={() => setNuke(false)} title="Delete everything?">
-        <p className="mb-3 text-sm text-zinc-300">This can't be undone. Type <b>nuke</b> to confirm.</p>
+        <p className="mb-3 text-sm text-zinc-300">Type <b>nuke</b> to confirm.</p>
         <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="nuke" />
         <div className="mt-4 flex justify-end gap-2">
           <ShimmerButton variant="ghost" onClick={() => setNuke(false)}>Cancel</ShimmerButton>
@@ -194,7 +217,7 @@ function DataTab() {
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
         <h2 className="mb-2 font-display text-lg font-bold">Encrypted backup</h2>
-        <p className="mb-4 text-sm text-mute">Download your whole workspace as one encrypted file, or restore one. Use it to move to another computer or share with a teammate (tell them the passphrase another way).</p>
+        
         <Label>Backup passphrase</Label>
         <Input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="Can differ from your vault passphrase" />
         <div className="mt-4 flex flex-wrap gap-2">
@@ -212,7 +235,7 @@ function DataTab() {
       <Card>
         <h2 className="mb-4 font-display text-lg font-bold">Workspace</h2>
         <div className="space-y-4 text-sm">
-          <div><Label hint={`${ws.batchCap} accounts`}>Batch size cap</Label><input type="range" min={5} max={200} step={5} value={ws.batchCap} onChange={(e) => update((w) => ({ ...w, batchCap: Number(e.target.value) }))} className="w-full" aria-label="Batch cap" /><p className="text-xs text-mute">Smaller batches, better drafts.</p></div>
+          <div><Label hint={`${ws.batchCap} accounts`}>Batch size cap</Label><input type="range" min={5} max={200} step={5} value={ws.batchCap} onChange={(e) => update((w) => ({ ...w, batchCap: Number(e.target.value) }))} className="w-full" aria-label="Batch cap" /></div>
           <div className="flex items-center justify-between"><span>Source cache (24h)</span><ShimmerButton size="sm" variant="ghost" onClick={async () => { await vault.sourceCache.clear(); toast("Cache cleared"); }}>Clear</ShimmerButton></div>
           <div className="flex items-center justify-between"><span>Drafts ({ws.drafts.length})</span><ShimmerButton size="sm" variant="ghost" onClick={() => update((w) => ({ ...w, drafts: [] }))}>Clear</ShimmerButton></div>
           <div className="flex items-center justify-between"><span>Customers ({ws.customers.length}) · Excludes ({ws.excludes.length})</span><ShimmerButton size="sm" variant="ghost" onClick={() => update((w) => ({ ...w, customers: [], excludes: [] }))}>Clear</ShimmerButton></div>
@@ -227,7 +250,7 @@ export function SettingsScreen() {
   const [dark, setDark] = useState(isDark);
   return (
     <div>
-      <SectionTitle title="Settings" sub="Pick your AI, choose which free data sources may run, and see every byte that leaves."
+      <SectionTitle title="Settings"
         right={<label className="flex items-center gap-3 text-sm font-medium"><Moon size={16} className="text-mute" /> Dark mode <Switch on={dark} onChange={(v) => { applyTheme(v); setDark(v); }} label="Dark mode" /></label>} />
       <FluidTabs layoutId="settings-tabs" active={tab} onChange={setTab} className="mb-6"
         tabs={[{ id: "ai", label: "AI", icon: <Bot size={15} /> }, { id: "sources", label: "Sources", icon: <Database size={15} /> }, { id: "privacy", label: "Privacy", icon: <ShieldCheck size={15} /> }, { id: "data", label: "Data", icon: <HardDrive size={15} /> }]} />

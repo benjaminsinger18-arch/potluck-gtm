@@ -40,7 +40,7 @@ export function Scoring() {
     const newA = scoreAll(ws.accounts, c, { customers: ws.customers, excludes: ws.excludes }).filter((s) => s.tier === "A" && !committedA.has(s.account.id));
     setConfig(c);
     if (newA.length) {
-      confetti({ particleCount: 60 + newA.length * 10, spread: 60, origin: { y: 0.2 }, colors: ["#12a866", "#8bc34a"] });
+      confetti({ particleCount: 60 + newA.length * 10, spread: 60, origin: { y: 0.2 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"] });
       toast(`${newA.length} new tier A account${newA.length > 1 ? "s" : ""}: ${newA.slice(0, 2).map((s) => s.account.name).join(", ")}`);
     }
   };
@@ -52,7 +52,7 @@ export function Scoring() {
 
   return (
     <div>
-      <SectionTitle title="Scoring studio" sub="Drag a weight and watch accounts re-tier live. Each change you let go of is logged with today's date."
+      <SectionTitle title="Scoring studio"
         right={<div className="flex flex-wrap gap-2">
           <ShimmerButton variant="ghost" onClick={() => { setIoText(JSON.stringify(draft, null, 2)); setIoOpen(true); }}><Upload size={16} /> Import / export</ShimmerButton>
           <ShimmerButton variant="ghost" onClick={() => { const c = structuredClone(getPack(ws.packId).scoring); setDraft(c); commit(c); toast("Reset to pack defaults", "info"); }}><RotateCcw size={16} /> Reset</ShimmerButton>
@@ -62,7 +62,7 @@ export function Scoring() {
         {(["A", "B", "C"] as const).map((t) => (
           <div key={t} className="glass flex items-center justify-between rounded-2xl px-4 py-3">
             <TierBadge tier={t} />
-            <CountUp value={count(t)} className={cn("font-display text-3xl font-bold", t === "A" ? "text-rind" : t === "B" ? "text-flesh" : "text-mute")} />
+            <CountUp value={count(t)} className={cn("font-display text-3xl font-bold", t === "A" ? "text-rind" : t === "B" ? "text-peach" : "text-mute")} />
           </div>
         ))}
         <div className="glass flex items-center justify-between rounded-2xl px-4 py-3"><span className="text-xs text-mute">Other</span><CountUp value={preview.length - count("A") - count("B") - count("C")} className="font-display text-3xl font-bold text-peach" /></div>
@@ -118,11 +118,11 @@ export function Scoring() {
           </Card>
           <Card>
             <h2 className="mb-2 font-display font-bold">Routing overrides</h2>
-            <p className="mb-3 text-xs text-mute">These pull accounts out of A/B/C into their own lane.</p>
+            
             <ul className="space-y-2 text-sm">
               {draft.overrides.map((o, i) => <li key={i} className="flex items-start gap-2"><TierBadge tier={o.tier} /><span className="text-zinc-300">{o.label || describeRule(o.rule)}</span></li>)}
               <li className="flex items-start gap-2"><TierBadge tier="CUSTOMER" /><span className="text-zinc-300">Matches your customer list</span></li>
-              <li className="flex items-start gap-2"><TierBadge tier="CHECK" /><span className="text-zinc-300">Maybe a customer: a human confirms</span></li>
+              <li className="flex items-start gap-2"><TierBadge tier="CHECK" /><span className="text-zinc-300">Maybe a customer</span></li>
               <li className="flex items-start gap-2"><TierBadge tier="EXCLUDED" /><span className="text-zinc-300">On your exclude list ({ws.excludes.length})</span></li>
             </ul>
           </Card>
@@ -137,7 +137,7 @@ export function Scoring() {
       </div>
 
       <Modal open={ioOpen} onClose={() => setIoOpen(false)} title="Share your scoring" wide>
-        <p className="mb-3 text-sm text-mute">Copy this JSON to share your rules with a teammate (no account data inside), or paste someone else's.</p>
+        
         <Textarea value={ioText} onChange={(e) => setIoText(e.target.value)} className="min-h-72" />
         <div className="mt-4 flex justify-end gap-2">
           <ShimmerButton variant="ghost" onClick={() => download(`potluck-scoring-${today()}.json`, ioText, "application/json")}><Download size={16} /> Download</ShimmerButton>

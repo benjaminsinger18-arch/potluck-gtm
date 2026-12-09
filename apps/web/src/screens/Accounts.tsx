@@ -44,15 +44,15 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
         {mode === "csv" && (
           <div onDragOver={(e) => e.preventDefault()} onDrop={async (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) setText(await f.text()); }}
             className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line p-6 text-center text-sm text-mute">
-            <Upload className="text-flesh" />
-            <span>Drop a CSV export from any CRM or sheet, or <button className="text-flesh underline" onClick={() => fileRef.current?.click()}>browse</button>. It never leaves this device.</span>
+            <Upload className="text-rind" />
+            <span>Drop a CSV export from any CRM or sheet, or <button className="text-rind underline" onClick={() => fileRef.current?.click()}>browse</button>.</span>
             <input ref={fileRef} type="file" accept=".csv,.tsv,.txt" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} />
           </div>
         )}
         <Textarea value={text} onChange={(e) => setText(e.target.value)} className="min-h-40" placeholder={mode === "csv" ? "company,domain,employees,industry,country\nAcme,acme.com,250,software,us" : "acme.com\nhttps://www.beta.io\ngamma.co.uk"} />
         {typeof preview === "string" && <p className="text-sm text-flesh">{preview}</p>}
         {Array.isArray(preview) && (
-          <p className="text-sm text-mute">Found <b className="text-zinc-100">{preview.length}</b> accounts{preview[0] ? <>, e.g. <b className="text-zinc-200">{preview[0].name}</b>{preview[0].domain ? ` (${preview[0].domain})` : ""}</> : ""}. Every other column becomes a field you can score on.</p>
+          <p className="text-sm text-mute">Found <b className="text-zinc-100">{preview.length}</b> accounts{preview[0] ? <>, e.g. <b className="text-zinc-200">{preview[0].name}</b>{preview[0].domain ? ` (${preview[0].domain})` : ""}</> : ""}.</p>
         )}
         <div className="flex justify-end gap-2">
           <ShimmerButton variant="ghost" onClick={onClose}>Cancel</ShimmerButton>
@@ -98,7 +98,7 @@ function EnrichModal({ open, onClose }: { open: boolean; onClose: () => void }) 
     note(`Enriched ${accounts.length} accounts with ${runnable.map((s) => s.label).join(", ")}${errors.length ? ` (${errors.length} lookups failed)` : ""}`);
     setRunning(false);
     onClose();
-    confetti({ particleCount: 90, spread: 70, origin: { y: 0.3 }, colors: ["#12a866", "#8bc34a", "#e8264b"] });
+    confetti({ particleCount: 90, spread: 70, origin: { y: 0.3 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"] });
     toast(errors.length ? `Done. ${errors.length} lookups had no data or failed.` : "Fresh signals in! Accounts enriched.", errors.length ? "info" : "ok");
   };
 
@@ -108,7 +108,7 @@ function EnrichModal({ open, onClose }: { open: boolean; onClose: () => void }) 
         <div className="py-6"><LabeledProgress label={prog.label} pct={prog.total ? (prog.done / prog.total) * 100 : 5} /><p className="mt-3 text-center text-xs text-mute">{prog.done} / {prog.total}</p></div>
       ) : enabled.length === 0 ? (
         <div className="space-y-4 text-sm text-zinc-300">
-          <p>No data sources are on yet. Each one says exactly what it sends before you turn it on.</p>
+          <p>No sources on.</p>
           <ShimmerButton onClick={() => { onClose(); go("settings"); }}>Choose sources</ShimmerButton>
         </div>
       ) : (
@@ -117,11 +117,11 @@ function EnrichModal({ open, onClose }: { open: boolean; onClose: () => void }) 
             {enabled.map((s) => (
               <li key={s.id} className="flex items-start gap-3 rounded-xl border border-line p-3">
                 <span className="text-xl">{s.emoji}</span>
-                <div className="flex-1 text-sm"><div className="font-semibold">{s.label} {!s.browser && <Chip className={bridge ? "border-rind/40 text-rind" : "border-peach/40 text-peach"}>{bridge ? "via bridge" : "needs CLI bridge"}</Chip>}</div><div className="text-mute">Sends: {s.sends}</div></div>
+                <div className="flex-1 text-sm"><div className="font-semibold">{s.label} {!s.browser && <Chip className={bridge ? "border-rind/40 text-rind" : "border-peach/40 text-peach"}>{bridge ? "via bridge" : "needs CLI bridge"}</Chip>}</div></div>
               </li>
             ))}
           </ul>
-          <p className="text-xs text-mute">{ws.accounts.filter((a) => a.domain).length} accounts with a domain. Results are cached (encrypted) for 24h.</p>
+          <p className="text-xs text-mute">{ws.accounts.filter((a) => a.domain).length} accounts with a domain.</p>
           <div className="flex justify-end gap-2">
             <ShimmerButton variant="ghost" onClick={onClose}>Cancel</ShimmerButton>
             <ShimmerButton variant="rind" onClick={run} disabled={!runnable.length}><Radar size={16} /> Run {runnable.length} source{runnable.length === 1 ? "" : "s"}</ShimmerButton>
@@ -208,14 +208,14 @@ export function Accounts() {
 
   return (
     <div>
-      <SectionTitle title="Accounts" sub="Everything you import is scored instantly with your rules. Click a row to see why."
+      <SectionTitle title="Accounts"
         right={<div className="flex flex-wrap gap-2">
           <ShimmerButton variant="ghost" onClick={() => setImp(true)}><Upload size={16} /> Import</ShimmerButton>
           <ShimmerButton variant="rind" onClick={() => setEnr(true)} disabled={!ws.accounts.length}><Radar size={16} /> Enrich</ShimmerButton>
           <ShimmerButton variant="ghost" onClick={exportCsv} disabled={!ws.accounts.length}><Download size={16} /> CSV</ShimmerButton>
         </div>} />
       {ws.accounts.length === 0 ? (
-        <Empty icon="🪙" title="No accounts yet">Import a CSV from your CRM, paste a list of domains, or load the demo in the setup wizard.<div className="mt-4"><ShimmerButton onClick={() => setImp(true)}><Upload size={16} /> Import accounts</ShimmerButton></div></Empty>
+        <Empty icon="🪙" title="No accounts yet"><ShimmerButton onClick={() => setImp(true)}><Upload size={16} /> Import accounts</ShimmerButton></Empty>
       ) : (
         <Card className="p-0">
           <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">

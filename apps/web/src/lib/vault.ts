@@ -62,6 +62,7 @@ export async function nuke() {
   localStorage.clear();
   sessionStorage.clear();
   if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k);
+  await db.open(); // fresh, empty database so a new vault can be created without a reload
 }
 
 /** 24h encrypted cache for source lookups. */

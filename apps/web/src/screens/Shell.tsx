@@ -65,11 +65,11 @@ export function Shell() {
 
   const commands: CommandItem[] = useMemo(() => [
     ...NAV.map((n) => ({ id: n.id, title: `Go to ${n.label}`, section: "Navigate", icon: <n.icon size={16} />, action: () => go(n.id) })),
-    { id: "import", title: "Import accounts (CSV or domains)", section: "Actions", icon: <Download size={16} />, action: () => { go("accounts"); setTimeout(() => window.dispatchEvent(new Event("potluck:import")), 50); } },
-    { id: "enrich", title: "Enrich accounts with free signals", section: "Actions", icon: <Radar size={16} />, action: () => { go("accounts"); setTimeout(() => window.dispatchEvent(new Event("potluck:enrich")), 50); } },
-    { id: "batch", title: "Draft the next batch", section: "Actions", icon: <PenLine size={16} />, action: () => go("drafts") },
-    { id: "wizard", title: "Re-run the setup wizard", section: "Actions", icon: <Wand2 size={16} />, action: () => go("onboarding") },
-    { id: "lock", title: "Lock now", section: "Privacy", icon: <Lock size={16} />, hint: "auto-locks when idle", action: () => lockNow() },
+    { id: "import", title: "Import accounts", section: "Actions", icon: <Download size={16} />, action: () => { go("accounts"); setTimeout(() => window.dispatchEvent(new Event("potluck:import")), 50); } },
+    { id: "enrich", title: "Enrich accounts", section: "Actions", icon: <Radar size={16} />, action: () => { go("accounts"); setTimeout(() => window.dispatchEvent(new Event("potluck:enrich")), 50); } },
+    { id: "batch", title: "Draft batch", section: "Actions", icon: <PenLine size={16} />, action: () => go("drafts") },
+    { id: "wizard", title: "Re-run setup", section: "Actions", icon: <Wand2 size={16} />, action: () => go("onboarding") },
+    { id: "lock", title: "Lock now", section: "Privacy", icon: <Lock size={16} />, action: () => lockNow() },
   ], [lockNow]);
 
   const Nav = ({ onPick }: { onPick?: () => void }) => (
@@ -93,7 +93,7 @@ export function Shell() {
     <div className="flex h-full flex-col gap-6 p-4">
       <button onClick={() => go("dashboard")} className="flex items-center gap-2.5 px-2">
         <PotOfGold className="h-9 w-10" />
-        <span className="font-display text-2xl font-bold tracking-tight">potluck<span className="text-flesh">.</span></span>
+        <span className="font-display text-2xl font-bold tracking-tight">potluck<span className="text-peach">.</span></span>
       </button>
       <button onClick={() => window.dispatchEvent(new Event("potluck:palette"))} className="flex items-center gap-2 rounded-xl border border-line bg-ink-2 px-3 py-2 text-sm text-mute hover:text-zinc-100">
         <Search size={15} /> <span className="flex-1 text-left">Search</span> <Kbd>⌘K</Kbd>

@@ -18,7 +18,7 @@ const FLAG_TEXT: Record<string, string> = {
   "missing-postal-address": "Add your postal address in setup. US law (CAN-SPAM) requires it.",
   "eu-check-lawful-basis": "EU or UK recipient? Check you have a lawful basis first.",
   "only-technical-or-role-contacts": "Only technical or role inboxes found. Don't send marketing to them.",
-  "ai-rewritten": "Rewritten by AI. Read it once more.",
+  "ai-rewritten": "AI rewritten",
 };
 
 const LABELS: Record<string, string> = { product: "your product", valueProp: "what it does, in one line", company: "your company", sender: "your name", first_name: "their first name" };
@@ -92,12 +92,12 @@ function DraftLetter({ d }: { d: Draft }) {
       </div>
       {(checks > 0 || d.flags.length > 0) && (
         <footer className="space-y-1.5 border-t border-line px-6 py-3 text-sm md:px-10">
-          {checks > 0 && <p className="text-zinc-300"><span className="mark font-semibold">{checks} to check</span> before you send.</p>}
+          {checks > 0 && <p className="text-zinc-300"><span className="mark font-semibold">{checks} to check</span></p>}
           {d.flags.filter((f) => !f.startsWith("verify:")).map((f) => <p key={f} className="flex items-center gap-2 text-mute"><AlertTriangle size={14} className="shrink-0 text-peach" /> {FLAG_TEXT[f.split(":")[0]!] ?? f}</p>)}
         </footer>
       )}
       <Modal open={copyMode} onClose={() => setCopyMode(false)} title="Copy-paste AI" wide>
-        <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-zinc-300"><li>Copy this prompt into any chat app.</li><li>Paste its answer below.</li></ol>
+        
         <Textarea readOnly value={previewPrompt(ws, pack, ctx)} className="min-h-48" />
         <ShimmerButton variant="ghost" size="sm" className="mt-2" onClick={async () => { await navigator.clipboard.writeText(ws.piiShield ? previewPrompt(ws, pack, ctx) : asPlainPrompt(pack)); toast("Prompt copied"); }}><Copy size={14} /> Copy prompt</ShimmerButton>
         <Label>Answer</Label>
@@ -105,7 +105,7 @@ function DraftLetter({ d }: { d: Draft }) {
         <div className="mt-3 flex justify-end"><ShimmerButton onClick={() => { const o = splitSubject(pasted); set({ subject: o.subject ?? d.subject, body: o.body }); setPasted(""); setCopyMode(false); toast("Draft updated"); }} disabled={!pasted.trim()}><ClipboardPaste size={16} /> Use answer</ShimmerButton></div>
       </Modal>
       <Modal open={preview} onClose={() => setPreview(false)} title="Exactly what the AI would receive" wide>
-        <p className="mb-3 text-sm text-mute">{ws.piiShield ? "PII shield is on: emails, phones, the company name and your name are swapped for tokens and restored in the answer." : "PII shield is off. Turn it on in Settings → Privacy."}</p>
+        <p className="mb-3 text-sm text-mute">{ws.piiShield ? "PII shield on" : "PII shield off"}</p>
         <Textarea readOnly value={previewPrompt(ws, pack, ctx)} className="min-h-72" />
       </Modal>
     </motion.article>
@@ -126,20 +126,20 @@ export function Drafts() {
     const out = batch.flatMap((s) => (seq ? sequenceFor(s, ws.sequence, ws.profile) : [draftFor(s, ws.templates, ws.profile)]));
     update((w) => ({ ...w, drafts: [...out, ...w.drafts] }));
     note(`Drafted ${batch.length} accounts${seq ? " (5-step sequences)" : ""}`);
-    confetti({ particleCount: 120, spread: 80, origin: { y: 0.4 }, colors: ["#e8264b", "#e08a12", "#7c4ddf"] });
+    confetti({ particleCount: 120, spread: 80, origin: { y: 0.4 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"] });
     toast(`${out.length} drafts ready. Nothing was sent.`);
   };
   const exportCsv = () => download(`potluck-drafts-${today()}.csv`, toCsv([["account", "step", "template", "subject", "body", "flags"], ...ws.drafts.map((d) => [d.accountName, d.step, d.templateId, d.subject, d.body, d.flags.join(" ")])]), "text/csv");
 
   return (
     <div>
-      <SectionTitle title="Draft studio" sub="Potluck writes the first draft from your templates and the account's signals. You edit. You send, from your own inbox. Potluck never sends anything."
+      <SectionTitle title="Draft studio"
         right={<div className="flex gap-2"><ShimmerButton variant="ghost" onClick={exportCsv} disabled={!ws.drafts.length}><Download size={16} /> CSV</ShimmerButton></div>} />
       <Card className="mb-6">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex-1">
             <div className="font-display text-xl font-bold">Next batch: {batch.length} account{batch.length === 1 ? "" : "s"}</div>
-            <div className="text-sm text-mute">Tier A first, then B. One per domain. Skips customers, exclusions and anything already drafted. Cap {ws.batchCap}.</div>
+            <div className="text-sm text-mute">Cap {ws.batchCap}</div>
             <div className="mt-2 flex flex-wrap gap-1.5">{batch.slice(0, 8).map((s) => <Chip key={s.account.id}>{s.account.name}</Chip>)}{batch.length > 8 && <Chip>+{batch.length - 8}</Chip>}</div>
           </div>
           <label className="flex items-center gap-2 text-sm"><Switch on={seq} onChange={setSeq} label="5-step sequence" /> <ListOrdered size={15} /> 5-step sequence</label>
@@ -149,7 +149,7 @@ export function Drafts() {
       </Card>
       <FluidTabs layoutId="draft-tabs" active={tab} onChange={setTab} className="mb-4" tabs={[{ id: "drafts", label: `Drafts ${ws.drafts.length}` }, { id: "templates", label: "Templates" }]} />
       {tab === "drafts" ? (
-        ws.drafts.length === 0 ? <Empty icon="✍️" title="No drafts yet">Hit “Draft” above. Each draft explains which facts need a human check.</Empty> : (
+        ws.drafts.length === 0 ? <Empty icon="✍️" title="No drafts yet" /> : (
           <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
             <ul className="glass max-h-[70vh] overflow-y-auto rounded-2xl p-1.5">
               {ws.drafts.slice(0, 200).map((d) => {
@@ -172,10 +172,10 @@ export function Drafts() {
         )
       ) : (
         <div className="space-y-4">
-          <p className="text-sm text-mute">Merge fields: <code className="text-zinc-300">{"{{name}}"}</code>, any field like <code className="text-zinc-300">{"{{industry}}"}</code>, lists like <code className="text-zinc-300">{"{{list:jobs}}"}</code>, fallbacks <code className="text-zinc-300">{"{{first_name | there}}"}</code>, plus <code className="text-zinc-300">{"{{product}} {{valueProp}} {{why}}"}</code>. Missing facts become <code className="text-peach">[verify: …]</code>.</p>
+          
           {(["templates", "sequence"] as const).map((group) => (
             <div key={group}>
-              <h3 className="mb-2 font-display font-bold">{group === "templates" ? "Single-email templates (first match wins)" : "5-step sequence"}</h3>
+              <h3 className="mb-2 font-display font-bold">{group === "templates" ? "Single-email templates" : "5-step sequence"}</h3>
               <div className="grid gap-3 lg:grid-cols-2">
                 {ws[group].map((t, idx) => (
                   <Card key={t.id}>

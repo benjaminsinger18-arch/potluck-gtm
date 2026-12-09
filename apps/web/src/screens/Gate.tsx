@@ -12,19 +12,19 @@ import { PotOfGold } from "./PotOfGold";
 import { REPO_URL } from "@/lib/meta";
 
 const SEATS = [
-  { label: "Startups", c: "border-flesh text-flesh", r: -2 },
-  { label: "Engineering teams", c: "border-rind text-rind", r: 1.5 },
-  { label: "Small businesses", c: "border-peach text-peach", r: -1 },
-  { label: "Public sector", c: "border-sky text-sky", r: 2 },
-  { label: "College clubs", c: "border-grape text-grape", r: -1.5 },
-  { label: "Nonprofits", c: "border-zinc-300 text-zinc-300", r: 1 },
+  { label: "Startups", c: "border-[#e5484d] text-[#c2343a]", r: -2 },
+  { label: "Engineering teams", c: "border-[#f5933a] text-[#b3621a]", r: 1.5 },
+  { label: "Small businesses", c: "border-[#f5c542] text-[#8a6400]", r: -1 },
+  { label: "Public sector", c: "border-[#2fa86a] text-rind", r: 2 },
+  { label: "College clubs", c: "border-[#3b82d6] text-sky", r: -1.5 },
+  { label: "Nonprofits", c: "border-[#7c5cd6] text-grape", r: 1 },
 ];
 
 const FEATURES = [
-  { icon: Gift, title: "100% free. Forever.", text: "No plan, no trial, no card. Open source (MIT).", c: "text-peach" },
-  { icon: ShieldCheck, title: "Your data stays home", text: "Encrypted on your device. No server, no tracking, no account.", c: "text-rind" },
-  { icon: Cpu, title: "Any AI or none", text: "Claude, GPT, Gemini, local Ollama, copy-paste, or pure rules.", c: "text-grape" },
-  { icon: Radar, title: "Free buying signals", text: "Hiring, tech stack, launches, network growth. From public data.", c: "text-flesh" },
+  { icon: Gift, title: "100% free. Forever.", c: "text-peach" },
+  { icon: ShieldCheck, title: "Your data stays home", c: "text-rind" },
+  { icon: Cpu, title: "Any AI or none", c: "text-grape" },
+  { icon: Radar, title: "Free buying signals", c: "text-peach" },
 ];
 
 export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen: () => void; onNuked: () => void }) {
@@ -58,11 +58,8 @@ export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen
         <div>
           <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 120, damping: 18 }}
             className="font-display text-5xl leading-[0.92] font-extrabold tracking-[-0.035em] md:text-7xl">
-            Go-to-market for everyone at the table.
+            Find your pot of gold.
           </motion.h1>
-          <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="mt-6 max-w-xl text-lg text-zinc-400">
-            Find who to reach, spot when they're ready, and write the first email. Free, open source, and your data never leaves this device.
-          </motion.p>
           <ul className="mt-6 flex max-w-xl flex-wrap gap-2" aria-label="Who it's for">
             {SEATS.map((t, i) => (
               <motion.li key={t.label} initial={{ opacity: 0, y: -14, rotate: 0 }} animate={{ opacity: 1, y: 0, rotate: t.r }} transition={{ delay: 0.25 + i * 0.06, type: "spring", stiffness: 300, damping: 14 }}
@@ -77,21 +74,21 @@ export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen
                 className="glass rounded-2xl p-4">
                 <f.icon className={cn("mb-2", f.c)} size={20} />
                 <div className="font-display font-bold">{f.title}</div>
-                <div className="text-sm text-mute">{f.text}</div>
+                
               </motion.div>
             ))}
           </div>
         </div>
 
         <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2, type: "spring" }} className="relative">
-          <PotOfGold className="relative z-10 mx-auto -mb-6 h-36 w-40" />
+          <PotOfGold rainbow className="relative z-10 mx-auto -mb-3 h-auto w-72" />
           <motion.div key={shake} animate={shake ? { x: [0, -10, 10, -6, 6, 0] } : {}} transition={{ duration: 0.4 }}
             className="glass relative rounded-3xl p-7">
             <div className="mb-1 flex items-center gap-2 font-display text-2xl font-bold">
-              {mode === "new" ? <><KeyRound className="text-rind" /> Create your vault</> : <><Lock className="text-flesh" /> Welcome back</>}
+              {mode === "new" ? <><KeyRound className="text-rind" /> Create your vault</> : <><Lock className="text-rind" /> Welcome back</>}
             </div>
             <p className="mb-5 text-sm text-mute">
-              {mode === "new" ? "Everything you add is encrypted with this passphrase (AES-256). We never see it, and it can't be recovered, so write it down." : "Unlock your encrypted workspace."}
+              {mode === "new" ? "Can't be recovered. Write it down." : ""}
             </p>
             <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="space-y-3">
               <div className="relative">
@@ -103,7 +100,7 @@ export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen
                   <Input type={show ? "text" : "password"} autoComplete="new-password" placeholder="Repeat passphrase" value={pass2} onChange={(e) => setPass2(e.target.value)} aria-label="Repeat passphrase" />
                   <div className="flex gap-1.5" aria-label={`Strength ${s} of 4`}>
                     {[0, 1, 2, 3].map((i) => (
-                      <motion.div key={i} animate={{ backgroundColor: i < s ? ["#e8264b", "#e08a12", "#8bc34a", "#12a866"][s - 1] : "#cfcad8" }} className="h-1.5 flex-1 rounded-full" />
+                      <motion.div key={i} animate={{ backgroundColor: i < s ? ["#c8323b", "#f5933a", "#f6c443", "#0b7d47"][s - 1] : "#d6e3d1" }} className="h-1.5 flex-1 rounded-full" />
                     ))}
                   </div>
                 </>
@@ -117,12 +114,12 @@ export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen
               {mode === "locked" && <button onClick={() => setNukeOpen(true)} className="inline-flex items-center gap-1 hover:text-flesh"><Trash2 size={13} /> Forgot it? Start over</button>}
             </div>
           </motion.div>
-          <a href={REPO_URL} target="_blank" rel="noreferrer noopener" className="mt-4 flex items-center justify-center gap-2 text-xs text-mute hover:text-zinc-100"><Github size={14} /> Read the code. Every line.</a>
+          <a href={REPO_URL} target="_blank" rel="noreferrer noopener" className="mt-4 flex items-center justify-center gap-2 text-xs text-mute hover:text-zinc-100"><Github size={14} /> Source code</a>
         </motion.div>
       </div>
 
       <Modal open={nukeOpen} onClose={() => setNukeOpen(false)} title="Start over?">
-        <p className="mb-5 text-sm text-zinc-400">Without the passphrase your data can't be decrypted. Starting over deletes the encrypted vault from this browser for good.</p>
+        <p className="mb-5 text-sm text-zinc-400">Deletes everything. Can't be undone.</p>
         <div className="flex justify-end gap-2">
           <ShimmerButton variant="ghost" onClick={() => setNukeOpen(false)}>Cancel</ShimmerButton>
           <ShimmerButton variant="danger" onClick={async () => { await vault.nuke(); setNukeOpen(false); toast("Wiped. Fresh start."); onNuked(); }}>Delete everything</ShimmerButton>

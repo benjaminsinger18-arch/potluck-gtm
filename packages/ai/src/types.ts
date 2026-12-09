@@ -23,6 +23,8 @@ export interface ProviderConfig {
   apiKey?: string;
   baseUrl?: string;
   model?: string;
+  /** Date the key last passed Test & save. */
+  verified?: string;
 }
 
 export type ProviderKind =
