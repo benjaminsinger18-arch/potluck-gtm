@@ -1,0 +1,17 @@
+{
+  "name": "potluck-gtm",
+  "version": "0.1.0",
+  "description": "Free, local-first go-to-market from your terminal: score, draft, signals, lookalikes, and a local bridge for the Potluck web app.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "potluck": "dist/potluck.js", "potluck-gtm": "dist/potluck.js" },
+  "files": ["dist", "web"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@potluck/core": "*"
+  }
+}

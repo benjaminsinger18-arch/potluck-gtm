@@ -31,7 +31,7 @@ export function parseCsv(text: string): string[][] {
 /** Cells starting with = + - @ are prefixed with ' so spreadsheets don't run them as formulas (CSV injection). */
 function safeCell(v: unknown): string {
   let s = v === null || v === undefined ? "" : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if (typeof v !== "number" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -41,6 +41,9 @@ export function toCsv(rows: unknown[][]): string {
 
 const NAME_KEYS = ["company", "company name", "account", "account name", "organization", "organisation", "org", "name"];
 const DOMAIN_KEYS = ["domain", "website", "web", "url", "company domain", "site", "homepage"];
+
+/** Columns read as lists, split on ";" or "|" (e.g. jobs: "Engineer; Designer"). */
+export const LIST_KEYS = ["jobs", "tech", "mentions", "repos", "subdomains", "notes"];
 
 export interface ColumnGuess { name: number; domain: number }
 
@@ -72,8 +75,14 @@ export function accountsFromCsv(text: string, guess?: Partial<ColumnGuess>): { a
     const name = (g.name >= 0 ? r[g.name]?.trim() : "") || domain || "";
     if (!name) continue;
     const fields: Account["fields"] = {};
-    header.forEach((h, i) => { if (i !== g.name && i !== g.domain && h) fields[h] = coerce(r[i] ?? ""); });
-    accounts.push({ id: domain || `n-${slug(name)}`, name, domain: domain || undefined, fields });
+    const lists: Record<string, string[]> = {};
+    header.forEach((h, i) => {
+      if (i === g.name || i === g.domain || !h) return;
+      const key = h.toLowerCase();
+      if (LIST_KEYS.includes(key)) { const l = (r[i] ?? "").split(/\s*[;|]\s*/).map((x) => x.trim()).filter(Boolean); if (l.length) lists[key] = l; }
+      else fields[h] = coerce(r[i] ?? "");
+    });
+    accounts.push({ id: domain || `n-${slug(name)}`, name, domain: domain || undefined, fields, ...(Object.keys(lists).length ? { lists } : {}) });
   }
   return { accounts, header, columns: g };
 }

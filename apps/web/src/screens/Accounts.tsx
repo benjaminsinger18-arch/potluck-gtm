@@ -215,7 +215,7 @@ export function Accounts() {
           <ShimmerButton variant="ghost" onClick={exportCsv} disabled={!ws.accounts.length}><Download size={16} /> CSV</ShimmerButton>
         </div>} />
       {ws.accounts.length === 0 ? (
-        <Empty icon="🍉" title="No accounts yet">Import a CSV from your CRM, paste a list of domains, or load the demo in the setup wizard.<div className="mt-4"><ShimmerButton onClick={() => setImp(true)}><Upload size={16} /> Import accounts</ShimmerButton></div></Empty>
+        <Empty icon="🪙" title="No accounts yet">Import a CSV from your CRM, paste a list of domains, or load the demo in the setup wizard.<div className="mt-4"><ShimmerButton onClick={() => setImp(true)}><Upload size={16} /> Import accounts</ShimmerButton></div></Empty>
       ) : (
         <Card className="p-0">
           <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">

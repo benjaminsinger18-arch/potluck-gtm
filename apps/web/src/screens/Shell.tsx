@@ -12,7 +12,7 @@ import { REPO_URL, VERSION } from "@/lib/meta";
 import { cn } from "@/lib/utils";
 import { CommandPalette, type CommandItem } from "@/components/watermelon/command-search";
 import { Kbd } from "@/components/ui";
-import { Melon } from "./Melon";
+import { PotOfGold } from "./PotOfGold";
 import { Dashboard } from "./Dashboard";
 import { Accounts } from "./Accounts";
 import { Scoring } from "./Scoring";
@@ -92,7 +92,7 @@ export function Shell() {
   const Side = ({ onPick }: { onPick?: () => void }) => (
     <div className="flex h-full flex-col gap-6 p-4">
       <button onClick={() => go("dashboard")} className="flex items-center gap-2.5 px-2">
-        <Melon className="h-8 w-10" />
+        <PotOfGold className="h-9 w-10" />
         <span className="font-display text-2xl font-bold tracking-tight">potluck<span className="text-flesh">.</span></span>
       </button>
       <button onClick={() => window.dispatchEvent(new Event("potluck:palette"))} className="flex items-center gap-2 rounded-xl border border-line bg-ink-2 px-3 py-2 text-sm text-mute hover:text-zinc-100">

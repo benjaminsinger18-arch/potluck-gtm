@@ -19,6 +19,19 @@ Find who to reach, spot when they're ready, and write the first email. Your data
 - Nothing leaves the device until you turn on a data source or an AI provider. An egress monitor lists every request; anything not allowed is blocked.
 - PII shield swaps emails, phones and names for tokens before text reaches a cloud AI.
 
+## Command line
+```sh
+npx potluck-gtm serve                  # run the app locally + a bridge for sources browsers can't reach
+npx potluck-gtm packs                  # list playbook packs
+npx potluck-gtm score accounts.csv --pack saas -o scored.csv
+npx potluck-gtm draft accounts.csv --profile me.json --eml drafts/   # unsent .eml files
+npx potluck-gtm signals last-week.csv this-week.csv
+npx potluck-gtm lookalike accounts.csv --customers won.csv
+```
+The bridge listens on 127.0.0.1 only, needs a random token that changes every run, answers only its own host name, and fetches only public internet addresses (no private, loopback or cloud-metadata IPs), up to 5 MB per response.
+
+From this repo: `npm run build`, then `npm run potluck -- --help`.
+
 ## Develop
 ```sh
 npm install

@@ -1,5 +1,6 @@
 /** The optional local CLI bridge (`npx potluck-gtm serve`) runs sources the browser can't reach (CORS). */
-export const BRIDGE = "http://127.0.0.1:4777";
+/** When the CLI serves the app, the bridge is the page's own origin (any port); otherwise the default port. */
+export const BRIDGE = typeof location !== "undefined" && location.hostname === "127.0.0.1" && location.port !== "4173" ? location.origin : "http://127.0.0.1:4777";
 
 declare global { interface Window { __POTLUCK_BRIDGE_TOKEN__?: string } }
 

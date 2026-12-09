@@ -78,3 +78,7 @@ input[type="range"] { accent-color: var(--flesh); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Tailwind v4 resets buttons to the default cursor; make every clickable thing look clickable. */
+button:not(:disabled), [role="button"], [role="tab"], [role="switch"], label:has(input), select, summary { cursor: pointer; }
+button:disabled { cursor: not-allowed; }

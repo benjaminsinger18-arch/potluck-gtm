@@ -208,3 +208,12 @@ describe("packs", () => {
     }
   });
 });
+
+import { accountsFromCsv as fromCsv, toCsv as csvOut } from "@potluck/core";
+describe("csv lists and numbers", () => {
+  it("reads list columns and leaves negative numbers alone", () => {
+    const { accounts } = fromCsv("name,domain,jobs\nA,a.example,Engineer; Designer\n");
+    expect(accounts[0]!.lists?.jobs).toEqual(["Engineer", "Designer"]);
+    expect(csvOut([[-35, "-35", "=1+1"]])).toBe("-35,'-35,'=1+1\n");
+  });
+});

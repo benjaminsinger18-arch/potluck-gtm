@@ -8,7 +8,7 @@ import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { Input, Modal } from "@/components/ui";
 import { toast } from "@/components/watermelon/toast";
 import { cn } from "@/lib/utils";
-import { Melon } from "./Melon";
+import { PotOfGold } from "./PotOfGold";
 import { REPO_URL } from "@/lib/meta";
 
 const SEATS = [
@@ -84,7 +84,7 @@ export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen
         </div>
 
         <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2, type: "spring" }} className="relative">
-          <Melon className="mx-auto -mb-10 h-40 w-40 animate-float" />
+          <PotOfGold className="relative z-10 mx-auto -mb-6 h-36 w-40" />
           <motion.div key={shake} animate={shake ? { x: [0, -10, 10, -6, 6, 0] } : {}} transition={{ duration: 0.4 }}
             className="glass relative rounded-3xl p-7">
             <div className="mb-1 flex items-center gap-2 font-display text-2xl font-bold">

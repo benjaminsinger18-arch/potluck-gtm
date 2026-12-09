@@ -7,16 +7,20 @@
     "packages/core",
     "packages/ai",
     "packages/sources",
-    "apps/web"
+    "apps/web",
+    "packages/cli"
   ],
   "scripts": {
     "dev": "npm run dev -w apps/web",
-    "build": "npm run build -w @potluck/web",
+    "build": "npm run build -w @potluck/web && npm run build -w potluck-gtm",
     "test": "vitest run",
     "typecheck": "tsc -p packages/core && tsc -p packages/ai && tsc -p packages/sources && npm run typecheck -w apps/web",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "potluck": "node packages/cli/dist/potluck.js"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
     "typescript": "~5.9",
     "vitest": "^4",
     "yaml": "^2.9.1"

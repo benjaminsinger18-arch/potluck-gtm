@@ -73,8 +73,9 @@ export function Onboarding() {
     <div key="3" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {PRESETS.filter((p) => ["none", "copy", "ollama", "anthropic", "openai", "gemini"].includes(p.kind)).map((p) => (
         <motion.button key={p.kind} whileHover={{ y: -3 }} onClick={() => update((w) => ({ ...w, ai: { kind: p.kind, model: p.defaultModel } }))}
-          className={cn("glass rounded-2xl p-4 text-left", ws.ai.kind === p.kind && "border-grape/60")}>
-          <div className="flex items-center justify-between"><span className="font-display font-bold">{p.label}</span>{p.local ? <span className="rounded-full bg-rind/15 px-2 py-0.5 text-[10px] font-bold text-rind">PRIVATE</span> : <span className="rounded-full bg-ink-3 px-2 py-0.5 text-[10px] text-mute">BYO KEY</span>}</div>
+          className={cn("glass relative rounded-2xl p-4 text-left transition", ws.ai.kind === p.kind ? "border-grape bg-grape/5 ring-1 ring-grape" : "hover:border-zinc-500")}>
+          {ws.ai.kind === p.kind && <motion.span layoutId="ai-check" className="absolute -top-2.5 -right-2.5 grid h-6 w-6 place-items-center rounded-full bg-grape text-white"><Check size={14} /></motion.span>}
+          <div className="flex items-center justify-between"><span className="font-display font-bold">{p.label}</span>{p.local ? <span className="rounded-full bg-rind/15 px-2 py-0.5 text-[10px] font-semibold text-rind">Private</span> : <span className="rounded-full bg-ink-3 px-2 py-0.5 text-[10px] font-semibold text-mute">Your key</span>}</div>
           <div className="mt-1 text-sm text-mute">{p.blurb}</div>
         </motion.button>
       ))}
@@ -113,7 +114,7 @@ export function Onboarding() {
               <div className="h-1.5 overflow-hidden rounded-full bg-ink-3">
                 <motion.div animate={{ width: i <= step ? "100%" : "0%" }} transition={{ type: "spring", stiffness: 200, damping: 30 }} className="h-full bg-gradient-to-r from-flesh to-peach" />
               </div>
-              <div className={cn("mt-1.5 hidden text-[11px] sm:block", i === step ? "text-zinc-100" : "text-mute group-hover:text-zinc-300")}>{s}</div>
+              <div className={cn("mt-1.5 hidden text-xs sm:block", i === step ? "font-semibold text-zinc-100" : "text-mute group-hover:text-zinc-100")}>{s}</div>
             </button>
           ))}
         </div>

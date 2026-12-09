@@ -45,7 +45,7 @@ const BASE_PACKS: Pack[] = [
   {
     id: "generic-b2b",
     name: "Startup or B2B company",
-    emoji: "🍉",
+    emoji: "🚀",
     blurb: "Size, industry, hiring and stack signals. Works with any CSV.",
     sources: ["dns", "jobs", "wikidata"],
     scoring: {
