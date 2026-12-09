@@ -4,14 +4,45 @@
   "description": "Free, local-first go-to-market from your terminal: score, draft, signals, lookalikes, and a local bridge for the Potluck web app.",
   "license": "MIT",
   "type": "module",
-  "bin": { "potluck": "dist/potluck.js", "potluck-gtm": "dist/potluck.js" },
-  "files": ["dist", "web"],
-  "engines": { "node": ">=20" },
+  "bin": {
+    "potluck": "dist/potluck.js",
+    "potluck-gtm": "dist/potluck.js"
+  },
+  "files": [
+    "dist",
+    "web",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
     "@potluck/core": "*"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/benjaminsinger18-arch/potluck-gtm.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://potluck-gtm.vercel.app",
+  "bugs": {
+    "url": "https://github.com/benjaminsinger18-arch/potluck-gtm/issues"
+  },
+  "keywords": [
+    "gtm",
+    "go-to-market",
+    "sales",
+    "prospecting",
+    "lead-scoring",
+    "outreach",
+    "local-first",
+    "privacy",
+    "cli"
+  ],
+  "author": "Benjamin Singer"
 }

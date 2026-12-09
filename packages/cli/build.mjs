@@ -18,4 +18,6 @@ await build({
 await chmod("dist/potluck.js", 0o755);
 await rm(new URL("./web", import.meta.url), { recursive: true, force: true });
 await cp(new URL("../../apps/web/dist", import.meta.url), new URL("./web", import.meta.url), { recursive: true });
+await cp(new URL("../../README.md", import.meta.url), new URL("./README.md", import.meta.url));
+await cp(new URL("../../LICENSE", import.meta.url), new URL("./LICENSE", import.meta.url));
 console.log("Built dist/potluck.js and copied web/");
