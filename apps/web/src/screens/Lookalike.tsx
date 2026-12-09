@@ -57,7 +57,7 @@ export function Lookalike() {
 
   return (
     <div>
-      <SectionTitle title="Lookalike lab" />
+      <SectionTitle title="Find similar" />
       <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         <div className="space-y-6">
           <Card>

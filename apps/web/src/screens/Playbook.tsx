@@ -18,12 +18,12 @@ export function Playbook() {
   const [live, setLive] = useState("");
 
   const sharpen = async () => {
-    if (ws.ai.kind === "none" || ws.ai.kind === "copy") { toast("Turn on an AI provider in Settings to sharpen the ICP.", "info"); return; }
+    if (ws.ai.kind === "none" || ws.ai.kind === "copy") { toast("Turn on AI in Settings first.", "info"); return; }
     setBusy(true); setLive("");
     try {
       const out = await runPrompt(ws, icpPrompt({ answers: { ...ws.icp, product: ws.profile.product, value: ws.profile.valueProp } }), { companies: [ws.profile.company] }, setLive);
       update((w) => ({ ...w, icp: { ...w.icp, summary: out } }));
-      note("ICP summary refreshed with AI", "decision");
+      note("Target summary updated with AI", "decision");
     } catch (e) { toast((e as Error).message, "err"); }
     finally { setBusy(false); }
   };
@@ -33,7 +33,7 @@ export function Playbook() {
   return (
     <div>
       <SectionTitle title="Playbook"
-        right={<ShimmerButton variant="ghost" onClick={() => download(`potluck-playbook-${today()}.md`, playbookMarkdown({ title: `${ws.profile.company || "Potluck"} GTM playbook`, icp: ws.icp, scored, log: ws.log }), "text/markdown")}><Download size={16} /> Markdown</ShimmerButton>} />
+        right={<ShimmerButton variant="ghost" onClick={() => download(`potluck-playbook-${today()}.md`, playbookMarkdown({ title: `${ws.profile.company || "Potluck"} GTM playbook`, icp: ws.icp, scored, log: ws.log }), "text/markdown")}><Download size={16} /> Export</ShimmerButton>} />
       {(() => {
         const p = getPack(ws.packId);
         if (!p.channels?.length && !p.look?.length) return null;
@@ -55,7 +55,7 @@ export function Playbook() {
                       <span className="text-zinc-300">{l.what}</span>
                       <span className="ml-auto flex gap-1.5">
                         <Chip>{l.auth === "none" ? "no key" : "free key"}</Chip>
-                        <Chip>{l.browser ? "in browser" : "needs CLI"}</Chip>
+                        <Chip>{l.browser ? "in browser" : "needs the helper app"}</Chip>
                       </span>
                     </li>
                   ))}
@@ -68,7 +68,7 @@ export function Playbook() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display text-lg font-bold"><BookOpen size={18} className="text-grape" /> ICP</h2>
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold"><BookOpen size={18} className="text-grape" /> Target</h2>
             <div className="flex gap-2">
               <ShimmerButton size="sm" variant="ghost" onClick={() => go("onboarding")}>Edit</ShimmerButton>
               <ShimmerButton size="sm" onClick={sharpen} disabled={busy}><Wand2 size={14} /> Sharpen</ShimmerButton>

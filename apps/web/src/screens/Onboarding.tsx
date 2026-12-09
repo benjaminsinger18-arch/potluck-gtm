@@ -83,7 +83,7 @@ export function Onboarding() {
     </div>,
     <div key="4" className="grid gap-4 md:grid-cols-2">
       <div><Label>Your name</Label><Input value={ws.profile.senderName} onChange={(e) => setProfile("senderName", e.target.value)} placeholder="Sam Rivera" /></div>
-      <div><Label hint="required by CAN-SPAM">Postal address</Label><Input value={ws.profile.postalAddress} onChange={(e) => setProfile("postalAddress", e.target.value)} placeholder="123 Main St, Austin, TX 78701" /></div>
+      <div><Label hint="required by law">Postal address</Label><Input value={ws.profile.postalAddress} onChange={(e) => setProfile("postalAddress", e.target.value)} placeholder="123 Main St, Austin, TX 78701" /></div>
       <div className="md:col-span-2"><Label>Opt-out line</Label><Input value={ws.profile.optOutLine} onChange={(e) => setProfile("optOutLine", e.target.value)} placeholder="Not relevant? Reply 'no' and I won't follow up." /></div>
       <div className="flex items-center justify-between gap-4 rounded-xl border border-line p-4 md:col-span-2">
         <div><div className="font-semibold">I email people in the EU or UK</div></div>
@@ -95,11 +95,6 @@ export function Onboarding() {
         <div><div className="font-semibold">Load 12 demo accounts</div></div>
         <Switch on={demo} onChange={setDemo} label="Demo data" />
       </div>
-      <ul className="space-y-2 text-sm text-zinc-300">
-        {["Everything you entered is encrypted on this device.", "Nothing is sent anywhere until you turn on a data source or AI provider.", "Potluck drafts emails. It never sends them."].map((t) => (
-          <li key={t} className="flex items-center gap-2"><Check size={16} className="text-rind" />{t}</li>
-        ))}
-      </ul>
     </div>,
   ];
 

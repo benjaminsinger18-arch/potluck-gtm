@@ -21,7 +21,7 @@ export function Signals() {
   const snapshot = () => {
     update((w) => ({ ...w, snapshots: [...w.snapshots.slice(-2), { at: new Date().toISOString(), accounts: structuredClone(w.accounts) }] }));
     note(`Snapshot taken of ${ws.accounts.length} accounts`);
-    toast("Snapshot saved");
+    toast("Saved");
   };
   const compare = () => {
     if (!last) return;
@@ -38,14 +38,14 @@ export function Signals() {
 
   return (
     <div>
-      <SectionTitle title="Signals"
+      <SectionTitle title="Changes"
         right={<div className="flex gap-2">
-          <ShimmerButton variant="ghost" onClick={snapshot} disabled={!ws.accounts.length}><Camera size={16} /> Snapshot</ShimmerButton>
+          <ShimmerButton variant="ghost" onClick={snapshot} disabled={!ws.accounts.length}><Camera size={16} /> Save today</ShimmerButton>
           <ShimmerButton onClick={compare} disabled={!last}><GitCompare size={16} /> Compare now</ShimmerButton>
         </div>} />
       <Card className="mb-6">
         <ol className="grid gap-4 text-sm md:grid-cols-3">
-          {[["Snapshot", `Last: ${last ? last.at.slice(0, 10) : "never"}`], ["Enrich later", ""], ["Compare", ""]].map(([t, d], i) => (
+          {[["Save today", `Last: ${last ? last.at.slice(0, 10) : "never"}`], ["Find info later", ""], ["Compare", ""]].map(([t, d], i) => (
             <li key={t} className="flex gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-rind font-display font-bold text-white">{i + 1}</span><div><div className="font-semibold">{t}</div><div className="text-mute">{d}</div></div></li>
           ))}
         </ol>

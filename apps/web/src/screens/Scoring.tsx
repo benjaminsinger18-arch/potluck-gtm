@@ -52,7 +52,7 @@ export function Scoring() {
 
   return (
     <div>
-      <SectionTitle title="Scoring studio"
+      <SectionTitle title="Ranking"
         right={<div className="flex flex-wrap gap-2">
           <ShimmerButton variant="ghost" onClick={() => { setIoText(JSON.stringify(draft, null, 2)); setIoOpen(true); }}><Upload size={16} /> Import / export</ShimmerButton>
           <ShimmerButton variant="ghost" onClick={() => { const c = structuredClone(getPack(ws.packId).scoring); setDraft(c); commit(c); toast("Reset to pack defaults", "info"); }}><RotateCcw size={16} /> Reset</ShimmerButton>
@@ -107,7 +107,7 @@ export function Scoring() {
 
         <div className="space-y-4">
           <Card>
-            <h2 className="mb-3 font-display font-bold">Tier cutoffs</h2>
+            <h2 className="mb-3 font-display font-bold">Group cutoffs</h2>
             {(["A", "B"] as const).map((t) => (
               <div key={t} className="mb-3">
                 <Label hint={`≥ ${draft.tiers[t]} pts`}>Tier {t}</Label>
@@ -117,7 +117,7 @@ export function Scoring() {
             ))}
           </Card>
           <Card>
-            <h2 className="mb-2 font-display font-bold">Routing overrides</h2>
+            <h2 className="mb-2 font-display font-bold">Special groups</h2>
             
             <ul className="space-y-2 text-sm">
               {draft.overrides.map((o, i) => <li key={i} className="flex items-start gap-2"><TierBadge tier={o.tier} /><span className="text-zinc-300">{o.label || describeRule(o.rule)}</span></li>)}
@@ -127,7 +127,7 @@ export function Scoring() {
             </ul>
           </Card>
           <Card>
-            <h2 className="mb-2 font-display font-bold">Weight log</h2>
+            <h2 className="mb-2 font-display font-bold">Change log</h2>
             <ul className="max-h-56 space-y-1 overflow-y-auto text-xs text-mute">
               {ws.log.filter((l) => l.kind === "weight").slice(-12).reverse().map((l, i) => <li key={i}><span className="text-zinc-400">{l.at}</span> {l.text}</li>)}
               {!ws.log.some((l) => l.kind === "weight") && <li>No changes yet.</li>}
@@ -145,9 +145,9 @@ export function Scoring() {
             try {
               const c = JSON.parse(ioText) as ScoringConfig;
               if (!Array.isArray(c.rules) || !c.tiers) throw new Error("Missing rules or tiers");
-              setDraft(c); commit(c); update((w) => w); setIoOpen(false); toast("Scoring loaded");
+              setDraft(c); commit(c); update((w) => w); setIoOpen(false); toast("Loaded");
             } catch (e) { toast(`Not valid scoring JSON: ${(e as Error).message}`, "err"); }
-          }}>Load pasted JSON</ShimmerButton>
+          }}>Load pasted rules</ShimmerButton>
         </div>
       </Modal>
     </div>

@@ -39,13 +39,13 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
 
   return (
     <Modal open={open} onClose={onClose} title="Import accounts" wide>
-      <FluidTabs layoutId="import-tabs" active={mode} onChange={setMode} tabs={[{ id: "csv", label: "CSV / spreadsheet", icon: <FileText size={15} /> }, { id: "domains", label: "Paste domains", icon: <Globe size={15} /> }]} />
+      <FluidTabs layoutId="import-tabs" active={mode} onChange={setMode} tabs={[{ id: "csv", label: "Spreadsheet", icon: <FileText size={15} /> }, { id: "domains", label: "Paste domains", icon: <Globe size={15} /> }]} />
       <div className="mt-4 space-y-3">
         {mode === "csv" && (
           <div onDragOver={(e) => e.preventDefault()} onDrop={async (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) setText(await f.text()); }}
             className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line p-6 text-center text-sm text-mute">
             <Upload className="text-rind" />
-            <span>Drop a CSV export from any CRM or sheet, or <button className="text-rind underline" onClick={() => fileRef.current?.click()}>browse</button>.</span>
+            <span>Drop a spreadsheet (CSV), or <button className="text-rind underline" onClick={() => fileRef.current?.click()}>browse</button>.</span>
             <input ref={fileRef} type="file" accept=".csv,.tsv,.txt" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} />
           </div>
         )}
@@ -103,7 +103,7 @@ function EnrichModal({ open, onClose }: { open: boolean; onClose: () => void }) 
   };
 
   return (
-    <Modal open={open} onClose={() => { abort.current?.abort(); onClose(); }} title="Enrich with free signals">
+    <Modal open={open} onClose={() => { abort.current?.abort(); onClose(); }} title="Find info for free">
       {running ? (
         <div className="py-6"><LabeledProgress label={prog.label} pct={prog.total ? (prog.done / prog.total) * 100 : 5} /><p className="mt-3 text-center text-xs text-mute">{prog.done} / {prog.total}</p></div>
       ) : enabled.length === 0 ? (
@@ -117,7 +117,7 @@ function EnrichModal({ open, onClose }: { open: boolean; onClose: () => void }) 
             {enabled.map((s) => (
               <li key={s.id} className="flex items-start gap-3 rounded-xl border border-line p-3">
                 <span className="text-xl">{s.emoji}</span>
-                <div className="flex-1 text-sm"><div className="font-semibold">{s.label} {!s.browser && <Chip className={bridge ? "border-rind/40 text-rind" : "border-peach/40 text-peach"}>{bridge ? "via bridge" : "needs CLI bridge"}</Chip>}</div></div>
+                <div className="flex-1 text-sm"><div className="font-semibold">{s.label} {!s.browser && <Chip className={bridge ? "border-rind/40 text-rind" : "border-peach/40 text-peach"}>{bridge ? "via bridge" : "needs the helper app"}</Chip>}</div></div>
               </li>
             ))}
           </ul>
@@ -155,7 +155,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
       </div>
       <h3 className="mb-2 text-xs font-bold tracking-widest text-mute uppercase">Why this score</h3>
       <ul className="mb-5 space-y-1 text-sm">{s.why.length ? s.why.map((w) => <li key={w} className={cn(w.startsWith("-") ? "text-flesh-2" : w.startsWith("+") ? "text-rind" : "text-peach")}>{w}</li>) : <li className="text-mute">No rules matched.</li>}</ul>
-      {s.lookalikePct !== undefined && <p className="mb-5 text-sm text-zinc-300">Lookalike: <b>{s.lookalikePct}th</b> percentile vs your customers.</p>}
+      {s.lookalikePct !== undefined && <p className="mb-5 text-sm text-zinc-300">Similar: <b>{s.lookalikePct}th</b> percentile vs your customers.</p>}
       <h3 className="mb-2 text-xs font-bold tracking-widest text-mute uppercase">Fields</h3>
       <dl className="mb-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {fields.map(([k, v]) => <Fragment key={k}><dt className="text-mute">{k}</dt><dd className="truncate">{String(v)}{a.fields[`_src_${k}`] ? <span className="ml-1 text-[10px] text-mute">· {String(a.fields[`_src_${k}`])}</span> : null}</dd></Fragment>)}
@@ -208,11 +208,11 @@ export function Accounts() {
 
   return (
     <div>
-      <SectionTitle title="Accounts"
+      <SectionTitle title="Companies"
         right={<div className="flex flex-wrap gap-2">
           <ShimmerButton variant="ghost" onClick={() => setImp(true)}><Upload size={16} /> Import</ShimmerButton>
-          <ShimmerButton variant="rind" onClick={() => setEnr(true)} disabled={!ws.accounts.length}><Radar size={16} /> Enrich</ShimmerButton>
-          <ShimmerButton variant="ghost" onClick={exportCsv} disabled={!ws.accounts.length}><Download size={16} /> CSV</ShimmerButton>
+          <ShimmerButton variant="rind" onClick={() => setEnr(true)} disabled={!ws.accounts.length}><Radar size={16} /> Find info</ShimmerButton>
+          <ShimmerButton variant="ghost" onClick={exportCsv} disabled={!ws.accounts.length}><Download size={16} /> Export</ShimmerButton>
         </div>} />
       {ws.accounts.length === 0 ? (
         <Empty icon="🪙" title="No accounts yet"><ShimmerButton onClick={() => setImp(true)}><Upload size={16} /> Import accounts</ShimmerButton></Empty>
@@ -225,12 +225,12 @@ export function Accounts() {
             ]} />
             <div className="relative ml-auto w-full max-w-60">
               <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-mute" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter…" className="py-2 pl-9" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="py-2 pl-9" />
             </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="text-left text-[11px] tracking-wider text-mute uppercase"><th className="px-4 py-2.5">Tier</th><th className="px-4">Account</th><th className="w-40 px-4">Score</th><th className="hidden px-4 md:table-cell">Why</th></tr></thead>
+              <thead><tr className="text-left text-[11px] tracking-wider text-mute uppercase"><th className="px-4 py-2.5">Group</th><th className="px-4">Company</th><th className="w-40 px-4">Score</th><th className="hidden px-4 md:table-cell">Reasons</th></tr></thead>
               <tbody>
                 <AnimatePresence initial={false}>
                   {rows.slice(0, limit).map((s) => (
@@ -248,7 +248,7 @@ export function Accounts() {
             {rows.length > limit && <div className="p-4 text-center"><ShimmerButton variant="ghost" size="sm" onClick={() => setLimit((l) => l + 200)}>Show more ({rows.length - limit})</ShimmerButton></div>}
           </div>
           <div className="flex justify-end border-t border-line p-3">
-            <button onClick={clearAll} className="flex items-center gap-1.5 text-xs text-mute hover:text-flesh"><Trash2 size={13} /> Remove all accounts</button>
+            <button onClick={clearAll} className="flex items-center gap-1.5 text-xs text-mute hover:text-flesh"><Trash2 size={13} /> Remove all</button>
           </div>
         </Card>
       )}

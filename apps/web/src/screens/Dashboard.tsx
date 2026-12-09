@@ -19,7 +19,7 @@ export function Dashboard() {
 
   const steps: { done: boolean; label: string; to: Route }[] = [
     { done: ws.accounts.length > 0, label: "Import accounts", to: "accounts" },
-    { done: ws.sources.length > 0 && enriched > 0, label: "Enrich with free signals", to: "accounts" },
+    { done: ws.sources.length > 0 && enriched > 0, label: "Find info for free", to: "accounts" },
     { done: ws.log.some((l) => l.kind === "weight"), label: "Tune your scoring", to: "scoring" },
     { done: ws.customers.length > 0, label: "Add won customers (lookalike)", to: "lookalike" },
     { done: ws.drafts.length > 0, label: "Draft your first batch", to: "drafts" },
@@ -28,9 +28,9 @@ export function Dashboard() {
 
   const stats = [
     { label: "Accounts", v: ws.accounts.length, icon: Building2, c: "text-zinc-200", to: "accounts" as Route },
-    { label: "Tier A", v: count("A"), icon: Flame, c: "text-rind", to: "accounts" as Route },
-    { label: "Tier B", v: count("B"), icon: Sparkles, c: "text-peach", to: "accounts" as Route },
-    { label: "Signals", v: ws.events.length, icon: Radar, c: "text-peach", to: "signals" as Route },
+    { label: "Group A", v: count("A"), icon: Flame, c: "text-rind", to: "accounts" as Route },
+    { label: "Group B", v: count("B"), icon: Sparkles, c: "text-peach", to: "accounts" as Route },
+    { label: "Changes", v: ws.events.length, icon: Radar, c: "text-peach", to: "signals" as Route },
     { label: "Drafted", v: drafted, icon: PenLine, c: "text-grape", to: "drafts" as Route },
   ];
 
@@ -97,7 +97,7 @@ export function Dashboard() {
             </ul>
           </Card>
           <Card>
-            <h2 className="mb-2 font-display text-lg font-bold">Tier mix</h2>
+            <h2 className="mb-2 font-display text-lg font-bold">Groups</h2>
             {tiers.length === 0 ? <p className="text-sm text-mute">Nothing scored yet.</p> : (
               <div className="h-40">
                 <ResponsiveContainer>
@@ -126,8 +126,8 @@ export function Dashboard() {
         <Card>
           <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold"><ShieldCheck size={18} className="text-rind" /> Privacy status</h2>
           <ul className="space-y-1.5 text-sm text-zinc-300">
-            <li>🔒 Vault encrypted with AES-256-GCM</li>
-            <li>🤖 AI: <b>{ws.ai.kind === "none" ? "off (rules only)" : ws.ai.kind}</b>{ws.piiShield && ws.ai.kind !== "none" ? " · PII shield on" : ""}</li>
+            <li>🔒 Encrypted on this device</li>
+            <li>🤖 AI: <b>{ws.ai.kind === "none" ? "off (rules only)" : ws.ai.kind}</b>{ws.piiShield && ws.ai.kind !== "none" ? " · Privacy shield on" : ""}</li>
             <li>🌐 Data sources on: <b>{ws.sources.length || "none"}</b></li>
             <li>⏱️ Auto-lock after <b>{ws.autoLockMin} min</b> idle</li>
           </ul>

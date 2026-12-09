@@ -15,7 +15,7 @@ import { toast } from "@/components/watermelon/toast";
 
 const MARK = /\[(?:verify|hypothesis)[^\]]*\]/g;
 const FLAG_TEXT: Record<string, string> = {
-  "missing-postal-address": "Add your postal address in setup. US law (CAN-SPAM) requires it.",
+  "missing-postal-address": "Add your postal address in setup. The law requires it.",
   "eu-check-lawful-basis": "EU or UK recipient? Check you have a lawful basis first.",
   "only-technical-or-role-contacts": "Only technical or role inboxes found. Don't send marketing to them.",
   "ai-rewritten": "AI rewritten",
@@ -76,7 +76,7 @@ function DraftLetter({ d }: { d: Draft }) {
         <div className="ml-auto flex flex-wrap items-center gap-0.5">
           <button onClick={rewrite} disabled={busy} className={cn(btn, "text-grape hover:text-grape")}><Wand2 size={15} className={cn(busy && "animate-spin")} /> Rewrite</button>
           <button onClick={async () => { await navigator.clipboard.writeText(`Subject: ${d.subject}\n\n${d.body}`); toast("Copied"); }} className={btn}><Copy size={15} /> Copy</button>
-          <button onClick={() => download(`${d.accountId}-step${d.step}.eml`, toEml(d), "message/rfc822")} className={btn}><Mail size={15} /> .eml</button>
+          <button onClick={() => download(`${d.accountId}-step${d.step}.eml`, toEml(d), "message/rfc822")} className={btn}><Mail size={15} /> Email files</button>
           <button title="See what the AI receives" aria-label="See what the AI receives" onClick={() => setPreview(true)} className={btn}><Eye size={15} /></button>
           <button title="Delete" aria-label="Delete draft" onClick={() => update((w) => ({ ...w, drafts: w.drafts.filter((x) => key(x) !== key(d)) }))} className={cn(btn, "hover:text-flesh")}><Trash2 size={15} /></button>
         </div>
@@ -105,7 +105,7 @@ function DraftLetter({ d }: { d: Draft }) {
         <div className="mt-3 flex justify-end"><ShimmerButton onClick={() => { const o = splitSubject(pasted); set({ subject: o.subject ?? d.subject, body: o.body }); setPasted(""); setCopyMode(false); toast("Draft updated"); }} disabled={!pasted.trim()}><ClipboardPaste size={16} /> Use answer</ShimmerButton></div>
       </Modal>
       <Modal open={preview} onClose={() => setPreview(false)} title="Exactly what the AI would receive" wide>
-        <p className="mb-3 text-sm text-mute">{ws.piiShield ? "PII shield on" : "PII shield off"}</p>
+        <p className="mb-3 text-sm text-mute">{ws.piiShield ? "Privacy shield on" : "Privacy shield off"}</p>
         <Textarea readOnly value={previewPrompt(ws, pack, ctx)} className="min-h-72" />
       </Modal>
     </motion.article>
@@ -134,7 +134,7 @@ export function Drafts() {
   return (
     <div>
       <SectionTitle title="Draft studio"
-        right={<div className="flex gap-2"><ShimmerButton variant="ghost" onClick={exportCsv} disabled={!ws.drafts.length}><Download size={16} /> CSV</ShimmerButton></div>} />
+        right={<div className="flex gap-2"><ShimmerButton variant="ghost" onClick={exportCsv} disabled={!ws.drafts.length}><Download size={16} /> Spreadsheet</ShimmerButton></div>} />
       <Card className="mb-6">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex-1">

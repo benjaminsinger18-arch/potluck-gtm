@@ -1,5 +1,7 @@
 # Potluck
 
+**[Read the guide](docs/guide.md)**, or press **Tour** in the app.
+
 Free, open-source go-to-market for everyone: startups, engineering teams, small businesses, public-sector teams, college clubs and nonprofits.
 
 Find who to reach, spot when they're ready, and write the first email. Your data stays on your device.

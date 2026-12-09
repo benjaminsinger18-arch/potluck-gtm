@@ -128,7 +128,7 @@ function SourcesTab() {
               <div className="flex items-start gap-3">
                 <span className="text-2xl">{s.emoji}</span>
                 <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-2 font-semibold">{s.label} {s.browser ? <Chip className="border-rind/30 text-rind">in browser</Chip> : <Chip className="border-peach/30 text-peach">CLI bridge</Chip>}</div>
+                  <div className="flex flex-wrap items-center gap-2 font-semibold">{s.label} {s.browser ? <Chip className="border-rind/30 text-rind">in browser</Chip> : <Chip className="border-peach/30 text-peach">Helper app</Chip>}</div>
                   
                   <p className="mt-2 text-xs text-zinc-400"><b className="text-zinc-300">Sends:</b> {s.sends}</p>
                   
@@ -155,7 +155,7 @@ function PrivacyTab() {
         <Card>
           <h2 className="mb-4 flex items-center gap-2 font-display text-lg font-bold"><ShieldCheck className="text-rind" /> Protections</h2>
           <div className="space-y-4 text-sm">
-            <div className="flex items-start justify-between gap-4"><div><div className="font-semibold">PII shield for cloud AI</div></div><Switch on={ws.piiShield} onChange={(v) => update((w) => ({ ...w, piiShield: v }))} label="PII shield" /></div>
+            <div className="flex items-start justify-between gap-4"><div><div className="font-semibold">Privacy shield for AI</div></div><Switch on={ws.piiShield} onChange={(v) => update((w) => ({ ...w, piiShield: v }))} label="PII shield" /></div>
             <div><Label hint={`${ws.autoLockMin || "never"} min`}>Auto-lock when idle</Label><input type="range" min={0} max={120} step={5} value={ws.autoLockMin} onChange={(e) => update((w) => ({ ...w, autoLockMin: Number(e.target.value) }))} className="w-full" aria-label="Auto-lock minutes" /></div>
             <ul className="space-y-1.5 text-zinc-300">
               <li>✅ AES-256-GCM vault, key derived with PBKDF2 (600k rounds)</li>
@@ -171,7 +171,7 @@ function PrivacyTab() {
           <div className="flex flex-wrap gap-1.5">{allowedHosts(ws).map((h) => <Chip key={h} className="border-rind/30">{h}</Chip>)}{!allowedHosts(ws).length && <span className="text-sm text-mute">None</span>}</div>
         </Card>
         <Card className="border-red-500/30">
-          <h2 className="mb-2 font-display font-bold text-flesh">Nuke</h2>
+          <h2 className="mb-2 font-display font-bold text-flesh">Delete everything</h2>
           
           <ShimmerButton variant="danger" onClick={() => setNuke(true)}><Trash2 size={15} /> Delete everything</ShimmerButton>
         </Card>
@@ -201,7 +201,7 @@ function PrivacyTab() {
         <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="nuke" />
         <div className="mt-4 flex justify-end gap-2">
           <ShimmerButton variant="ghost" onClick={() => setNuke(false)}>Cancel</ShimmerButton>
-          <ShimmerButton variant="danger" disabled={confirm !== "nuke"} onClick={async () => { await vault.nuke(); location.hash = ""; location.reload(); }}>💥 Nuke it</ShimmerButton>
+          <ShimmerButton variant="danger" disabled={confirm !== "nuke"} onClick={async () => { await vault.nuke(); location.hash = ""; location.reload(); }}>Delete everything</ShimmerButton>
         </div>
       </Modal>
     </div>
@@ -218,8 +218,8 @@ function DataTab() {
       <Card>
         <h2 className="mb-2 font-display text-lg font-bold">Encrypted backup</h2>
         
-        <Label>Backup passphrase</Label>
-        <Input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="Can differ from your vault passphrase" />
+        <Label>Backup password</Label>
+        <Input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="" />
         <div className="mt-4 flex flex-wrap gap-2">
           <ShimmerButton disabled={pass.length < 8 || busy} onClick={async () => { setBusy(true); const v = await exportVault(pass, ws); download(`potluck-backup-${today()}.potluck.json`, JSON.stringify(v), "application/json"); setBusy(false); toast("Encrypted backup downloaded"); }}><Download size={15} /> Export</ShimmerButton>
           <ShimmerButton variant="ghost" disabled={pass.length < 8 || busy} onClick={() => file.current?.click()}><Upload size={15} /> Restore</ShimmerButton>
@@ -227,7 +227,7 @@ function DataTab() {
             const f = e.target.files?.[0]; if (!f) return;
             setBusy(true);
             try { const data = await importVault<Workspace>(pass, JSON.parse(await f.text()) as Vault); update(() => ({ ...freshWorkspace(), ...data })); note(`Restored backup ${f.name}`, "decision"); toast("Backup restored"); }
-            catch { toast("Wrong passphrase or not a Potluck backup", "err"); }
+            catch { toast("Wrong password or not a Potluck backup", "err"); }
             finally { setBusy(false); e.target.value = ""; }
           }} />
         </div>
@@ -235,8 +235,8 @@ function DataTab() {
       <Card>
         <h2 className="mb-4 font-display text-lg font-bold">Workspace</h2>
         <div className="space-y-4 text-sm">
-          <div><Label hint={`${ws.batchCap} accounts`}>Batch size cap</Label><input type="range" min={5} max={200} step={5} value={ws.batchCap} onChange={(e) => update((w) => ({ ...w, batchCap: Number(e.target.value) }))} className="w-full" aria-label="Batch cap" /></div>
-          <div className="flex items-center justify-between"><span>Source cache (24h)</span><ShimmerButton size="sm" variant="ghost" onClick={async () => { await vault.sourceCache.clear(); toast("Cache cleared"); }}>Clear</ShimmerButton></div>
+          <div><Label hint={`${ws.batchCap} accounts`}>Emails per batch</Label><input type="range" min={5} max={200} step={5} value={ws.batchCap} onChange={(e) => update((w) => ({ ...w, batchCap: Number(e.target.value) }))} className="w-full" aria-label="Batch cap" /></div>
+          <div className="flex items-center justify-between"><span>Saved lookups</span><ShimmerButton size="sm" variant="ghost" onClick={async () => { await vault.sourceCache.clear(); toast("Cache cleared"); }}>Clear</ShimmerButton></div>
           <div className="flex items-center justify-between"><span>Drafts ({ws.drafts.length})</span><ShimmerButton size="sm" variant="ghost" onClick={() => update((w) => ({ ...w, drafts: [] }))}>Clear</ShimmerButton></div>
           <div className="flex items-center justify-between"><span>Customers ({ws.customers.length}) · Excludes ({ws.excludes.length})</span><ShimmerButton size="sm" variant="ghost" onClick={() => update((w) => ({ ...w, customers: [], excludes: [] }))}>Clear</ShimmerButton></div>
         </div>

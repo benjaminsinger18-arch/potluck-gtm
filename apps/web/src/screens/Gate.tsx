@@ -41,13 +41,13 @@ export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen
     try {
       if (mode === "new") {
         if (pass.length < 8) { toast("Use at least 8 characters", "err"); setShake((x) => x + 1); return; }
-        if (pass !== pass2) { toast("Passphrases don't match", "err"); setShake((x) => x + 1); return; }
+        if (pass !== pass2) { toast("Passwords don't match", "err"); setShake((x) => x + 1); return; }
         await vault.createVault(pass);
-        toast("Vault created. Encrypted on this device.");
+        toast("Created");
         onOpen();
       } else {
         if (await vault.unlock(pass)) onOpen();
-        else { toast("Wrong passphrase", "err"); setShake((x) => x + 1); }
+        else { toast("Wrong password", "err"); setShake((x) => x + 1); }
       }
     } finally { setBusy(false); }
   };
@@ -85,19 +85,19 @@ export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen
           <motion.div key={shake} animate={shake ? { x: [0, -10, 10, -6, 6, 0] } : {}} transition={{ duration: 0.4 }}
             className="glass relative rounded-3xl p-7">
             <div className="mb-1 flex items-center gap-2 font-display text-2xl font-bold">
-              {mode === "new" ? <><KeyRound className="text-rind" /> Create your vault</> : <><Lock className="text-rind" /> Welcome back</>}
+              {mode === "new" ? <><KeyRound className="text-rind" /> Set a password</> : <><Lock className="text-rind" /> Welcome back</>}
             </div>
             <p className="mb-5 text-sm text-mute">
               {mode === "new" ? "Can't be recovered. Write it down." : ""}
             </p>
             <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="space-y-3">
               <div className="relative">
-                <Input type={show ? "text" : "password"} autoFocus autoComplete={mode === "new" ? "new-password" : "current-password"} placeholder="Passphrase" value={pass} onChange={(e) => setPass(e.target.value)} aria-label="Passphrase" />
+                <Input type={show ? "text" : "password"} autoFocus autoComplete={mode === "new" ? "new-password" : "current-password"} placeholder="Password" value={pass} onChange={(e) => setPass(e.target.value)} aria-label="Password" />
                 <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-3 -translate-y-1/2 text-mute hover:text-zinc-100" aria-label={show ? "Hide" : "Show"}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
               </div>
               {mode === "new" && (
                 <>
-                  <Input type={show ? "text" : "password"} autoComplete="new-password" placeholder="Repeat passphrase" value={pass2} onChange={(e) => setPass2(e.target.value)} aria-label="Repeat passphrase" />
+                  <Input type={show ? "text" : "password"} autoComplete="new-password" placeholder="Repeat password" value={pass2} onChange={(e) => setPass2(e.target.value)} aria-label="Repeat password" />
                   <div className="flex gap-1.5" aria-label={`Strength ${s} of 4`}>
                     {[0, 1, 2, 3].map((i) => (
                       <motion.div key={i} animate={{ backgroundColor: i < s ? ["#c8323b", "#f5933a", "#f6c443", "#0b7d47"][s - 1] : "#d6e3d1" }} className="h-1.5 flex-1 rounded-full" />
@@ -106,11 +106,11 @@ export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen
                 </>
               )}
               <ShimmerButton type="submit" size="lg" className="w-full" disabled={busy || !pass}>
-                {busy ? "Deriving key…" : mode === "new" ? "Create encrypted vault" : "Unlock"}
+                {busy ? "Loading…" : mode === "new" ? "Create" : "Unlock"}
               </ShimmerButton>
             </form>
             <div className="mt-5 flex items-center justify-between text-xs text-mute">
-              <span className="inline-flex items-center gap-1.5"><ShieldCheck size={14} className="text-rind" /> 0 servers · 0 trackers</span>
+              <span />
               {mode === "locked" && <button onClick={() => setNukeOpen(true)} className="inline-flex items-center gap-1 hover:text-flesh"><Trash2 size={13} /> Forgot it? Start over</button>}
             </div>
           </motion.div>
