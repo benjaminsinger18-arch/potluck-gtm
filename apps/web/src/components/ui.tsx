@@ -1,5 +1,5 @@
 import { animate, AnimatePresence, motion, useInView, useMotionValue, useTransform } from "motion/react";
-import { useEffect, useRef, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes } from "react";
+import { useEffect, useRef, useState, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -128,4 +128,16 @@ export function Empty({ icon, title, children }: { icon: ReactNode; title: strin
 
 export function Kbd({ children }: { children: ReactNode }) {
   return <kbd className="rounded border border-line bg-ink-3 px-1.5 py-0.5 font-mono text-[10px] text-mute">{children}</kbd>;
+}
+
+/** The one command that starts the helper app, with a copy button. */
+export function HelperCommand({ className }: { className?: string }) {
+  const [done, setDone] = useState(false);
+  const cmd = "npx potluck-gtm serve";
+  return (
+    <button type="button" onClick={() => { navigator.clipboard.writeText(cmd).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }); }}
+      className={cn("inline-flex items-center gap-2 rounded-lg border border-line bg-ink-3 px-2.5 py-1 font-mono text-xs text-zinc-200 hover:border-rind", className)} title="Copy">
+      {cmd} <span className="font-sans font-semibold text-rind">{done ? "Copied" : "Copy"}</span>
+    </button>
+  );
 }

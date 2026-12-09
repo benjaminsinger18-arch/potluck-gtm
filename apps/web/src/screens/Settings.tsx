@@ -11,7 +11,7 @@ import { bridgeAlive, bridgeToken } from "@/lib/bridge";
 import * as vault from "@/lib/vault";
 import { freshWorkspace, type Workspace } from "@/lib/workspace";
 import { download, today, cn } from "@/lib/utils";
-import { Card, Chip, Input, Label, Modal, SectionTitle, Select, Switch } from "@/components/ui";
+import { Card, Chip, HelperCommand, Input, Label, Modal, SectionTitle, Select, Switch } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { toast } from "@/components/watermelon/toast";
@@ -115,9 +115,9 @@ function SourcesTab() {
       <Card className="flex flex-wrap items-center gap-4">
         <Terminal className={bridge ? "text-rind" : "text-mute"} />
         <div className="flex-1 text-sm">
-          <div className="font-semibold">Local bridge {bridge ? <span className="text-rind">connected</span> : <span className="text-mute">not running</span>}</div>
-          
+          <div className="font-semibold">Helper app {bridge ? <span className="text-rind">connected</span> : <span className="text-mute">not running</span>}</div>
         </div>
+        {!bridge && <HelperCommand />}
       </Card>
       <div className="grid gap-3 md:grid-cols-2">
         {SOURCES.map((s, i) => {

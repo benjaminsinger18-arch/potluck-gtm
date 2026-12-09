@@ -10,7 +10,7 @@ import { withFeature } from "@/lib/egress";
 import { bridgeAlive, bridgeFetch, bridgeToken } from "@/lib/bridge";
 import { download, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
-import { Card, Chip, Empty, Input, Modal, ScoreBar, SectionTitle, Textarea, TierBadge } from "@/components/ui";
+import { Card, Chip, Empty, Input, Modal, ScoreBar, SectionTitle, Textarea, TierBadge, HelperCommand } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { LabeledProgress } from "@/components/watermelon/progress";
@@ -117,7 +117,7 @@ function EnrichModal({ open, onClose }: { open: boolean; onClose: () => void }) 
             {enabled.map((s) => (
               <li key={s.id} className="flex items-start gap-3 rounded-xl border border-line p-3">
                 <span className="text-xl">{s.emoji}</span>
-                <div className="flex-1 text-sm"><div className="font-semibold">{s.label} {!s.browser && <Chip className={bridge ? "border-rind/40 text-rind" : "border-peach/40 text-peach"}>{bridge ? "via bridge" : "needs the helper app"}</Chip>}</div></div>
+                <div className="flex-1 text-sm"><div className="font-semibold">{s.label} {!s.browser && <Chip className={bridge ? "border-rind/40 text-rind" : "border-peach/40 text-peach"}>{bridge ? "via helper app" : "needs the helper app"}</Chip>}</div>{!s.browser && !bridge && <HelperCommand className="mt-2" />}</div>
               </li>
             ))}
           </ul>
