@@ -1,0 +1,9 @@
+{
+  "company": "Your company or club",
+  "product": "What you offer",
+  "valueProp": "the one thing you help them do",
+  "senderName": "Your name",
+  "postalAddress": "Street, City, State ZIP, Country",
+  "optOutLine": "Reply 'no' and I won't write again.",
+  "euWarning": false
+}

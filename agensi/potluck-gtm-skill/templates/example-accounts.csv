@@ -1,0 +1,4 @@
+name,domain,employees,industry,country,jobs,tech
+Copperleaf Manufacturing,copperleaf.example,240,manufacturing,US,Sales Manager;Plant Engineer,HubSpot;AWS
+Bluebird Studio,bluebird.example,12,design,US,,Google Workspace
+Northwind Robotics,northwind.example,410,robotics,US,Account Executive,Salesforce;Slack

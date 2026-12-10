@@ -6,3 +6,4 @@ test-results
 playwright-report
 .potluck
 .vercel
+agensi/*.zip

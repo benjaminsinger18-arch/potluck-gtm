@@ -75,9 +75,16 @@ export function footer(p: SenderProfile): string {
   return ["", "", ...(sig ? [sig] : ["[verify: your name]"]), p.postalAddress || "[verify: postal address]", p.optOutLine || "Not relevant? Reply 'no' and I won't follow up."].join("\n");
 }
 
+/** Turn score reasons into a flagged "why now" line a human rewrites, never raw points. */
+export function whyNow(why: string[]): string {
+  const top = why.filter((w) => w.startsWith("+")).slice(0, 2)
+    .map((w) => w.replace(/^[+-]\d+\s*/, "").replace(/\s*\([^)]*\)/g, "").trim().toLowerCase()).filter(Boolean);
+  return `[hypothesis: why now${top.length ? `, ${top.join(", ")}` : ""}]`;
+}
+
 export function draftFor(s: ScoredAccount, templates: Template[], p: SenderProfile, step = 1): Draft {
   const t = pickTemplate(s.account, templates);
-  const extra = { product: p.product, company: p.company, valueProp: p.valueProp, sender: p.senderName, why: s.why.slice(0, 2).join("; ") };
+  const extra = { product: p.product, company: p.company, valueProp: p.valueProp, sender: p.senderName, why: whyNow(s.why) };
   const subj = render(t.subject, s.account, extra);
   const body = render(t.body, s.account, extra);
   const flags = [...new Set([...subj.missing, ...body.missing])].map((m) => `verify:${m}`);

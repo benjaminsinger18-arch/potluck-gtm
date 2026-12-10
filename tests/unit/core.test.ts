@@ -217,3 +217,13 @@ describe("csv lists and numbers", () => {
     expect(csvOut([[-35, "-35", "=1+1"]])).toBe("-35,'-35,'=1+1\n");
   });
 });
+
+import { whyNow } from "../../packages/core/src/drafts";
+describe("whyNow", () => {
+  it("never puts raw points in an email", () => {
+    const out = whyNow(["+25 Sweet-spot size (50–1000)", "-10 Too small", "+20 Target industry"]);
+    expect(out).toBe("[hypothesis: why now, sweet-spot size, target industry]");
+    expect(out).not.toMatch(/\+\d/);
+  });
+  it("still flags when nothing matched", () => { expect(whyNow([])).toBe("[hypothesis: why now]"); });
+});
