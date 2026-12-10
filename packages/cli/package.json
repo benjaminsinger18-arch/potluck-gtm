@@ -1,6 +1,6 @@
 {
   "name": "potluck-gtm",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Free, local-first go-to-market from your terminal: score, draft, signals, lookalikes, and a local bridge for the Potluck web app.",
   "license": "MIT",
   "type": "module",
