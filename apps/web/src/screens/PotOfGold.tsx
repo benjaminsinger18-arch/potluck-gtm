@@ -33,8 +33,8 @@ function Pot({ glint }: { glint: boolean }) {
     <g>
       <Coin x={31} y={10} />
       <Coin x={25} y={14} /><Coin x={36} y={13.5} />
-      {[[18, 18.5], [29, 18], [40, 17.5], [48, 19]].map(([x, y]) => <Coin key={x} x={x!} y={y!} />)}
-      {[[12, 23], [21, 22.5], [31, 22.5], [41, 22], [51, 23]].map(([x, y]) => <Coin key={x} x={x!} y={y!} />)}
+      {[[18, 18.5], [29, 18], [40, 17.5], [48, 19]].map(([x, y]) => <Coin key={`m${x}`} x={x!} y={y!} />)}
+      {[[12, 23], [21, 22.5], [31, 22.5], [41, 22], [51, 23]].map(([x, y]) => <Coin key={`b${x}`} x={x!} y={y!} />)}
       <circle cx="33" cy="6.5" r="5" fill={EDGE} />
       <circle cx="32.4" cy="6.2" r="4.6" fill={FACE} />
       <circle cx="32.4" cy="6.2" r="2.9" fill="none" stroke={EDGE} strokeWidth="0.9" />
@@ -47,10 +47,10 @@ function Pot({ glint }: { glint: boolean }) {
       <rect x="5" y="24.5" width="54" height="2.6" rx="1.3" fill="#2a9a68" />
       {glint && (
         <motion.path d="M38 1.5 L39 4.5 L42 5.5 L39 6.5 L38 9.5 L37 6.5 L34 5.5 L37 4.5 Z" fill="#fff"
-          style={{ originX: "38px", originY: "5.5px" }}
+          // Motion sets SVG transform-origin from the element's own box; its centre is the star's centre.
           initial={{ scale: 0, opacity: 0 }}
           animate={{ scale: [0, 1, 0], opacity: [0, 1, 0], rotate: [0, 45, 90] }}
-          transition={{ duration: 0.9, repeat: Infinity, repeatDelay: 3.2, ease: "easeInOut", delay: 1.4 }} />
+          transition={{ duration: 0.9, repeat: 3, repeatDelay: 3.2, ease: "easeInOut", delay: 1.4 }} />
       )}
     </g>
   );
@@ -68,9 +68,9 @@ function Cloud({ x, y }: { x: number; y: number }) {
 /** The Potluck mark: a pot of gold. With `rainbow`, a rainbow draws itself in once and lands in the pot. */
 export function PotOfGold({ className, rainbow }: { className?: string; rainbow?: boolean }) {
   const still = !!useReducedMotion();
-  if (!rainbow) return <svg viewBox="0 0 64 58" className={className} aria-hidden><Pot glint={!still} /></svg>;
+  if (!rainbow) return <svg viewBox="0 0 64 58" className={className} aria-hidden focusable="false"><Pot glint={!still} /></svg>;
   return (
-    <svg viewBox="0 0 140 96" className={className} aria-hidden>
+    <svg viewBox="0 0 140 96" className={className} aria-hidden focusable="false">
       {BANDS.map((c, i) => {
         const r = 60 - i * 6;
         return (
