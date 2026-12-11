@@ -1,6 +1,6 @@
-import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Rocket } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
 import confetti from "canvas-confetti";
 import { PACKS, getPack } from "@potluck/core";
 import { PRESETS } from "@potluck/ai";
@@ -9,123 +9,188 @@ import { demoAccounts } from "@/lib/workspace";
 import { go } from "@/lib/router";
 import { cn, today } from "@/lib/utils";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
-import { Input, Label, Switch, Textarea } from "@/components/ui";
+import { Field, Input, Switch, Textarea } from "@/components/ui";
 
-const STEPS = ["Industry", "What you sell", "Who buys", "AI", "Sender", "Go"];
+const STEPS = [
+  { id: "pack", label: "Field", title: "Pick your field" },
+  { id: "sell", label: "Product", title: "What do you sell?" },
+  { id: "buy", label: "Buyer", title: "Who buys?" },
+  { id: "ai", label: "AI", title: "Pick an AI" },
+  { id: "you", label: "You", title: "Last bit" },
+] as const;
+
+/** Optional fields, folded away so each step shows 2–3 inputs. */
+function More({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="md:col-span-2">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex items-center gap-1 text-sm font-medium text-mute hover:text-zinc-100">
+        <ChevronDown size={15} className={cn("transition-transform", open && "rotate-180")} /> {open ? "Less" : "More"}
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+            <div className="grid gap-4 pt-4 md:grid-cols-2">{children}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function Pick({ on, onClick, children, className }: { on: boolean; onClick: () => void; children: ReactNode; className?: string }) {
+  return (
+    <button type="button" role="radio" aria-checked={on} onClick={onClick}
+      className={cn("relative flex items-center gap-3 rounded-xl border bg-ink-2 px-4 py-3 text-left transition-colors",
+        on ? "border-rind ring-1 ring-rind" : "border-line hover:border-zinc-600", className)}>
+      {children}
+      <span className={cn("ml-auto grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors", on ? "border-rind bg-rind text-white" : "border-line")}>
+        {on && <Check size={12} strokeWidth={3} />}
+      </span>
+    </button>
+  );
+}
 
 export function Onboarding() {
   const { ws, update } = useWs();
+  const reduce = useReducedMotion();
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
   const [demo, setDemo] = useState(ws.accounts.length === 0);
-  const move = (d: number) => { setDir(d); setStep((s) => Math.max(0, Math.min(STEPS.length - 1, s + d))); };
+  const top = useRef<HTMLDivElement>(null);
+  const last = step === STEPS.length - 1;
+  const jump = (to: number) => { const n = Math.max(0, Math.min(STEPS.length - 1, to)); setDir(n >= step ? 1 : -1); setStep(n); };
   const setIcp = (k: string, v: string) => update((w) => ({ ...w, icp: { ...w.icp, [k]: v } }));
   const setProfile = (k: keyof typeof ws.profile, v: string | boolean) => update((w) => ({ ...w, profile: { ...w.profile, [k]: v } }));
 
+  useEffect(() => { top.current?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" }); }, [step, reduce]);
+
   const pickPack = (id: string) => {
+    if (id === ws.packId) return; // re-picking the same pack shouldn't wipe tuned ranking and templates
     const p = getPack(id);
     update((w) => ({ ...w, packId: id, config: structuredClone(p.scoring), templates: structuredClone(p.templates), sequence: structuredClone(p.sequence), lookalike: { ...w.lookalike, defs: structuredClone(p.lookalike) }, sources: w.sources.length ? w.sources : p.sources.filter((s) => s !== "website") }));
   };
 
   const finish = () => {
+    const addDemo = demo && ws.accounts.length === 0;
     update((w) => ({
       ...w, onboarded: true,
-      accounts: demo && w.accounts.length === 0 ? demoAccounts() : w.accounts,
-      log: [...w.log, { at: today(), kind: "decision", text: `Workspace set up with the "${getPack(w.packId).name}" pack` }, ...(demo ? [{ at: today(), kind: "note" as const, text: "Loaded fictional demo accounts (.example domains)" }] : [])],
+      accounts: addDemo ? demoAccounts() : w.accounts,
+      log: [...w.log, { at: today(), kind: "decision", text: `Workspace set up with the "${getPack(w.packId).name}" pack` }, ...(addDemo ? [{ at: today(), kind: "note" as const, text: "Loaded fictional demo accounts (.example domains)" }] : [])],
     }));
-    confetti({ particleCount: 160, spread: 90, origin: { y: 0.6 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"] });
+    if (!reduce) confetti({ particleCount: 140, spread: 90, origin: { y: 0.6 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"], disableForReducedMotion: true });
     go("dashboard");
   };
 
-  const body = [
-    <div key="0" className="space-y-8">
-      {([["you", "Who are you?"], ["sell", "Industry"]] as const).map(([g, title]) => (
-        <section key={g}>
-          <h2 className="mb-3 font-display text-lg font-bold">{title}</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {PACKS.filter((p) => (p.group ?? "you") === g).map((p) => (
-              <motion.button key={p.id} whileTap={{ scale: 0.98 }} onClick={() => pickPack(p.id)}
-                className={cn("glass relative rounded-2xl p-4 text-left transition", ws.packId === p.id ? "border-rind ring-1 ring-rind" : "hover:border-zinc-500")}>
-                {ws.packId === p.id && <motion.span layoutId="pack-check" className="absolute top-3 right-3 grid h-6 w-6 place-items-center rounded-full bg-rind text-white"><Check size={14} /></motion.span>}
-                <div className="text-2xl">{p.emoji}</div>
-                <div className="mt-1.5 font-display font-bold">{p.name}</div>
-                
-              </motion.button>
-            ))}
-          </div>
-        </section>
-      ))}
-    </div>,
-    <div key="1" className="grid gap-4 md:grid-cols-2">
-      <div><Label>Your company</Label><Input value={ws.profile.company} onChange={(e) => setProfile("company", e.target.value)} placeholder="Acme Inc." /></div>
-      <div><Label>Product name</Label><Input value={ws.profile.product} onChange={(e) => setProfile("product", e.target.value)} placeholder="Acme Flow" /></div>
-      <div className="md:col-span-2"><Label >Value in one line</Label><Input value={ws.profile.valueProp} onChange={(e) => setProfile("valueProp", e.target.value)} placeholder="cuts month-end close from 10 days to 3" /></div>
-      <div className="md:col-span-2"><Label>What problem does it kill?</Label><Textarea value={ws.icp.pain ?? ""} onChange={(e) => setIcp("pain", e.target.value)} placeholder="Finance teams drowning in spreadsheets during close…" /></div>
-    </div>,
-    <div key="2" className="grid gap-4 md:grid-cols-2">
-      <div><Label>Who signs the check?</Label><Input value={ws.icp.buyer ?? ""} onChange={(e) => setIcp("buyer", e.target.value)} placeholder="VP Finance, Controller" /></div>
-      <div><Label>Who uses it daily?</Label><Input value={ws.icp.user ?? ""} onChange={(e) => setIcp("user", e.target.value)} placeholder="Accountants, FP&A" /></div>
-      <div><Label>Company size sweet spot</Label><Input value={ws.icp.size ?? ""} onChange={(e) => setIcp("size", e.target.value)} placeholder="50–1000 employees" /></div>
-      <div><Label>Regions</Label><Input value={ws.icp.regions ?? ""} onChange={(e) => setIcp("regions", e.target.value)} placeholder="US, Canada" /></div>
-      <div className="md:col-span-2"><Label >What makes someone buy now?</Label><Input value={ws.icp.triggers ?? ""} onChange={(e) => setIcp("triggers", e.target.value)} placeholder="Hiring a controller, switching ERP, new CFO" /></div>
-      <div className="md:col-span-2"><Label>Who is a bad fit?</Label><Input value={ws.icp.disqualifiers ?? ""} onChange={(e) => setIcp("disqualifiers", e.target.value)} placeholder="Under 10 people, agencies, already on a competitor" /></div>
-    </div>,
-    <div key="3" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {PRESETS.filter((p) => ["none", "copy", "ollama", "anthropic", "openai", "gemini"].includes(p.kind)).map((p) => (
-        <motion.button key={p.kind} whileHover={{ y: -3 }} onClick={() => update((w) => ({ ...w, ai: { kind: p.kind, model: p.defaultModel } }))}
-          className={cn("glass relative rounded-2xl p-4 text-left transition", ws.ai.kind === p.kind ? "border-grape bg-grape/5 ring-1 ring-grape" : "hover:border-zinc-500")}>
-          {ws.ai.kind === p.kind && <motion.span layoutId="ai-check" className="absolute -top-2.5 -right-2.5 grid h-6 w-6 place-items-center rounded-full bg-grape text-white"><Check size={14} /></motion.span>}
-          <div className="flex items-center justify-between"><span className="font-display font-bold">{p.label}</span>{p.local ? <span className="rounded-full bg-rind/15 px-2 py-0.5 text-[10px] font-semibold text-rind">Private</span> : <span className="rounded-full bg-ink-3 px-2 py-0.5 text-[10px] font-semibold text-mute">Your key</span>}</div>
-          
-        </motion.button>
-      ))}
-      
-    </div>,
-    <div key="4" className="grid gap-4 md:grid-cols-2">
-      <div><Label>Your name</Label><Input value={ws.profile.senderName} onChange={(e) => setProfile("senderName", e.target.value)} placeholder="Sam Rivera" /></div>
-      <div><Label hint="required by law">Postal address</Label><Input value={ws.profile.postalAddress} onChange={(e) => setProfile("postalAddress", e.target.value)} placeholder="123 Main St, Austin, TX 78701" /></div>
-      <div className="md:col-span-2"><Label>Opt-out line</Label><Input value={ws.profile.optOutLine} onChange={(e) => setProfile("optOutLine", e.target.value)} placeholder="Not relevant? Reply 'no' and I won't follow up." /></div>
-      <div className="flex items-center justify-between gap-4 rounded-xl border border-line p-4 md:col-span-2">
-        <div><div className="font-semibold">I email people in the EU or UK</div></div>
-        <Switch on={ws.profile.euWarning} onChange={(v) => setProfile("euWarning", v)} label="EU recipients" />
+  const body: Record<(typeof STEPS)[number]["id"], ReactNode> = {
+    pack: (
+      <div className="space-y-6">
+        {([["you", "You are"], ["sell", "You sell to"]] as const).map(([g, title]) => {
+          const packs = PACKS.filter((p) => (p.group ?? "you") === g);
+          if (!packs.length) return null;
+          return (
+            <section key={g}>
+              <h2 className="mb-2 text-sm font-medium text-mute">{title}</h2>
+              <div role="radiogroup" aria-label={title} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {packs.map((p) => (
+                  <Pick key={p.id} on={ws.packId === p.id} onClick={() => pickPack(p.id)}>
+                    <span className="text-xl" aria-hidden>{p.emoji}</span>
+                    <span className="font-display font-bold">{p.name}</span>
+                  </Pick>
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
-    </div>,
-    <div key="5" className="space-y-4">
-      <div className="flex items-center justify-between gap-4 rounded-xl border border-line p-4">
-        <div><div className="font-semibold">Load 12 demo accounts</div></div>
-        <Switch on={demo} onChange={setDemo} label="Demo data" />
+    ),
+    sell: (
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="Company">{(id) => <Input id={id} value={ws.profile.company} onChange={(e) => setProfile("company", e.target.value)} placeholder="Acme Inc." autoComplete="organization" />}</Field>
+        <Field label="Product">{(id) => <Input id={id} value={ws.profile.product} onChange={(e) => setProfile("product", e.target.value)} placeholder="Acme Flow" />}</Field>
+        <Field label="Value in one line" className="md:col-span-2">{(id) => <Input id={id} value={ws.profile.valueProp} onChange={(e) => setProfile("valueProp", e.target.value)} placeholder="Month-end close in 3 days, not 10" />}</Field>
+        <More>
+          <Field label="Problem it solves" className="md:col-span-2">{(id) => <Textarea id={id} value={ws.icp.pain ?? ""} onChange={(e) => setIcp("pain", e.target.value)} placeholder="Finance teams buried in spreadsheets at close" />}</Field>
+        </More>
       </div>
-    </div>,
-  ];
+    ),
+    buy: (
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="Buyer">{(id) => <Input id={id} value={ws.icp.buyer ?? ""} onChange={(e) => setIcp("buyer", e.target.value)} placeholder="VP Finance, Controller" />}</Field>
+        <Field label="Company size">{(id) => <Input id={id} value={ws.icp.size ?? ""} onChange={(e) => setIcp("size", e.target.value)} placeholder="50–1000 people" />}</Field>
+        <Field label="Buys now when" className="md:col-span-2">{(id) => <Input id={id} value={ws.icp.triggers ?? ""} onChange={(e) => setIcp("triggers", e.target.value)} placeholder="New CFO, switching ERP, hiring a controller" />}</Field>
+        <More>
+          <Field label="Daily user">{(id) => <Input id={id} value={ws.icp.user ?? ""} onChange={(e) => setIcp("user", e.target.value)} placeholder="Accountants, FP&A" />}</Field>
+          <Field label="Regions">{(id) => <Input id={id} value={ws.icp.regions ?? ""} onChange={(e) => setIcp("regions", e.target.value)} placeholder="US, Canada" />}</Field>
+          <Field label="Bad fit" className="md:col-span-2">{(id) => <Input id={id} value={ws.icp.disqualifiers ?? ""} onChange={(e) => setIcp("disqualifiers", e.target.value)} placeholder="Under 10 people, agencies" />}</Field>
+        </More>
+      </div>
+    ),
+    ai: (
+      <div role="radiogroup" aria-label="AI" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {PRESETS.filter((p) => ["none", "copy", "ollama", "anthropic", "openai", "gemini"].includes(p.kind)).map((p) => (
+          <Pick key={p.kind} on={ws.ai.kind === p.kind} onClick={() => update((w) => ({ ...w, ai: { kind: p.kind, model: p.defaultModel } }))}>
+            <span className="min-w-0">
+              <span className="block font-display font-bold">{p.label}</span>
+              <span className={cn("text-xs", p.local ? "text-rind" : "text-mute")}>{p.local ? "Private" : "Your key"}</span>
+            </span>
+          </Pick>
+        ))}
+      </div>
+    ),
+    you: (
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="Your name">{(id) => <Input id={id} value={ws.profile.senderName} onChange={(e) => setProfile("senderName", e.target.value)} placeholder="Sam Rivera" autoComplete="name" />}</Field>
+        <Field label="Postal address" hint="Required by law">{(id) => <Input id={id} value={ws.profile.postalAddress} onChange={(e) => setProfile("postalAddress", e.target.value)} placeholder="123 Main St, Austin, TX" autoComplete="street-address" />}</Field>
+        <label className="flex items-center justify-between gap-4 rounded-xl bg-ink-3/60 px-4 py-3 md:col-span-2">
+          <span className="text-sm font-medium">Load demo companies</span>
+          <Switch on={demo} onChange={setDemo} label="Load demo companies" disabled={ws.accounts.length > 0} />
+        </label>
+        <More>
+          <Field label="Opt-out line" className="md:col-span-2">{(id) => <Input id={id} value={ws.profile.optOutLine} onChange={(e) => setProfile("optOutLine", e.target.value)} placeholder="Not relevant? Reply 'no' and I won't follow up." />}</Field>
+          <label className="flex items-center justify-between gap-4 rounded-xl bg-ink-3/60 px-4 py-3 md:col-span-2">
+            <span className="text-sm font-medium">I email people in the EU or UK</span>
+            <Switch on={ws.profile.euWarning} onChange={(v) => setProfile("euWarning", v)} label="EU or UK recipients" />
+          </label>
+        </More>
+      </div>
+    ),
+  };
+
+  const s = STEPS[step]!;
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <div className="mb-8">
-        <div className="mb-2 text-sm font-semibold text-rind">Step {step + 1} of {STEPS.length}</div>
-        <h1 className="font-display text-4xl font-bold tracking-tight">{["Pick your playbook", "What do you sell?", "Who buys it?", "Bring an AI (or don't)", "Who's sending?", "Ready"][step]}</h1>
-        <div className="mt-5 flex gap-2">
-          {STEPS.map((s, i) => (
-            <button key={s} onClick={() => { setDir(i > step ? 1 : -1); setStep(i); }} className="group flex-1 text-left" aria-label={s}>
-              <div className="h-1.5 overflow-hidden rounded-full bg-ink-3">
-                <motion.div animate={{ width: i <= step ? "100%" : "0%" }} transition={{ type: "spring", stiffness: 200, damping: 30 }} className="h-full bg-gradient-to-r from-rind to-peach" />
-              </div>
-              <div className={cn("mt-1.5 hidden text-xs sm:block", i === step ? "font-semibold text-zinc-100" : "text-mute group-hover:text-zinc-100")}>{s}</div>
+    <div ref={top} className="mx-auto max-w-3xl scroll-mt-20">
+      <ol className="mb-8 flex gap-1.5" aria-label="Setup steps">
+        {STEPS.map((x, i) => (
+          <li key={x.id} className="flex-1">
+            <button type="button" onClick={() => jump(i)} aria-current={i === step ? "step" : undefined} className="group w-full text-left">
+              <span className="block h-1 overflow-hidden rounded-full bg-ink-3">
+                <motion.span className="block h-full bg-rind" initial={false} animate={{ width: i <= step ? "100%" : "0%" }} transition={{ type: "spring", stiffness: 220, damping: 30 }} />
+              </span>
+              <span className={cn("mt-1.5 hidden text-xs sm:block", i === step ? "font-semibold text-zinc-100" : "text-zinc-500 group-hover:text-zinc-100")}>{x.label}</span>
             </button>
-          ))}
-        </div>
-      </div>
-      <div className="relative min-h-[320px]">
-        <AnimatePresence mode="wait" custom={dir}>
-          <motion.div key={step} custom={dir} initial={{ opacity: 0, x: dir * 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -40 }} transition={{ type: "spring", stiffness: 260, damping: 28 }}>
-            {body[step]}
+          </li>
+        ))}
+      </ol>
+
+      <h1 className="mb-6 font-display text-3xl font-bold tracking-tight md:text-4xl">{s.title}</h1>
+
+      <div className="min-h-[260px]">
+        <AnimatePresence mode="wait" custom={dir} initial={false}>
+          <motion.div key={s.id} initial={{ opacity: 0, x: dir * 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -24 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}>
+            {body[s.id]}
           </motion.div>
         </AnimatePresence>
       </div>
-      <div className="mt-8 flex items-center justify-between">
-        <ShimmerButton variant="ghost" onClick={() => move(-1)} disabled={step === 0}><ArrowLeft size={16} /> Back</ShimmerButton>
-        {step < STEPS.length - 1
-          ? <ShimmerButton onClick={() => move(1)}>Next <ArrowRight size={16} /></ShimmerButton>
-          : <ShimmerButton variant="rind" size="lg" onClick={finish}><Rocket size={18} /> Launch Potluck</ShimmerButton>}
+
+      <div className="mt-8 flex items-center justify-between gap-3 border-t border-line pt-5">
+        {step > 0
+          ? <button type="button" onClick={() => jump(step - 1)} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-mute hover:text-zinc-100"><ArrowLeft size={16} /> Back</button>
+          : <span />}
+        {last
+          ? <ShimmerButton size="lg" onClick={finish}>Start <ArrowRight size={18} /></ShimmerButton>
+          : <ShimmerButton size="lg" onClick={() => jump(step + 1)}>Next <ArrowRight size={18} /></ShimmerButton>}
       </div>
     </div>
   );
