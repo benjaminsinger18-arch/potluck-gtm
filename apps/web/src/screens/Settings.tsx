@@ -1,8 +1,11 @@
 import { motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
-import { Bot, Database, ShieldCheck, HardDrive, Zap, Trash2, Download, Upload, RefreshCw, ExternalLink, Terminal, CheckCircle2, XCircle, Moon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Bot, Database, ShieldCheck, HardDrive, Trash2, Download, Upload, RefreshCw, ExternalLink, CheckCircle2, XCircle,
+  Moon, Sun, UserRound, Palette, AlertTriangle, Activity, Wand2,
+} from "lucide-react";
 import { applyTheme, isDark } from "@/lib/theme";
-import { exportVault, importVault, type Vault } from "@potluck/core";
+import { exportVault, importVault, type SenderProfile, type Vault } from "@potluck/core";
 import { createProvider, PRESETS, presetFor } from "@potluck/ai";
 import { SOURCES } from "@potluck/sources";
 import { useWs, allowedHosts } from "@/lib/store";
@@ -11,10 +14,13 @@ import { bridgeAlive, bridgeToken } from "@/lib/bridge";
 import * as vault from "@/lib/vault";
 import { freshWorkspace, type Workspace } from "@/lib/workspace";
 import { download, today, cn } from "@/lib/utils";
-import { Card, Chip, HelperCommand, Input, Label, Modal, SectionTitle, Select, Switch } from "@/components/ui";
+import { go } from "@/lib/router";
+import { Chip, HelperCommand, Input, Modal, SectionTitle, Select, Switch } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
-import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { toast } from "@/components/watermelon/toast";
+
+/** Other screens can open a section: sessionStorage.setItem(SETTINGS_SECTION, "profile") then go("settings"). */
+export const SETTINGS_SECTION = "potluck-settings-section";
 
 /** Pick a sensible model from what the key can use: the preset default, else a fast/cheap one, else the first. */
 function pickModel(list: string[], preferred?: string, current?: string) {
@@ -24,7 +30,77 @@ function pickModel(list: string[], preferred?: string, current?: string) {
   return list[0];
 }
 
-function AiTab() {
+/* ---------- local layout kit ---------- */
+
+function Panel({ title, icon, right, children, tone }: { title: string; icon: ReactNode; right?: ReactNode; children: ReactNode; tone?: "danger" }) {
+  return (
+    <section className="min-w-0">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className={cn("flex items-center gap-2 font-display text-lg font-bold", tone === "danger" && "text-flesh")}>{icon}{title}</h2>
+        {right}
+      </div>
+      <div className={cn("glass min-w-0 rounded-2xl px-5 py-1", tone === "danger" && "border-flesh/30")}>{children}</div>
+    </section>
+  );
+}
+
+/** One setting: name (+ one short hint) on the left, control on the right. Wraps on narrow screens. */
+function Row({ title, hint, children, stack }: { title: ReactNode; hint?: ReactNode; children?: ReactNode; stack?: boolean }) {
+  return (
+    <div className={cn("flex gap-x-6 gap-y-2.5 border-b border-line py-4 last:border-b-0", stack ? "flex-col" : "flex-wrap items-center justify-between")}>
+      <div className="min-w-0">
+        <div className="text-sm font-semibold text-zinc-100">{title}</div>
+        {hint && <div className="mt-0.5 text-xs text-mute">{hint}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Two-step button for destructive actions: first press arms it, second press runs it. */
+function ConfirmButton({ onConfirm, children, armed = "Sure?", disabled }: { onConfirm: () => void; children: ReactNode; armed?: string; disabled?: boolean }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { if (!on) return; const t = setTimeout(() => setOn(false), 3000); return () => clearTimeout(t); }, [on]);
+  return (
+    <ShimmerButton size="sm" variant={on ? "danger" : "ghost"} disabled={disabled}
+      onClick={() => { if (on) { setOn(false); onConfirm(); } else setOn(true); }}>
+      {on ? armed : children}
+    </ShimmerButton>
+  );
+}
+
+/* ---------- sections ---------- */
+
+function ProfileSection() {
+  const { ws, update } = useWs();
+  const set = <K extends keyof SenderProfile>(k: K, v: SenderProfile[K]) => update((w) => ({ ...w, profile: { ...w.profile, [k]: v } }));
+  const field = (k: "company" | "product" | "senderName" | "postalAddress" | "valueProp" | "optOutLine", label: string, placeholder: string, wide?: boolean, req?: boolean) => (
+    <label className={cn("block min-w-0", wide && "sm:col-span-2")}>
+      <span className="mb-1.5 flex items-baseline justify-between text-sm font-semibold text-zinc-200">
+        {label}{req && !ws.profile[k] && <span className="text-xs font-medium text-peach">Needed</span>}
+      </span>
+      <Input value={ws.profile[k]} onChange={(e) => set(k, e.target.value)} placeholder={placeholder} />
+    </label>
+  );
+  return (
+    <Panel title="Profile" icon={<UserRound size={18} className="text-rind" />}
+      right={<button onClick={() => go("onboarding")} className="inline-flex items-center gap-1.5 text-xs font-semibold text-mute hover:text-rind"><Wand2 size={13} /> Re-run setup</button>}>
+      <div className="grid gap-4 py-4 sm:grid-cols-2">
+        {field("company", "Company", "Acme Inc.")}
+        {field("product", "Product", "Acme Flow", false, true)}
+        {field("valueProp", "What it does", "cuts month-end close from 10 days to 3", true)}
+        {field("senderName", "Your name", "Sam Rivera")}
+        {field("postalAddress", "Postal address", "123 Main St, Austin, TX 78701", false, true)}
+        {field("optOutLine", "Opt-out line", "Not relevant? Reply 'no' and I won't follow up.", true)}
+      </div>
+      <Row title="I email the EU or UK" hint="Adds a lawful-basis check to drafts">
+        <Switch on={ws.profile.euWarning} onChange={(v) => set("euWarning", v)} label="I email the EU or UK" />
+      </Row>
+    </Panel>
+  );
+}
+
+function AiSection() {
   const { ws, update, note } = useWs();
   const p = presetFor(ws.ai.kind);
   const [models, setModels] = useState<string[]>([]);
@@ -59,171 +135,200 @@ function AiTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ws.ai.apiKey]);
 
+  const pick = (kind: Workspace["ai"]["kind"], label: string, model?: string) => {
+    if (kind === ws.ai.kind) return;
+    set({ kind, model, baseUrl: undefined, apiKey: undefined, verified: undefined });
+    keyRef.current = undefined;
+    setModels([]); setState("idle"); setErr("");
+    note(`AI provider set to ${label}`, "decision");
+  };
+
+  const status = !needsSetup ? null
+    : state === "ok" ? <Chip className="border-rind/40 text-rind"><CheckCircle2 size={12} /> Connected</Chip>
+    : state === "testing" ? <Chip><RefreshCw size={12} className="animate-spin" /> Testing</Chip>
+    : state === "err" ? <Chip className="border-flesh/40 text-flesh"><XCircle size={12} /> Not connected</Chip>
+    : <Chip>Not tested</Chip>;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
-      <Card>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {PRESETS.map((x) => (
-            <button key={x.kind} onClick={() => { if (x.kind === ws.ai.kind) return; set({ kind: x.kind, model: x.defaultModel, baseUrl: undefined, apiKey: undefined, verified: undefined }); setModels([]); setState("idle"); note(`AI provider set to ${x.label}`, "decision"); }}
-              className={cn("flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition", ws.ai.kind === x.kind ? "border-rind bg-rind/10 ring-1 ring-rind" : "border-line hover:border-zinc-500")}>
-              {x.label}{x.local && <span className="text-[11px] font-semibold text-rind">Local</span>}
-            </button>
-          ))}
+    <Panel title="AI" icon={<Bot size={18} className="text-rind" />} right={status}>
+      <div className="py-4">
+        <div role="radiogroup" aria-label="AI provider" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {PRESETS.map((x) => {
+            const on = ws.ai.kind === x.kind;
+            return (
+              <button key={x.kind} role="radio" aria-checked={on} onClick={() => pick(x.kind, x.label, x.defaultModel)}
+                className={cn("flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition",
+                  on ? "border-rind bg-rind/10 text-zinc-100 ring-1 ring-rind" : "border-line text-zinc-300 hover:border-zinc-500")}>
+                <span className="truncate">{x.label}</span>{x.local && <span className="shrink-0 text-[11px] text-rind">Local</span>}
+              </button>
+            );
+          })}
         </div>
-      </Card>
+      </div>
       {needsSetup && (
-        <Card>
-          <h2 className="mb-4 font-display text-lg font-bold">{p.label}</h2>
-          <div className="space-y-4">
-            {(p.needsKey || ws.ai.kind === "custom") && (
-              <div>
-                <Label hint={p.keyUrl ? <a href={p.keyUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-rind hover:underline">Get a key <ExternalLink size={11} /></a> : undefined}>API key</Label>
-                <Input type="password" autoComplete="off" value={ws.ai.apiKey ?? ""} onChange={(e) => set({ apiKey: e.target.value.trim(), verified: undefined })} />
-              </div>
-            )}
-            {(ws.ai.kind === "custom" || p.local) && (
-              <div><Label>Base URL</Label><Input value={ws.ai.baseUrl ?? p.baseUrl ?? ""} onChange={(e) => set({ baseUrl: e.target.value, verified: undefined })} /></div>
-            )}
-            <div>
-              <Label>Model</Label>
-              {models.length ? (
-                <Select value={ws.ai.model ?? ""} onChange={(e) => set({ model: e.target.value })}>{models.map((m) => <option key={m}>{m}</option>)}</Select>
-              ) : <Input value={ws.ai.model ?? ""} onChange={(e) => set({ model: e.target.value })} placeholder={p.defaultModel ?? "model id"} />}
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <ShimmerButton onClick={test} disabled={state === "testing" || !ready}><RefreshCw size={15} className={cn(state === "testing" && "animate-spin")} /> Test & save</ShimmerButton>
-              {state === "ok" && <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-rind"><CheckCircle2 size={16} /> Connected and saved</span>}
-              {state === "err" && <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-flesh"><XCircle size={16} /> {err || "Couldn't connect"}</span>}
-            </div>
+        <>
+          {(p.needsKey || ws.ai.kind === "custom") && (
+            <Row stack title="API key" hint={p.keyUrl ? <a href={p.keyUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-rind hover:underline">Get a free key <ExternalLink size={11} /></a> : undefined}>
+              <Input type="password" autoComplete="off" aria-label="API key" value={ws.ai.apiKey ?? ""} onChange={(e) => set({ apiKey: e.target.value.trim(), verified: undefined })} />
+            </Row>
+          )}
+          {(ws.ai.kind === "custom" || p.local) && (
+            <Row stack title="Base URL">
+              <Input aria-label="Base URL" value={ws.ai.baseUrl ?? p.baseUrl ?? ""} onChange={(e) => { set({ baseUrl: e.target.value, verified: undefined }); setState("idle"); }} />
+            </Row>
+          )}
+          <Row stack title="Model">
+            {models.length ? (
+              <Select aria-label="Model" value={ws.ai.model ?? ""} onChange={(e) => set({ model: e.target.value })}>{models.map((m) => <option key={m}>{m}</option>)}</Select>
+            ) : <Input aria-label="Model" value={ws.ai.model ?? ""} onChange={(e) => set({ model: e.target.value })} placeholder={p.defaultModel ?? "model id"} />}
+          </Row>
+          <div className="flex flex-wrap items-center gap-3 py-4">
+            <ShimmerButton onClick={test} disabled={state === "testing" || !ready}><RefreshCw size={15} className={cn(state === "testing" && "animate-spin")} /> Test & save</ShimmerButton>
+            {state === "err" && <span role="alert" className="min-w-0 text-sm break-words text-flesh">{err || "Couldn't connect"}</span>}
           </div>
-        </Card>
+        </>
       )}
-    </div>
+      {!needsSetup && (
+        <Row title={ws.ai.kind === "copy" ? "Copy-paste mode" : "AI off"} hint={ws.ai.kind === "copy" ? "Copy prompts into any chat app" : "Drafts still work, by hand"} />
+      )}
+    </Panel>
   );
 }
 
-function SourcesTab() {
+function SourcesSection() {
   const { ws, update, note } = useWs();
   const [bridge, setBridge] = useState<boolean | null>(null);
-  useEffect(() => { bridgeAlive(bridgeToken()).then(setBridge); }, []);
+  useEffect(() => {
+    let live = true;
+    bridgeAlive(bridgeToken()).then((v) => { if (live) setBridge(v); });
+    return () => { live = false; };
+  }, []);
   const toggle = (id: string, on: boolean) => {
     update((w) => ({ ...w, sources: on ? [...new Set([...w.sources, id])] : w.sources.filter((s) => s !== id) }));
     note(`Data source ${SOURCES.find((s) => s.id === id)?.label} turned ${on ? "on" : "off"}`, "decision");
   };
   return (
-    <div className="space-y-6">
-      <Card className="flex flex-wrap items-center gap-4">
-        <Terminal className={bridge ? "text-rind" : "text-mute"} />
-        <div className="flex-1 text-sm">
-          <div className="font-semibold">Helper app {bridge ? <span className="text-rind">connected</span> : <span className="text-mute">not running</span>}</div>
-        </div>
-        {!bridge && <HelperCommand />}
-      </Card>
-      <div className="grid gap-3 md:grid-cols-2">
-        {SOURCES.map((s, i) => {
-          const on = ws.sources.includes(s.id);
-          return (
-            <motion.div key={s.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}
-              className={cn("glass rounded-2xl p-4 transition", on && "border-rind/40")}>
-              <div className="flex items-start gap-3">
-                <span className="text-2xl">{s.emoji}</span>
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-2 font-semibold">{s.label} {s.browser ? <Chip className="border-rind/30 text-rind">in browser</Chip> : <Chip className="border-peach/30 text-peach">Helper app</Chip>}</div>
-                  
-                  <p className="mt-2 text-xs text-zinc-400"><b className="text-zinc-300">Sends:</b> {s.sends}</p>
-                  
-                </div>
-                <Switch on={on} onChange={(v) => toggle(s.id, v)} label={s.label} />
+    <Panel title="Data sources" icon={<Database size={18} className="text-rind" />}
+      right={<span className="text-xs text-mute">{ws.sources.length} on</span>}>
+      <Row title={<span className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", bridge ? "bg-rind" : bridge === null ? "bg-zinc-500 animate-pulse" : "bg-zinc-500")} />Helper app</span>}
+        hint={bridge ? "Connected" : bridge === null ? "Checking" : "Not running"}>
+        {bridge === false && <HelperCommand className="max-w-full overflow-x-auto" />}
+      </Row>
+      {SOURCES.map((s) => {
+        const on = ws.sources.includes(s.id);
+        return (
+          <div key={s.id} className="flex items-start gap-3 border-b border-line py-3.5 last:border-b-0">
+            <span className="mt-0.5 text-xl leading-none" aria-hidden>{s.emoji}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{s.label}
+                {s.browser ? <Chip className="border-rind/30 text-rind">Browser</Chip> : <Chip className="border-peach/30 text-peach">Helper</Chip>}
               </div>
-            </motion.div>
-          );
-        })}
-      </div>
-    </div>
+              <p className="mt-0.5 text-xs break-words text-mute">Sends: {s.sends}</p>
+            </div>
+            <Switch on={on} onChange={(v) => toggle(s.id, v)} label={s.label} />
+          </div>
+        );
+      })}
+    </Panel>
   );
 }
 
-function PrivacyTab() {
+function PrivacySection() {
   const { ws, update } = useWs();
   const [ev, setEv] = useState<EgressEvent[]>([]);
-  const [nuke, setNuke] = useState(false);
-  const [confirm, setConfirm] = useState("");
   useEffect(() => onEgress(setEv), []);
+  const hosts = allowedHosts(ws);
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr]">
-      <div className="space-y-6">
-        <Card>
-          <h2 className="mb-4 flex items-center gap-2 font-display text-lg font-bold"><ShieldCheck className="text-rind" /> Protections</h2>
-          <div className="space-y-4 text-sm">
-            <div className="flex items-start justify-between gap-4"><div><div className="font-semibold">Privacy shield for AI</div></div><Switch on={ws.piiShield} onChange={(v) => update((w) => ({ ...w, piiShield: v }))} label="PII shield" /></div>
-            <div><Label hint={`${ws.autoLockMin || "never"} min`}>Auto-lock when idle</Label><input type="range" min={0} max={120} step={5} value={ws.autoLockMin} onChange={(e) => update((w) => ({ ...w, autoLockMin: Number(e.target.value) }))} className="w-full" aria-label="Auto-lock minutes" /></div>
-            <ul className="space-y-1.5 text-zinc-300">
-              <li>✅ AES-256-GCM vault, key derived with PBKDF2 (600k rounds)</li>
-              <li>✅ Strict Content-Security-Policy: no third-party scripts, fonts or trackers</li>
-              <li>✅ Firewall: only hosts you turned on can be reached</li>
-              <li>✅ No backend, no account, no analytics</li>
-              <li>✅ CSV exports are protected against formula injection</li>
-            </ul>
-          </div>
-        </Card>
-        <Card>
-          <h2 className="mb-2 font-display font-bold">Allowed right now</h2>
-          <div className="flex flex-wrap gap-1.5">{allowedHosts(ws).map((h) => <Chip key={h} className="border-rind/30">{h}</Chip>)}{!allowedHosts(ws).length && <span className="text-sm text-mute">None</span>}</div>
-        </Card>
-        <Card className="border-red-500/30">
-          <h2 className="mb-2 font-display font-bold text-flesh">Delete everything</h2>
-          
-          <ShimmerButton variant="danger" onClick={() => setNuke(true)}><Trash2 size={15} /> Delete everything</ShimmerButton>
-        </Card>
-      </div>
-      <Card>
-        <div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Zap className="text-peach" /> Egress monitor</h2><button className="text-xs text-mute hover:text-zinc-100" onClick={clearEgress}>Clear</button></div>
-        
-        <div className="max-h-[520px] overflow-y-auto">
-          <table className="w-full text-xs">
-            <thead><tr className="text-left text-mute"><th className="py-1">Time</th><th>Host</th><th>Why</th><th>Status</th></tr></thead>
-            <tbody>
-              {ev.map((e) => (
-                <motion.tr key={e.id} initial={{ backgroundColor: "rgba(255,159,28,0.2)" }} animate={{ backgroundColor: "rgba(0,0,0,0)" }} transition={{ duration: 1.2 }} className="border-t border-line/50">
-                  <td className="py-1.5 font-mono text-mute">{new Date(e.at).toLocaleTimeString()}</td>
-                  <td className="font-mono">{e.method} {e.host}</td>
-                  <td className="text-mute">{e.feature}</td>
-                  <td>{e.status === "blocked" ? <span className="inline-flex items-center gap-1 text-flesh"><XCircle size={12} /> blocked</span> : e.status === "error" ? <span className="text-peach">error</span> : <span className="inline-flex items-center gap-1 text-rind"><CheckCircle2 size={12} /> {e.status}</span>}</td>
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-          {!ev.length && <p className="py-10 text-center text-sm text-mute">Nothing sent</p>}
+    <div className="space-y-8">
+      <Panel title="Privacy" icon={<ShieldCheck size={18} className="text-rind" />}>
+        <Row title="Privacy shield" hint="Hides names before AI sees them">
+          <Switch on={ws.piiShield} onChange={(v) => update((w) => ({ ...w, piiShield: v }))} label="Privacy shield" />
+        </Row>
+        <Row stack title="Auto-lock" hint={ws.autoLockMin ? `After ${ws.autoLockMin} min idle` : "Never"}>
+          <input type="range" min={0} max={120} step={5} value={ws.autoLockMin} onChange={(e) => update((w) => ({ ...w, autoLockMin: Number(e.target.value) }))}
+            className="w-full accent-rind" aria-label="Auto-lock minutes" />
+        </Row>
+        <Row stack title="Allowed to reach" hint={hosts.length ? `${hosts.length} host${hosts.length === 1 ? "" : "s"}. Everything else is blocked.` : "Nothing. All traffic blocked."}>
+          {hosts.length > 0 && <div className="flex flex-wrap gap-1.5">{hosts.map((h) => <Chip key={h} className="max-w-full border-rind/30 break-all">{h}</Chip>)}</div>}
+        </Row>
+        <div className="flex flex-wrap gap-1.5 py-4">
+          {["Encrypted on device", "No account", "No trackers", "Safe CSV exports"].map((t) => (
+            <Chip key={t} className="border-rind/30 text-rind"><CheckCircle2 size={11} /> {t}</Chip>
+          ))}
         </div>
-      </Card>
-      <Modal open={nuke} onClose={() => setNuke(false)} title="Delete everything?">
-        <p className="mb-3 text-sm text-zinc-300">Type <b>nuke</b> to confirm.</p>
-        <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="nuke" />
-        <div className="mt-4 flex justify-end gap-2">
-          <ShimmerButton variant="ghost" onClick={() => setNuke(false)}>Cancel</ShimmerButton>
-          <ShimmerButton variant="danger" disabled={confirm !== "nuke"} onClick={async () => { await vault.nuke(); location.hash = ""; location.reload(); }}>Delete everything</ShimmerButton>
-        </div>
-      </Modal>
+      </Panel>
+      <Panel title="Activity log" icon={<Activity size={18} className="text-peach" />}
+        right={<button className="text-xs font-semibold text-mute hover:text-zinc-100 disabled:opacity-40" disabled={!ev.length} onClick={clearEgress}>Clear</button>}>
+        {ev.length ? (
+          <ul className="max-h-[420px] overflow-y-auto py-2" aria-label="Network requests">
+            {ev.map((e) => (
+              <motion.li key={e.id} initial={{ backgroundColor: "rgba(246,196,67,0.25)" }} animate={{ backgroundColor: "rgba(0,0,0,0)" }} transition={{ duration: 1.2 }}
+                className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-3 rounded-lg px-1 py-1.5 text-xs">
+                <span className="font-mono text-mute tabular-nums">{new Date(e.at).toLocaleTimeString()}</span>
+                <span className="min-w-0"><span className="font-mono break-all text-zinc-200">{e.method} {e.host}</span> <span className="text-mute">{e.feature}</span></span>
+                {e.status === "blocked" ? <span className="inline-flex items-center gap-1 font-semibold text-flesh"><XCircle size={12} /> Blocked</span>
+                  : e.status === "error" ? <span className="font-semibold text-peach">Error</span>
+                  : <span className="inline-flex items-center gap-1 text-rind"><CheckCircle2 size={12} /> {e.status}</span>}
+              </motion.li>
+            ))}
+          </ul>
+        ) : <p className="py-8 text-center text-sm text-mute">Nothing sent yet</p>}
+      </Panel>
     </div>
   );
 }
 
-function DataTab() {
+function AppearanceSection() {
+  const [dark, setDark] = useState(isDark);
+  const opt = (v: boolean, label: string, icon: ReactNode, swatch: string) => (
+    <button role="radio" aria-checked={dark === v} onClick={() => { applyTheme(v); setDark(v); }}
+      className={cn("flex min-w-0 flex-1 items-center gap-3 rounded-xl border p-3 text-left text-sm font-semibold transition",
+        dark === v ? "border-rind bg-rind/10 ring-1 ring-rind" : "border-line hover:border-zinc-500")}>
+      <span className={cn("grid h-10 w-14 shrink-0 place-items-end rounded-lg border border-line p-1.5", swatch)}>
+        <span className="h-1.5 w-6 rounded-full bg-[#0b7d47]" /><span className="sr-only">preview</span>
+      </span>
+      <span className="flex items-center gap-1.5">{icon}{label}</span>
+    </button>
+  );
+  return (
+    <Panel title="Appearance" icon={<Palette size={18} className="text-rind" />}>
+      <div role="radiogroup" aria-label="Theme" className="flex flex-wrap gap-3 py-4">
+        {opt(false, "Light", <Sun size={15} />, "bg-[#f1f7ef]")}
+        {opt(true, "Dark", <Moon size={15} />, "bg-[#0c1611]")}
+      </div>
+    </Panel>
+  );
+}
+
+function DataSection() {
   const { ws, update, note } = useWs();
   const [pass, setPass] = useState("");
   const [busy, setBusy] = useState(false);
+  const [restoreArmed, setRestoreArmed] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (!restoreArmed) return; const t = setTimeout(() => setRestoreArmed(false), 3000); return () => clearTimeout(t); }, [restoreArmed]);
+  const short = pass.length < 8;
+
+  const exportNow = async () => {
+    setBusy(true);
+    try { const v = await exportVault(pass, ws); download(`potluck-backup-${today()}.potluck.json`, JSON.stringify(v), "application/json"); toast("Backup downloaded"); }
+    catch (e) { toast((e as Error).message || "Export failed", "err"); }
+    finally { setBusy(false); }
+  };
+
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card>
-        <h2 className="mb-2 font-display text-lg font-bold">Encrypted backup</h2>
-        
-        <Label>Backup password</Label>
-        <Input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="" />
-        <div className="mt-4 flex flex-wrap gap-2">
-          <ShimmerButton disabled={pass.length < 8 || busy} onClick={async () => { setBusy(true); const v = await exportVault(pass, ws); download(`potluck-backup-${today()}.potluck.json`, JSON.stringify(v), "application/json"); setBusy(false); toast("Encrypted backup downloaded"); }}><Download size={15} /> Export</ShimmerButton>
-          <ShimmerButton variant="ghost" disabled={pass.length < 8 || busy} onClick={() => file.current?.click()}><Upload size={15} /> Restore</ShimmerButton>
-          <input ref={file} type="file" accept=".json" hidden onChange={async (e) => {
+    <div className="space-y-8">
+      <Panel title="Backup" icon={<HardDrive size={18} className="text-rind" />}>
+        <Row stack title="Backup password" hint="8+ characters. Needed to restore.">
+          <Input type="password" autoComplete="new-password" aria-label="Backup password" value={pass} onChange={(e) => setPass(e.target.value)} />
+        </Row>
+        <div className="flex flex-wrap gap-2 py-4">
+          <ShimmerButton disabled={short || busy} onClick={exportNow}><Download size={15} /> Export</ShimmerButton>
+          <ShimmerButton variant={restoreArmed ? "danger" : "ghost"} disabled={short || busy}
+            onClick={() => { if (restoreArmed) { setRestoreArmed(false); file.current?.click(); } else setRestoreArmed(true); }}>
+            <Upload size={15} /> {restoreArmed ? "Replaces all data. Pick file" : "Restore"}
+          </ShimmerButton>
+          <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Backup file" onChange={async (e) => {
             const f = e.target.files?.[0]; if (!f) return;
             setBusy(true);
             try { const data = await importVault<Workspace>(pass, JSON.parse(await f.text()) as Vault); update(() => ({ ...freshWorkspace(), ...data })); note(`Restored backup ${f.name}`, "decision"); toast("Backup restored"); }
@@ -231,30 +336,97 @@ function DataTab() {
             finally { setBusy(false); e.target.value = ""; }
           }} />
         </div>
-      </Card>
-      <Card>
-        <h2 className="mb-4 font-display text-lg font-bold">Workspace</h2>
-        <div className="space-y-4 text-sm">
-          <div><Label hint={`${ws.batchCap} accounts`}>Emails per batch</Label><input type="range" min={5} max={200} step={5} value={ws.batchCap} onChange={(e) => update((w) => ({ ...w, batchCap: Number(e.target.value) }))} className="w-full" aria-label="Batch cap" /></div>
-          <div className="flex items-center justify-between"><span>Saved lookups</span><ShimmerButton size="sm" variant="ghost" onClick={async () => { await vault.sourceCache.clear(); toast("Cache cleared"); }}>Clear</ShimmerButton></div>
-          <div className="flex items-center justify-between"><span>Drafts ({ws.drafts.length})</span><ShimmerButton size="sm" variant="ghost" onClick={() => update((w) => ({ ...w, drafts: [] }))}>Clear</ShimmerButton></div>
-          <div className="flex items-center justify-between"><span>Customers ({ws.customers.length}) · Excludes ({ws.excludes.length})</span><ShimmerButton size="sm" variant="ghost" onClick={() => update((w) => ({ ...w, customers: [], excludes: [] }))}>Clear</ShimmerButton></div>
-        </div>
-      </Card>
+      </Panel>
+      <Panel title="Workspace" icon={<Database size={18} className="text-rind" />}>
+        <Row stack title="Emails per batch" hint={`${ws.batchCap} companies`}>
+          <input type="range" min={5} max={200} step={5} value={ws.batchCap} onChange={(e) => update((w) => ({ ...w, batchCap: Number(e.target.value) }))} className="w-full accent-rind" aria-label="Emails per batch" />
+        </Row>
+        <Row title="Saved lookups">
+          <ShimmerButton size="sm" variant="ghost" onClick={async () => { await vault.sourceCache.clear(); toast("Lookups cleared"); }}>Clear</ShimmerButton>
+        </Row>
+        <Row title="Drafts" hint={`${ws.drafts.length}`}>
+          <ConfirmButton disabled={!ws.drafts.length} onConfirm={() => { update((w) => ({ ...w, drafts: [] })); toast("Drafts cleared"); }}>Clear</ConfirmButton>
+        </Row>
+        <Row title="Customers and excludes" hint={`${ws.customers.length} customers, ${ws.excludes.length} excludes`}>
+          <ConfirmButton disabled={!ws.customers.length && !ws.excludes.length} onConfirm={() => { update((w) => ({ ...w, customers: [], excludes: [] })); toast("Lists cleared"); }}>Clear</ConfirmButton>
+        </Row>
+      </Panel>
     </div>
   );
 }
 
+function DangerSection() {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const close = () => { setOpen(false); setTyped(""); };
+  const ok = typed.trim().toLowerCase() === "delete";
+  const run = async () => { if (!ok) return; await vault.nuke(); location.hash = ""; location.reload(); };
+  return (
+    <Panel title="Danger zone" tone="danger" icon={<AlertTriangle size={18} />}>
+      <Row title="Start over" hint="Deletes all data on this device. Can't be undone.">
+        <ShimmerButton size="sm" variant="danger" onClick={() => setOpen(true)}><Trash2 size={14} /> Delete everything</ShimmerButton>
+      </Row>
+      <Modal open={open} onClose={close} title="Delete everything?">
+        <p className="mb-3 text-sm text-zinc-300">Type <b>delete</b> to confirm. Export a backup first if you need one.</p>
+        <form onSubmit={(e) => { e.preventDefault(); run(); }}>
+          <Input autoFocus aria-label="Type delete to confirm" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="delete" />
+          <div className="mt-4 flex justify-end gap-2">
+            <ShimmerButton type="button" variant="ghost" onClick={close}>Cancel</ShimmerButton>
+            <ShimmerButton type="submit" variant="danger" disabled={!ok}><Trash2 size={14} /> Delete everything</ShimmerButton>
+          </div>
+        </form>
+      </Modal>
+    </Panel>
+  );
+}
+
+/* ---------- screen ---------- */
+
+const NAV = [
+  { id: "profile", label: "Profile", icon: UserRound, view: ProfileSection },
+  { id: "ai", label: "AI", icon: Bot, view: AiSection },
+  { id: "sources", label: "Data sources", icon: Database, view: SourcesSection },
+  { id: "privacy", label: "Privacy", icon: ShieldCheck, view: PrivacySection },
+  { id: "appearance", label: "Appearance", icon: Palette, view: AppearanceSection },
+  { id: "data", label: "Backup & data", icon: HardDrive, view: DataSection },
+  { id: "danger", label: "Danger zone", icon: AlertTriangle, view: DangerSection },
+] as const;
+type SectionId = (typeof NAV)[number]["id"];
+
+function initialSection(): SectionId {
+  const want = sessionStorage.getItem(SETTINGS_SECTION);
+  if (want) sessionStorage.removeItem(SETTINGS_SECTION);
+  return NAV.find((n) => n.id === want)?.id ?? "profile";
+}
+
 export function SettingsScreen() {
-  const [tab, setTab] = useState("ai");
-  const [dark, setDark] = useState(isDark);
+  const [sec, setSec] = useState<SectionId>(initialSection);
+  const View = NAV.find((n) => n.id === sec)!.view;
   return (
     <div>
-      <SectionTitle title="Settings"
-        right={<label className="flex items-center gap-3 text-sm font-medium"><Moon size={16} className="text-mute" /> Dark mode <Switch on={dark} onChange={(v) => { applyTheme(v); setDark(v); }} label="Dark mode" /></label>} />
-      <FluidTabs layoutId="settings-tabs" active={tab} onChange={setTab} className="mb-6"
-        tabs={[{ id: "ai", label: "AI", icon: <Bot size={15} /> }, { id: "sources", label: "Sources", icon: <Database size={15} /> }, { id: "privacy", label: "Privacy", icon: <ShieldCheck size={15} /> }, { id: "data", label: "Data", icon: <HardDrive size={15} /> }]} />
-      {tab === "ai" ? <AiTab /> : tab === "sources" ? <SourcesTab /> : tab === "privacy" ? <PrivacyTab /> : <DataTab />}
+      <SectionTitle title="Settings" />
+      <div className="grid items-start gap-6 lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-10">
+        <nav aria-label="Settings sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:sticky lg:top-6 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+          {NAV.map((n) => {
+            const on = n.id === sec;
+            const Icon = n.icon;
+            return (
+              <button key={n.id} onClick={() => setSec(n.id)} aria-current={on ? "page" : undefined}
+                className={cn("relative flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm whitespace-nowrap transition-colors",
+                  on ? "font-semibold text-zinc-100" : "font-medium text-mute hover:text-zinc-100",
+                  n.id === "danger" && !on && "hover:text-flesh", n.id === "danger" && "lg:mt-4")}>
+                {on && <motion.span layoutId="settings-nav" className="absolute inset-0 rounded-xl border border-line bg-ink-2" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+                {on && <motion.span layoutId="settings-nav-bar" className="absolute inset-y-2 left-0 hidden w-0.5 rounded-full bg-rind lg:block" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+                <Icon size={16} className={cn("relative", on && (n.id === "danger" ? "text-flesh" : "text-rind"))} />
+                <span className="relative">{n.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+        <motion.div key={sec} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }} className="min-w-0 max-w-3xl">
+          <View />
+        </motion.div>
+      </div>
     </div>
   );
 }

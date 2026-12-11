@@ -12,13 +12,16 @@ export function useRoute(): [Route, (r: Route) => void] {
   const [r, setR] = useState<Route>(parse);
   useEffect(() => {
     const on = () => setR(parse());
+    on(); // catch a hash change that happened before this effect ran
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
   return [r, go];
 }
 
+/** Navigate. Query strings belong to the screen that set them, so they are dropped when the route changes. */
 export function go(r: Route) {
-  const q = location.hash.includes("?") ? location.hash.slice(location.hash.indexOf("?")) : "";
-  location.hash = `/${r}${q}`;
+  const cur = location.hash.replace(/^#\/?/, "").split(/[?/]/)[0];
+  if (cur === r) return;
+  location.hash = `/${r}`;
 }

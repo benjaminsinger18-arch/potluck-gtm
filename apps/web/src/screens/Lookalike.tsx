@@ -1,11 +1,24 @@
 import { useMemo, useState } from "react";
-import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Sparkles, Upload } from "lucide-react";
+import { motion } from "motion/react";
+import { Plus, Sparkles, Check } from "lucide-react";
 import { accountsFromCsv, accountsFromDomains, computeLift, dedupe, type FeatureDef } from "@potluck/core";
 import { useWs } from "@/lib/store";
-import { Card, Chip, Empty, Label, SectionTitle, Switch, Textarea } from "@/components/ui";
+import { go } from "@/lib/router";
+import { cn } from "@/lib/utils";
+import { Card, Chip, Empty, SectionTitle, Textarea, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
+
+/** "employees=50-199" → "employees 50-199". */
+const nice = (f: string) => f.replace("=", " ");
+const times = (lift: number) => { const x = Math.exp(lift); return x >= 10 ? `${Math.round(x)}×` : `${x.toFixed(1)}×`; };
+
+/** CSV only when the first line has a header-like cell (no dot). "a.com, b.io" stays a domain list. */
+function parseCustomers(text: string) {
+  const first = text.split("\n")[0] ?? "";
+  const isCsv = first.includes(",") && first.split(",").some((c) => c.trim() && !c.includes("."));
+  return isCsv ? accountsFromCsv(text).accounts : accountsFromDomains(text);
+}
 
 export function Lookalike() {
   const { ws, scored, update, note } = useWs();
@@ -32,17 +45,24 @@ export function Lookalike() {
     return out;
   }, [ws.accounts]);
 
+  const toggle = (d: FeatureDef) => update((w) => {
+    const has = w.lookalike.defs.some((x) => x.field === d.field);
+    return { ...w, lookalike: { ...w.lookalike, defs: has ? w.lookalike.defs.filter((x) => x.field !== d.field) : [...w.lookalike.defs, d] } };
+  });
   const on = (f: string) => ws.lookalike.defs.some((d) => d.field === f);
-  const toggle = (d: FeatureDef) => update((w) => ({ ...w, lookalike: { ...w.lookalike, defs: on(d.field) ? w.lookalike.defs.filter((x) => x.field !== d.field) : [...w.lookalike.defs, d] } }));
 
   const addCustomers = () => {
     let list;
-    try { list = text.includes(",") && text.split("\n")[0]!.match(/[a-z]/i) && /,/.test(text.split("\n")[0]!) ? accountsFromCsv(text).accounts : accountsFromDomains(text); }
+    try { list = parseCustomers(text); }
     catch (e) { toast((e as Error).message, "err"); return; }
-    if (!list.length) { toast("No customers found in that text", "err"); return; }
-    update((w) => ({ ...w, accounts: dedupe([...w.accounts, ...list]), customers: [...w.customers, ...list.map((a) => ({ name: a.name, domain: a.domain }))] }));
+    if (!list.length) { toast("No domains found", "err"); return; }
+    update((w) => {
+      const seen = new Set(w.customers.map((c) => (c.domain || c.name).toLowerCase()));
+      const fresh = list.filter((a) => !seen.has((a.domain || a.name).toLowerCase()));
+      return { ...w, accounts: dedupe([...w.accounts, ...list]), customers: [...w.customers, ...fresh.map((a) => ({ name: a.name, domain: a.domain }))] };
+    });
     note(`Added ${list.length} won customers for lookalike scoring`);
-    toast(`${list.length} customers added. They're excluded from outreach automatically.`);
+    toast(`${list.length} added. Kept out of outreach.`);
     setText("");
   };
 
@@ -50,61 +70,110 @@ export function Lookalike() {
     const lifts = computeLift(customers, others, ws.lookalike.defs);
     update((w) => ({ ...w, lookalike: { ...w.lookalike, lifts } }));
     note(`Lookalike rebuilt from ${customers.length} customers: top feature ${lifts[0]?.feature ?? "none"}`);
-    toast(lifts.length ? `Learned ${lifts.length} patterns from your customers` : "Not enough overlap yet (needs 3+ accounts per feature)", lifts.length ? "ok" : "info");
+    toast(lifts.length ? `${lifts.length} patterns found` : "Not enough overlap yet. Add more customers or traits.", lifts.length ? "ok" : "info");
   };
 
-  const chart = ws.lookalike.lifts.slice(0, 8).concat(ws.lookalike.lifts.length > 8 ? ws.lookalike.lifts.slice(-4) : []);
+  const lifts = ws.lookalike.lifts;
+  const common = lifts.filter((l) => l.lift > 0).slice(0, 6);
+  const rare = lifts.filter((l) => l.lift < 0).slice(-3).reverse();
+  const maxLift = common[0]?.lift || 1;
+  const matches = useMemo(() => scored.filter((s) => s.lookalikePct != null && ["A", "B", "C"].includes(s.tier))
+    .sort((a, b) => (b.lookalikePct ?? 0) - (a.lookalikePct ?? 0)).slice(0, 10), [scored]);
+  const why = customers.length < 2 ? `Need 2+ customers (${customers.length})` : !ws.lookalike.defs.length ? "Pick a trait" : "";
+
+  if (!ws.accounts.length) {
+    return (
+      <div>
+        <SectionTitle title="Find similar" />
+        <Empty icon="🍀" title="No companies yet">
+          <ShimmerButton className="mt-2" onClick={() => go("accounts")}><Plus size={16} /> Add companies</ShimmerButton>
+        </Empty>
+      </div>
+    );
+  }
 
   return (
     <div>
       <SectionTitle title="Find similar" />
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <Card className="space-y-5 self-start">
+          <div>
+            <h2 className="mb-2 flex items-center justify-between font-display font-bold">Your customers <Chip>{ws.customers.length}</Chip></h2>
+            <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={"customer-one.com\ncustomer-two.io"} aria-label="Customer domains" className="min-h-20" />
+            <ShimmerButton size="sm" className="mt-2" variant="ghost" onClick={addCustomers} disabled={!text.trim()}><Plus size={14} /> Add</ShimmerButton>
+          </div>
+
+          <div>
+            <h2 className="mb-2 font-display font-bold">Match on</h2>
+            {candidates.length === 0 ? <p className="text-sm text-mute">No traits in your data yet</p> : (
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Traits">
+                {candidates.map((d) => {
+                  const active = on(d.field);
+                  return (
+                    <button key={d.field} onClick={() => toggle(d)} aria-pressed={active}
+                      className={cn("inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+                        active ? "border-rind bg-rind/10 text-rind" : "border-line bg-ink-2 text-mute hover:text-fg")}>
+                      {active && <Check size={12} />}{d.field}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <label className="block">
+            <span className="mb-1 flex items-baseline justify-between text-sm font-semibold">Weight in ranking <span className="font-mono tabular-nums">{Math.round(ws.lookalike.weight * 100)}%</span></span>
+            <input type="range" min={0} max={1} step={0.05} value={ws.lookalike.weight} onChange={(e) => update((w) => ({ ...w, lookalike: { ...w.lookalike, weight: Number(e.target.value) } }))} className="w-full" aria-label="Weight in ranking" />
+          </label>
+
+          <div>
+            <ShimmerButton className="w-full" onClick={run} disabled={!!why}><Sparkles size={16} /> Find similar</ShimmerButton>
+            {why && <p className="mt-1.5 text-center text-xs text-mute">{why}</p>}
+          </div>
+        </Card>
+
         <div className="space-y-6">
           <Card>
-            <h2 className="mb-1 font-display font-bold">1 · Your won customers <Chip className="ml-1">{ws.customers.length}</Chip></h2>
-            
-            <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={"customer-one.com\ncustomer-two.io"} />
-            <ShimmerButton className="mt-3" variant="ghost" onClick={addCustomers} disabled={!text.trim()}><Upload size={16} /> Add customers</ShimmerButton>
+            <h2 className="mb-3 font-display text-lg font-bold">Most similar</h2>
+            {!lifts.length || !matches.length ? <Empty icon="🔍" title="No matches yet" /> : (
+              <ol className="divide-y divide-line">
+                {matches.map((s) => (
+                  <li key={s.account.id} className="flex items-center gap-3 py-2">
+                    <TierBadge tier={s.tier} />
+                    <span className="min-w-0 flex-1 truncate font-semibold">{s.account.name}</span>
+                    <div className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-ink-3 sm:block">
+                      <motion.div className="h-full rounded-full bg-rind" initial={{ width: 0 }} animate={{ width: `${s.lookalikePct}%` }} />
+                    </div>
+                    <span className="w-12 text-right font-mono text-sm font-bold tabular-nums text-rind">{s.lookalikePct}%</span>
+                  </li>
+                ))}
+              </ol>
+            )}
           </Card>
-          <Card>
-            <h2 className="mb-1 font-display font-bold">2 · Traits to compare</h2>
-            
-            <div className="space-y-2">
-              {candidates.length === 0 && <p className="text-sm text-mute">No traits</p>}
-              {candidates.map((d) => (
-                <div key={d.field} className="flex items-center justify-between gap-3 text-sm">
-                  <span>{d.field} <span className="text-xs text-mute">{d.list ? "(list)" : d.buckets ? `(buckets ${d.buckets.join(" / ")})` : ""}</span></span>
-                  <Switch on={on(d.field)} onChange={() => toggle(d)} label={d.field} />
-                </div>
-              ))}
-            </div>
-          </Card>
-          <Card>
-            <Label hint={`${Math.round(ws.lookalike.weight * 100)}%`}>Blend weight</Label>
-            <input type="range" min={0} max={1} step={0.05} value={ws.lookalike.weight} onChange={(e) => update((w) => ({ ...w, lookalike: { ...w.lookalike, weight: Number(e.target.value) } }))} className="w-full" aria-label="Blend weight" />
-            
-            <ShimmerButton className="mt-4 w-full" onClick={run} disabled={customers.length < 2 || !ws.lookalike.defs.length}><Sparkles size={16} /> Learn from {customers.length} customers</ShimmerButton>
-          </Card>
-        </div>
-        <Card>
-          <h2 className="mb-3 font-display text-lg font-bold">What your buyers have in common</h2>
-          {ws.lookalike.lifts.length === 0 ? <Empty icon="🔬" title="Nothing learned yet" /> : (
-            <>
-              <div className="h-96">
-                <ResponsiveContainer>
-                  <BarChart data={chart} layout="vertical" margin={{ left: 20, right: 10 }}>
-                    <XAxis type="number" stroke="var(--mute)" fontSize={11} tickLine={false} axisLine={false} />
-                    <YAxis type="category" dataKey="feature" stroke="var(--mute)" fontSize={11} width={150} tickLine={false} axisLine={false} />
-                    <Tooltip cursor={{ fill: "rgba(127,127,127,0.08)" }} contentStyle={{ background: "var(--ink-2)", border: "1px solid var(--line)", color: "var(--fg)", borderRadius: 12, fontSize: 12 }}
-                      formatter={(v, _n, p) => [`${v} (customers ${(p.payload as { customers: number }).customers}, others ${(p.payload as { others: number }).others})`, "log-lift"]} />
-                    <Bar dataKey="lift" radius={[0, 6, 6, 0]} animationDuration={900}>{chart.map((l) => <Cell key={l.feature} fill={l.lift >= 0 ? "#0b7d47" : "#c8323b"} />)}</Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-              
-            </>
+
+          {!!lifts.length && (
+            <Card>
+              <h2 className="mb-3 font-display text-lg font-bold">What customers share</h2>
+              <ul className="space-y-2">
+                {common.map((l) => (
+                  <li key={l.feature} className="text-sm" title={`${l.customers} customers, ${l.others} others`}>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="truncate">{nice(l.feature)}</span>
+                      <span className="shrink-0 font-mono font-bold tabular-nums text-rind">{times(l.lift)}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink-3">
+                      <motion.div className="h-full rounded-full bg-rind" initial={{ width: 0 }} animate={{ width: `${(l.lift / maxLift) * 100}%` }} />
+                    </div>
+                  </li>
+                ))}
+                {!common.length && <li className="text-sm text-mute">Nothing stands out yet</li>}
+              </ul>
+              {!!rare.length && (
+                <p className="mt-4 text-xs text-mute">Rare in customers: {rare.map((l) => nice(l.feature)).join(", ")}</p>
+              )}
+            </Card>
           )}
-        </Card>
+        </div>
       </div>
     </div>
   );
