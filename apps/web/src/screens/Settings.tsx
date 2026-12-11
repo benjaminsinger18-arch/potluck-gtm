@@ -396,7 +396,7 @@ type SectionId = (typeof NAV)[number]["id"];
 function initialSection(): SectionId {
   const want = sessionStorage.getItem(SETTINGS_SECTION);
   if (want) sessionStorage.removeItem(SETTINGS_SECTION);
-  return NAV.find((n) => n.id === want)?.id ?? "ai";
+  return NAV.find((n) => n.id === want)?.id ?? "profile";
 }
 
 export function SettingsScreen() {

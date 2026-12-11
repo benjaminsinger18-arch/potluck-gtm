@@ -186,16 +186,16 @@ export function Drafts() {
 
       <Card className="mb-6">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
             <div className="flex items-baseline gap-2">
               <span className="font-display text-3xl font-bold tabular-nums">{batch.length}</span>
-              <span className="text-sm text-mute">{batch.length ? `next up, cap ${ws.batchCap}` : "left. Top companies all drafted."}</span>
+              <span className="text-sm text-mute">{batch.length ? `next up, cap ${ws.batchCap}` : ws.drafts.length ? "left. A and B all drafted." : "to draft. No A or B companies yet."}</span>
             </div>
             {batch.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">{batch.slice(0, 6).map((s) => <Chip key={s.account.id} className="max-w-48 truncate">{s.account.name}</Chip>)}{batch.length > 6 && <Chip>+{batch.length - 6}</Chip>}</div>
             )}
           </div>
-          <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={seq} onChange={setSeq} label="5-step sequence" /> 5 steps</label>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium max-sm:mr-auto"><Switch on={seq} onChange={setSeq} label="5-step sequence" /> 5 steps</label>
           <ShimmerButton size="lg" onClick={make} disabled={!batch.length}><PenLine size={18} /> Draft {batch.length || ""}</ShimmerButton>
         </div>
         {missing.length > 0 && (
@@ -210,7 +210,7 @@ export function Drafts() {
         tabs={[{ id: "drafts", label: `Drafts ${ws.drafts.length}` }, { id: "templates", label: "Templates" }]} />
 
       {tab === "drafts" ? (
-        ws.drafts.length === 0 ? <Empty icon="✍️" title="No drafts yet">Press Draft above.</Empty> : (
+        ws.drafts.length === 0 ? <Empty icon="✍️" title="No drafts yet" action={!batch.length && <ShimmerButton variant="ghost" onClick={() => go("scoring")}>Tune ranking</ShimmerButton>}>{batch.length ? "Press Draft above." : "Drafts go to Group A and B."}</Empty> : (
           <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
             <div className="glass min-w-0 rounded-2xl p-1.5">
               <div className="flex items-center justify-between px-3 pt-1.5 pb-2 text-xs text-mute">

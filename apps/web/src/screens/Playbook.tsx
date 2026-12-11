@@ -121,7 +121,7 @@ export function Playbook() {
 
       {(!!pack.channels?.length || !!pack.personas?.length || !!pack.compliance?.length || !!pack.look?.length) && (
         <Card className="mt-6">
-          <h2 className="mb-4 font-display text-lg font-bold">{pack.emoji} How {pack.name.toLowerCase()} deals happen</h2>
+          <h2 className="mb-4 font-display text-lg font-bold">{pack.emoji} {pack.name}: how deals happen</h2>
           <div className="grid gap-5 md:grid-cols-3">
             <Group title="Reach them" items={pack.channels} />
             <Group title="Talk to" items={pack.personas} />
