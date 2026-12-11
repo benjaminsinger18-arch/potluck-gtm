@@ -5,13 +5,14 @@ import { diffSnapshots, type SignalEvent } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { cn, today } from "@/lib/utils";
-import { Card, Chip, Empty, SectionTitle, TierBadge } from "@/components/ui";
+import { Chip, Empty, SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { toast } from "@/components/watermelon/toast";
 
 const ICON: Record<SignalEvent["kind"], typeof Radar> = { new_account: Sparkles, removed: Trash2, increased: TrendingUp, decreased: TrendingDown, changed: GitCompare, list_added: Plus, list_removed: Minus };
 const COLOR: Record<SignalEvent["kind"], string> = { new_account: "text-grape", removed: "text-zinc-500", increased: "text-rind", decreased: "text-flesh", changed: "text-sky", list_added: "text-peach", list_removed: "text-mute" };
+const keyOf = (e: SignalEvent) => `${e.accountId}|${e.kind}|${e.field ?? ""}|${e.detail}`;
 
 export function Signals() {
   const { ws, scored, update, note } = useWs();
@@ -21,53 +22,85 @@ export function Signals() {
   const snapshot = () => {
     update((w) => ({ ...w, snapshots: [...w.snapshots.slice(-2), { at: new Date().toISOString(), accounts: structuredClone(w.accounts) }] }));
     note(`Snapshot taken of ${ws.accounts.length} accounts`);
-    toast("Saved");
+    toast(`Saved ${ws.accounts.length} companies`);
   };
   const compare = () => {
     if (!last) return;
     const ev = diffSnapshots(last.accounts, ws.accounts, today()).filter((e) => !e.field?.startsWith("_src_"));
-    update((w) => ({ ...w, events: [...ev, ...w.events].slice(0, 1000) }));
-    note(`Compared with snapshot from ${last.at.slice(0, 10)}: ${ev.length} changes`);
-    toast(ev.length ? `${ev.length} changes found` : "No changes since the snapshot", ev.length ? "ok" : "info");
+    // Comparing twice against the same save used to list every change twice.
+    const seen = new Set(ws.events.map(keyOf));
+    const fresh = ev.filter((e) => !seen.has(keyOf(e)));
+    update((w) => ({ ...w, events: [...fresh, ...w.events].slice(0, 1000) }));
+    note(`Compared with snapshot from ${last.at.slice(0, 10)}: ${fresh.length} changes`);
+    toast(fresh.length ? `${fresh.length} new changes` : "No new changes", fresh.length ? "ok" : "info");
   };
+  const clear = () => { update((w) => ({ ...w, events: [] })); toast("Cleared", "info"); };
 
   const drafted = new Set(ws.drafts.map((d) => d.accountId));
   const tierOf = new Map(scored.map((s) => [s.account.id, s.tier]));
   const hot = ws.events.filter((e) => ["A", "B"].includes(tierOf.get(e.accountId) ?? "") && !drafted.has(e.accountId) && ["increased", "list_added", "changed"].includes(e.kind));
   const list = tab === "hot" ? hot : ws.events;
 
+  if (!ws.accounts.length) {
+    return (
+      <div>
+        <SectionTitle title="Changes" />
+        <Empty icon="📡" title="No companies yet">
+          <ShimmerButton className="mt-2" onClick={() => go("accounts")}><Plus size={16} /> Add companies</ShimmerButton>
+        </Empty>
+      </div>
+    );
+  }
+
   return (
     <div>
-      <SectionTitle title="Changes"
-        right={<div className="flex gap-2">
-          <ShimmerButton variant="ghost" onClick={snapshot} disabled={!ws.accounts.length}><Camera size={16} /> Save today</ShimmerButton>
-          <ShimmerButton onClick={compare} disabled={!last}><GitCompare size={16} /> Compare now</ShimmerButton>
-        </div>} />
-      <Card className="mb-6">
-        <ol className="grid gap-4 text-sm md:grid-cols-3">
-          {[["Save today", `Last: ${last ? last.at.slice(0, 10) : "never"}`], ["Find info later", ""], ["Compare", ""]].map(([t, d], i) => (
-            <li key={t} className="flex gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-rind font-display font-bold text-white">{i + 1}</span><div><div className="font-semibold">{t}</div><div className="text-mute">{d}</div></div></li>
-          ))}
-        </ol>
-      </Card>
-      <FluidTabs layoutId="sig-tabs" active={tab} onChange={setTab} tabs={[{ id: "hot", label: `🔥 Act now ${hot.length}` }, { id: "all", label: `All ${ws.events.length}` }]} className="mb-4" />
+      <SectionTitle title="Changes" />
+
+      {/* Two steps, one row. The next step is the filled button. */}
+      <div className="glass mb-6 grid gap-3 rounded-2xl p-3 sm:grid-cols-2">
+        <div className="flex items-center gap-3 rounded-xl px-2 py-1">
+          <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-sm font-bold", last ? "bg-rind/15 text-rind" : "bg-rind text-white")}>1</span>
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">Save</div>
+            <div className="truncate text-xs text-mute">{last ? `Last ${last.at.slice(0, 10)}` : "Never"}</div>
+          </div>
+          <ShimmerButton size="sm" variant={last ? "ghost" : "melon"} onClick={snapshot}><Camera size={14} /> Save today</ShimmerButton>
+        </div>
+        <div className="flex items-center gap-3 rounded-xl px-2 py-1">
+          <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-sm font-bold", last ? "bg-rind text-white" : "bg-ink-3 text-mute")}>2</span>
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">Compare</div>
+            <div className="truncate text-xs text-mute">{last ? "After new info" : "Save first"}</div>
+          </div>
+          <ShimmerButton size="sm" variant={last ? "melon" : "ghost"} onClick={compare} disabled={!last}><GitCompare size={14} /> Compare</ShimmerButton>
+        </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <FluidTabs layoutId="sig-tabs" active={tab} onChange={setTab} tabs={[{ id: "hot", label: `Act now ${hot.length}` }, { id: "all", label: `All ${ws.events.length}` }]} />
+        {!!ws.events.length && <button onClick={clear} className="text-xs text-mute hover:text-flesh">Clear</button>}
+      </div>
       {list.length === 0 ? (
-        <Empty icon="📡" title={tab === "hot" ? "No triggers" : "No signals yet"} />
+        <Empty icon="📡" title={tab === "hot" ? "Nothing to act on" : last ? "No changes yet" : "Save today, compare later"} />
       ) : (
         <div className="space-y-2">
           {list.slice(0, 200).map((e, i) => {
             const Icon = ICON[e.kind];
             return (
-              <motion.div key={`${e.accountId}-${e.kind}-${e.field}-${i}`} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(i, 20) * 0.02 }}
+              <motion.div key={`${keyOf(e)}-${i}`} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(i, 20) * 0.02 }}
                 className="glass flex items-center gap-3 rounded-xl px-4 py-3">
-                <Icon size={18} className={cn("shrink-0", COLOR[e.kind])} />
+                <Icon size={18} className={cn("shrink-0", COLOR[e.kind])} aria-hidden />
                 <TierBadge tier={tierOf.get(e.accountId) ?? "C"} />
-                <div className="min-w-0 flex-1"><span className="font-semibold">{e.accountName}</span> <span className="text-sm text-zinc-400">{e.detail}</span></div>
-                <Chip>{e.at}</Chip>
-                {tab === "hot" && <button onClick={() => go("drafts")} className="text-mute hover:text-flesh" aria-label="Draft"><PenLine size={16} /></button>}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold">{e.accountName}</div>
+                  <div className="truncate text-sm text-zinc-400" title={e.detail}>{e.detail}</div>
+                </div>
+                <Chip className="hidden shrink-0 tabular-nums sm:inline-flex">{e.at}</Chip>
+                {tab === "hot" && <ShimmerButton size="sm" variant="ghost" onClick={() => go("drafts")} aria-label={`Draft for ${e.accountName}`}><PenLine size={14} /><span className="hidden sm:inline">Draft</span></ShimmerButton>}
               </motion.div>
             );
           })}
+          {list.length > 200 && <p className="pt-2 text-center text-xs text-mute">Showing 200 of {list.length}</p>}
         </div>
       )}
     </div>
