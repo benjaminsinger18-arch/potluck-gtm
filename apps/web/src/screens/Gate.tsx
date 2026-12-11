@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useState } from "react";
-import { Lock, ShieldCheck, Cpu, Radar, Gift, KeyRound, Trash2, Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Gift, ShieldCheck, Cpu } from "lucide-react";
 import { FaGithub as Github } from "react-icons/fa";
 import { strength } from "@potluck/core";
 import * as vault from "@/lib/vault";
@@ -11,118 +11,106 @@ import { cn } from "@/lib/utils";
 import { PotOfGold } from "./PotOfGold";
 import { REPO_URL } from "@/lib/meta";
 
-const SEATS = [
-  { label: "Startups", c: "border-[#e5484d] text-[#c2343a]", r: -2 },
-  { label: "Engineering teams", c: "border-[#f5933a] text-[#b3621a]", r: 1.5 },
-  { label: "Small businesses", c: "border-[#f5c542] text-[#8a6400]", r: -1 },
-  { label: "Public sector", c: "border-[#2fa86a] text-rind", r: 2 },
-  { label: "College clubs", c: "border-[#3b82d6] text-sky", r: -1.5 },
-  { label: "Nonprofits", c: "border-[#7c5cd6] text-grape", r: 1 },
+const FACTS = [
+  { icon: Gift, text: "Free" },
+  { icon: ShieldCheck, text: "Stays on your device" },
+  { icon: Cpu, text: "Any AI, or none" },
 ];
-
-const FEATURES = [
-  { icon: Gift, title: "100% free. Forever.", c: "text-peach" },
-  { icon: ShieldCheck, title: "Your data stays home", c: "text-rind" },
-  { icon: Cpu, title: "Any AI or none", c: "text-grape" },
-  { icon: Radar, title: "Free buying signals", c: "text-peach" },
-];
+const STRENGTH = ["bg-flesh", "bg-[#f5933a]", "bg-[#f6c443]", "bg-rind"];
 
 export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen: () => void; onNuked: () => void }) {
   const [pass, setPass] = useState("");
   const [pass2, setPass2] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const [shake, setShake] = useState(0);
   const [nukeOpen, setNukeOpen] = useState(false);
+  const [nuking, setNuking] = useState(false);
+  const isNew = mode === "new";
   const s = strength(pass);
 
+  const fail = (msg: string) => { setErr(msg); setShake((x) => x + 1); };
+
   const submit = async () => {
+    if (busy) return;
+    setErr("");
+    if (isNew) {
+      if (pass.length < 8) return fail("8+ characters");
+      if (pass !== pass2) return fail("Passwords don't match");
+    }
     setBusy(true);
     try {
-      if (mode === "new") {
-        if (pass.length < 8) { toast("Use at least 8 characters", "err"); setShake((x) => x + 1); return; }
-        if (pass !== pass2) { toast("Passwords don't match", "err"); setShake((x) => x + 1); return; }
-        await vault.createVault(pass);
-        toast("Created");
-        onOpen();
-      } else {
-        if (await vault.unlock(pass)) onOpen();
-        else { toast("Wrong password", "err"); setShake((x) => x + 1); }
-      }
+      if (isNew) { await vault.createVault(pass); onOpen(); }
+      else if (await vault.unlock(pass)) onOpen();
+      else { fail("Wrong password"); setPass(""); }
+    } catch {
+      fail("Couldn't open. Try again.");
     } finally { setBusy(false); }
   };
 
+  const nuke = async () => {
+    setNuking(true);
+    try { await vault.nuke(); setNukeOpen(false); setPass(""); setPass2(""); setErr(""); toast("Wiped"); onNuked(); }
+    catch { toast("Couldn't wipe. Try again.", "err"); }
+    finally { setNuking(false); }
+  };
+
   return (
-    <div className="relative min-h-full overflow-hidden">
-      <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 py-12 md:py-20 lg:grid-cols-[1.15fr_1fr]">
-        <div>
-          <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 120, damping: 18 }}
-            className="font-display text-5xl leading-[0.92] font-extrabold tracking-[-0.035em] md:text-7xl">
+    <div className="relative min-h-full overflow-x-hidden">
+      <div className="mx-auto grid min-h-full max-w-5xl items-center gap-10 px-5 py-10 md:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+        <div className="text-center lg:text-left">
+          <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 140, damping: 20 }}
+            className="font-display text-5xl leading-[0.95] font-extrabold tracking-[-0.035em] md:text-7xl">
             Find your pot of gold.
           </motion.h1>
-          <ul className="mt-6 flex max-w-xl flex-wrap gap-2" aria-label="Who it's for">
-            {SEATS.map((t, i) => (
-              <motion.li key={t.label} initial={{ opacity: 0, y: -14, rotate: 0 }} animate={{ opacity: 1, y: 0, rotate: t.r }} transition={{ delay: 0.25 + i * 0.06, type: "spring", stiffness: 300, damping: 14 }}
-                className={cn("rounded-lg border-2 bg-ink-2 px-3 py-1.5 font-display text-sm font-bold", t.c)}>
-                {t.label}
-              </motion.li>
+          <ul className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-mute lg:justify-start" aria-label="About">
+            {FACTS.map((f) => (
+              <li key={f.text} className="inline-flex items-center gap-1.5"><f.icon size={15} className="text-rind" /> {f.text}</li>
             ))}
           </ul>
-          <div className="mt-10 grid gap-3 sm:grid-cols-2">
-            {FEATURES.map((f, i) => (
-              <motion.div key={f.title} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 + i * 0.07 }}
-                className="glass rounded-2xl p-4">
-                <f.icon className={cn("mb-2", f.c)} size={20} />
-                <div className="font-display font-bold">{f.title}</div>
-                
-              </motion.div>
-            ))}
-          </div>
         </div>
 
-        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2, type: "spring" }} className="relative">
-          <PotOfGold rainbow className="relative z-10 mx-auto -mb-3 h-auto w-72" />
-          <motion.div key={shake} animate={shake ? { x: [0, -10, 10, -6, 6, 0] } : {}} transition={{ duration: 0.4 }}
-            className="glass relative rounded-3xl p-7">
-            <div className="mb-1 flex items-center gap-2 font-display text-2xl font-bold">
-              {mode === "new" ? <><KeyRound className="text-rind" /> Set a password</> : <><Lock className="text-rind" /> Welcome back</>}
-            </div>
-            <p className="mb-5 text-sm text-mute">
-              {mode === "new" ? "Can't be recovered. Write it down." : ""}
-            </p>
-            <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="space-y-3">
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, type: "spring", stiffness: 160, damping: 22 }} className="mx-auto w-full max-w-sm">
+          <PotOfGold rainbow className="relative z-10 mx-auto -mb-3 h-auto w-56 md:w-64" />
+          <motion.div key={shake} animate={shake ? { x: [0, -8, 8, -5, 5, 0] } : {}} transition={{ duration: 0.35 }}
+            className="glass relative rounded-3xl p-6 shadow-xl shadow-rind/5">
+            <h2 className="font-display text-2xl font-bold">{isNew ? "Set a password" : "Welcome back"}</h2>
+            {isNew && <p className="mt-1 text-sm text-mute">No reset. Write it down.</p>}
+            <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="mt-5 space-y-3" noValidate>
               <div className="relative">
-                <Input type={show ? "text" : "password"} autoFocus autoComplete={mode === "new" ? "new-password" : "current-password"} placeholder="Password" value={pass} onChange={(e) => setPass(e.target.value)} aria-label="Password" />
-                <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-3 -translate-y-1/2 text-mute hover:text-zinc-100" aria-label={show ? "Hide" : "Show"}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+                <Input type={show ? "text" : "password"} autoFocus autoComplete={isNew ? "new-password" : "current-password"} placeholder="Password"
+                  value={pass} onChange={(e) => { setPass(e.target.value); setErr(""); }} aria-label="Password" aria-invalid={!!err} aria-describedby={err ? "gate-err" : undefined} className="pr-10" />
+                <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-mute hover:text-zinc-100" aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
               </div>
-              {mode === "new" && (
+              {isNew && (
                 <>
-                  <Input type={show ? "text" : "password"} autoComplete="new-password" placeholder="Repeat password" value={pass2} onChange={(e) => setPass2(e.target.value)} aria-label="Repeat password" />
-                  <div className="flex gap-1.5" aria-label={`Strength ${s} of 4`}>
+                  <Input type={show ? "text" : "password"} autoComplete="new-password" placeholder="Repeat password" value={pass2} onChange={(e) => { setPass2(e.target.value); setErr(""); }} aria-label="Repeat password" />
+                  <div className="flex gap-1.5" role="img" aria-label={`Strength ${s} of 4`}>
                     {[0, 1, 2, 3].map((i) => (
-                      <motion.div key={i} animate={{ backgroundColor: i < s ? ["#c8323b", "#f5933a", "#f6c443", "#0b7d47"][s - 1] : "#d6e3d1" }} className="h-1.5 flex-1 rounded-full" />
+                      <div key={i} className={cn("h-1 flex-1 rounded-full transition-colors", i < s ? STRENGTH[s - 1] : "bg-ink-3")} />
                     ))}
                   </div>
                 </>
               )}
-              <ShimmerButton type="submit" size="lg" className="w-full" disabled={busy || !pass}>
-                {busy ? "Loading…" : mode === "new" ? "Create" : "Unlock"}
+              <p id="gate-err" role="alert" className={cn("min-h-5 text-sm text-flesh", !err && "invisible")}>{err || "."}</p>
+              <ShimmerButton type="submit" size="lg" className="w-full" disabled={busy || !pass || (isNew && !pass2)}>
+                {busy ? "Opening…" : isNew ? "Create" : "Unlock"}
               </ShimmerButton>
             </form>
-            <div className="mt-5 flex items-center justify-between text-xs text-mute">
-              <span />
-              {mode === "locked" && <button onClick={() => setNukeOpen(true)} className="inline-flex items-center gap-1 hover:text-flesh"><Trash2 size={13} /> Forgot it? Start over</button>}
-            </div>
+            {!isNew && (
+              <button type="button" onClick={() => setNukeOpen(true)} className="mx-auto mt-4 block text-xs text-mute hover:text-flesh">Forgot it?</button>
+            )}
           </motion.div>
-          <a href={REPO_URL} target="_blank" rel="noreferrer noopener" className="mt-4 flex items-center justify-center gap-2 text-xs text-mute hover:text-zinc-100"><Github size={14} /> Source code</a>
+          <a href={REPO_URL} target="_blank" rel="noreferrer noopener" className="mx-auto mt-4 flex w-fit items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-100"><Github size={13} /> Source</a>
         </motion.div>
       </div>
 
       <Modal open={nukeOpen} onClose={() => setNukeOpen(false)} title="Start over?">
-        <p className="mb-5 text-sm text-zinc-400">Deletes everything. Can't be undone.</p>
+        <p className="mb-5 text-sm text-zinc-400">No reset. This deletes everything.</p>
         <div className="flex justify-end gap-2">
           <ShimmerButton variant="ghost" onClick={() => setNukeOpen(false)}>Cancel</ShimmerButton>
-          <ShimmerButton variant="danger" onClick={async () => { await vault.nuke(); setNukeOpen(false); toast("Wiped. Fresh start."); onNuked(); }}>Delete everything</ShimmerButton>
+          <ShimmerButton variant="danger" disabled={nuking} onClick={() => void nuke()}>Delete everything</ShimmerButton>
         </div>
       </Modal>
     </div>

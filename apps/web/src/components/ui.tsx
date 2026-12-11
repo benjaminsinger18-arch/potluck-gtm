@@ -1,11 +1,12 @@
 import { animate, AnimatePresence, motion, useInView, useMotionValue, useTransform } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes, type ButtonHTMLAttributes, type RefObject } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 260, damping: 26 }}
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
       className={cn("glass min-w-0 rounded-2xl p-5", className)}>
       {children}
     </motion.div>
@@ -14,30 +15,30 @@ export function Card({ children, className }: { children: ReactNode; className?:
 
 export function SectionTitle({ title, sub, right }: { title: ReactNode; sub?: ReactNode; right?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">{title}</h1>
-        {sub && <p className="mt-1.5 max-w-2xl text-sm text-mute">{sub}</p>}
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-balance md:text-3xl">{title}</h1>
+        {sub && <p className="mt-1 max-w-2xl text-sm text-mute">{sub}</p>}
       </div>
-      {right}
+      {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
     </div>
   );
 }
 
 const TIER: Record<string, string> = {
-  A: "bg-rind/15 text-rind border-rind/40",
-  B: "bg-peach/15 text-peach border-peach/40",
-  C: "bg-ink-3 text-mute border-line",
-  CUSTOMER: "bg-sky/15 text-sky border-sky/40",
-  CHECK: "bg-peach/15 text-peach border-peach/40",
-  EXCLUDED: "bg-ink-3 text-zinc-500 border-line line-through",
-  ENTERPRISE: "bg-grape/15 text-grape border-grape/40",
-  OFFSHORE: "bg-ink-3 text-zinc-300 border-line",
+  A: "bg-rind/12 text-rind border-rind/30",
+  B: "bg-peach/12 text-peach border-peach/30",
+  C: "bg-ink-3 text-mute border-transparent",
+  CUSTOMER: "bg-sky/12 text-sky border-sky/30",
+  CHECK: "bg-peach/12 text-peach border-peach/30",
+  EXCLUDED: "bg-ink-3 text-zinc-500 border-transparent line-through",
+  ENTERPRISE: "bg-grape/12 text-grape border-grape/30",
+  OFFSHORE: "bg-ink-3 text-zinc-300 border-transparent",
 };
 
 export function TierBadge({ tier }: { tier: string }) {
   return (
-    <motion.span layout key={tier} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 500, damping: 22 }}
+    <motion.span layout key={tier} initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 500, damping: 26 }}
       className={cn("inline-flex min-w-7 items-center justify-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold tracking-wide", TIER[tier] ?? TIER.C)}>
       {tier}
     </motion.span>
@@ -45,68 +46,166 @@ export function TierBadge({ tier }: { tier: string }) {
 }
 
 export function Chip({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn("inline-flex items-center gap-1 rounded-full border border-line bg-ink-2 px-2 py-0.5 text-[11px] text-zinc-300", className)}>{children}</span>;
+  return <span className={cn("inline-flex items-center gap-1 rounded-full bg-ink-3 px-2 py-0.5 text-[11px] text-zinc-300", className)}>{children}</span>;
 }
 
 export function CountUp({ value, className, suffix = "" }: { value: number; className?: string; suffix?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: false });
+  const inView = useInView(ref, { once: true });
   const mv = useMotionValue(0);
   const rounded = useTransform(mv, (v) => `${Math.round(v).toLocaleString()}${suffix}`);
   useEffect(() => {
     if (!inView) return;
-    const c = animate(mv, value, { duration: 1.1, ease: [0.16, 1, 0.3, 1] });
+    const c = animate(mv, value, { duration: 0.9, ease: [0.16, 1, 0.3, 1] });
     return () => c.stop();
   }, [value, inView, mv]);
   return <motion.span ref={ref} className={className}>{rounded}</motion.span>;
 }
 
 export function ScoreBar({ score, max = 100 }: { score: number; max?: number }) {
-  const pct = Math.max(0, Math.min(100, (score / max) * 100));
+  const pct = max > 0 ? Math.max(0, Math.min(100, (score / max) * 100)) : 0;
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-3">
-      <motion.div layout initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }}
-        className={cn("h-full rounded-full", score >= 60 ? "bg-gradient-to-r from-rind to-rind-2" : score >= 40 ? "bg-gradient-to-r from-peach to-peach" : "bg-zinc-600")} />
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-3" role="meter" aria-valuenow={Math.round(score)} aria-valuemin={0} aria-valuemax={max}>
+      <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }}
+        className={cn("h-full rounded-full", score >= 60 ? "bg-rind" : score >= 40 ? "bg-peach" : "bg-zinc-600")} />
     </div>
   );
 }
 
-const field = "w-full rounded-xl border border-line bg-ink-2 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 transition focus:border-rind/60 focus:outline-none focus:ring-2 focus:ring-rind/20";
+const field = "w-full min-w-0 rounded-xl border border-line bg-ink-2 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 transition focus:border-rind/60 focus:outline-none focus:ring-2 focus:ring-rind/20 disabled:opacity-50";
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input className={cn(field, className)} {...p} />;
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cn(field, "min-h-24 text-sm leading-relaxed", className)} {...p} />;
-export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cn(field, "appearance-none pr-8", className)} {...p} />;
+export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cn(field, "select-chevron appearance-none pr-9", className)} {...p} />;
 
-export function Label({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
-  return <label className="mb-1.5 flex items-baseline justify-between gap-2 text-sm font-semibold text-zinc-200">{children}{hint && <span className="text-xs font-normal text-mute">{hint}</span>}</label>;
+/** Field label. Pass `htmlFor` (or use `Field`) so clicking the label focuses the control. */
+export function Label({ children, hint, htmlFor }: { children: ReactNode; hint?: ReactNode; htmlFor?: string }) {
+  return <label htmlFor={htmlFor} className="mb-1.5 flex items-baseline justify-between gap-2 text-sm font-semibold text-zinc-200">{children}{hint && <span className="text-xs font-normal text-mute">{hint}</span>}</label>;
 }
 
-export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label?: string }) {
+/** Label + control, wired together. `children` gets the generated id. */
+export function Field({ label, hint, className, children }: { label: ReactNode; hint?: ReactNode; className?: string; children: (id: string) => ReactNode }) {
+  const id = useId();
+  return <div className={cn("min-w-0", className)}><Label htmlFor={id} hint={hint}>{label}</Label>{children(id)}</div>;
+}
+
+export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label?: string; disabled?: boolean }) {
   return (
-    <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
-      className={cn("relative h-6 w-11 shrink-0 rounded-full border transition-colors", on ? "border-rind bg-rind" : "border-line bg-ink-3")}>
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
+      className={cn("relative h-6 w-11 shrink-0 rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rind focus-visible:ring-4 focus-visible:ring-rind/20 disabled:opacity-40", on ? "border-rind bg-rind" : "border-line bg-ink-3")}>
       <motion.span layout transition={{ type: "spring", stiffness: 600, damping: 32 }}
-        className={cn("absolute top-0.5 h-4.5 w-4.5 rounded-full shadow", on ? "right-0.5 bg-white" : "left-0.5 bg-zinc-500")} />
+        className={cn("absolute top-0.5 h-4.5 w-4.5 rounded-full shadow-sm", on ? "right-0.5 bg-white" : "left-0.5 bg-zinc-500")} />
     </button>
   );
 }
 
-export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean }) {
+/** Settings row: label and a one-line hint on the left, the control on the right. */
+export function Row({ label, hint, children, className }: { label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex items-center justify-between gap-4 py-3", className)}>
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-zinc-100">{label}</div>
+        {hint && <div className="mt-0.5 truncate text-xs text-mute">{hint}</div>}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+/** Two-press confirm: first press arms it (shows `confirmLabel`), second press runs `onConfirm`. Disarms after `timeout` ms. */
+export function ConfirmButton({ children, onConfirm, confirmLabel = "Sure?", timeout = 3000, variant = "danger", size = "md", className, disabled }: {
+  children: ReactNode; onConfirm: () => void; confirmLabel?: ReactNode; timeout?: number; variant?: "melon" | "ghost" | "rind" | "danger"; size?: "sm" | "md" | "lg"; className?: string; disabled?: boolean;
+}) {
+  const [armed, setArmed] = useState(false);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    if (open) window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [open, onClose]);
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), timeout);
+    return () => clearTimeout(t);
+  }, [armed, timeout]);
+  return (
+    <ShimmerButton variant={variant} size={size} disabled={disabled} className={className} aria-live="polite"
+      onClick={() => { if (armed) { setArmed(false); onConfirm(); } else setArmed(true); }}>
+      {armed ? confirmLabel : children}
+    </ShimmerButton>
+  );
+}
+
+/** Segmented control: 2–5 short options, one active. */
+export function Segmented<T extends string>({ options, value, onChange, label, className, size = "md" }: {
+  options: { id: T; label: ReactNode; icon?: ReactNode }[]; value: T; onChange: (v: T) => void; label?: string; className?: string; size?: "sm" | "md";
+}) {
+  const layoutId = useId();
+  return (
+    <div role="radiogroup" aria-label={label} className={cn("inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-ink-3 p-0.5", className)}>
+      {options.map((o) => {
+        const on = o.id === value;
+        return (
+          <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.id)}
+            className={cn("relative inline-flex shrink-0 items-center gap-1.5 rounded-[10px] font-medium whitespace-nowrap transition-colors",
+              size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm", on ? "text-zinc-100" : "text-mute hover:text-zinc-200")}>
+            {on && <motion.span layoutId={layoutId} transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-[10px] bg-ink-2 shadow-sm ring-1 ring-line" />}
+            <span className="relative inline-flex items-center gap-1.5">{o.icon}{o.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Square icon-only button. `label` is required for screen readers and the tooltip. */
+export function IconButton({ label, className, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  return (
+    <button type="button" aria-label={label} title={label} {...p}
+      className={cn("inline-grid h-8 w-8 shrink-0 place-items-center rounded-lg text-mute transition-colors hover:bg-ink-3 hover:text-zinc-100 disabled:opacity-40", className)}>
+      {children}
+    </button>
+  );
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Keeps Tab inside `box` while it's mounted, focuses it on open, and returns focus on close. */
+export function useFocusTrap(open: boolean, box: RefObject<HTMLElement | null>, onEscape?: () => void) {
+  const esc = useRef(onEscape);
+  esc.current = onEscape;
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const t = setTimeout(() => {
+      const el = box.current;
+      if (el && !el.contains(document.activeElement)) (el.querySelector<HTMLElement>("[autofocus]") ?? el.querySelector<HTMLElement>(FOCUSABLE) ?? el).focus();
+    }, 30);
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && esc.current) { e.stopPropagation(); esc.current(); return; }
+      if (e.key !== "Tab" || !box.current) return;
+      const f = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0]!, last = f[f.length - 1]!;
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    window.addEventListener("keydown", k);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { clearTimeout(t); window.removeEventListener("keydown", k); document.body.style.overflow = overflow; prev?.focus?.(); };
+  }, [open, box]);
+}
+
+export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useFocusTrap(open, box, onClose);
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-50 flex items-center justify-center p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0 bg-seed/30" onClick={onClose} />
-          <motion.div role="dialog" aria-modal initial={{ y: 30, scale: 0.96, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} exit={{ y: 20, scale: 0.97, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 320, damping: 28 }}
-            className={cn("glass relative max-h-[88vh] w-full overflow-y-auto rounded-3xl p-6 shadow-2xl", wide ? "max-w-3xl" : "max-w-lg")}>
+        <motion.div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div className="absolute inset-0 bg-seed/35 backdrop-blur-[2px]" onClick={onClose} />
+          <motion.div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+            initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 340, damping: 30 }}
+            className={cn("glass relative max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl p-6 shadow-2xl outline-none sm:rounded-3xl", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
             <div className="mb-4 flex items-center justify-between gap-4">
-              <h2 className="font-display text-xl font-bold">{title}</h2>
-              <button onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-mute hover:bg-ink-3 hover:text-zinc-100"><X size={18} /></button>
+              <h2 id={titleId} className="font-display text-xl font-bold">{title}</h2>
+              <IconButton label="Close" onClick={onClose}><X size={18} /></IconButton>
             </div>
             {children}
           </motion.div>
@@ -116,28 +215,34 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   );
 }
 
-export function Empty({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) {
+/** Empty state. `action` is the one thing to do next. */
+export function Empty({ icon, title, children, action }: { icon: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line px-6 py-14 text-center">
-      <motion.div animate={{ y: [0, -6, 0] }} transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }} className="text-4xl">{icon}</motion.div>
+    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line px-6 py-12 text-center">
+      <div className="mb-1 grid h-12 w-12 place-items-center rounded-2xl bg-ink-3 text-2xl text-rind">{icon}</div>
       <h3 className="font-display text-lg font-bold">{title}</h3>
-      {children && <div className="max-w-md text-sm text-mute">{children}</div>}
+      {children && <div className="max-w-sm text-sm text-mute">{children}</div>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }
 
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="rounded border border-line bg-ink-3 px-1.5 py-0.5 font-mono text-[10px] text-mute">{children}</kbd>;
+  return <kbd className="rounded-md border border-line bg-ink-2 px-1.5 py-0.5 font-sans text-[10px] font-medium text-mute">{children}</kbd>;
 }
+
+/** "⌘" on Mac, "Ctrl" elsewhere. */
+export const modKey = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘" : "Ctrl ";
 
 /** The one command that starts the helper app, with a copy button. */
 export function HelperCommand({ className }: { className?: string }) {
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<"" | "ok" | "err">("");
   const cmd = "npx potluck-gtm serve";
+  const flash = (v: "ok" | "err") => { setDone(v); setTimeout(() => setDone(""), 1500); };
   return (
-    <button type="button" onClick={() => { navigator.clipboard.writeText(cmd).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }); }}
-      className={cn("inline-flex items-center gap-2 rounded-lg border border-line bg-ink-3 px-2.5 py-1 font-mono text-xs text-zinc-200 hover:border-rind", className)} title="Copy">
-      {cmd} <span className="font-sans font-semibold text-rind">{done ? "Copied" : "Copy"}</span>
+    <button type="button" onClick={() => { navigator.clipboard?.writeText(cmd).then(() => flash("ok"), () => flash("err")) ?? flash("err"); }}
+      className={cn("inline-flex max-w-full items-center gap-2 rounded-lg border border-line bg-ink-3 px-2.5 py-1 font-mono text-xs text-zinc-200 hover:border-rind", className)} title="Copy">
+      <span className="truncate">{cmd}</span> <span className="font-sans font-semibold text-rind" aria-live="polite">{done === "ok" ? "Copied" : done === "err" ? "Select & copy" : "Copy"}</span>
     </button>
   );
 }

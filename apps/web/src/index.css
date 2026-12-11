@@ -79,6 +79,20 @@ input[type="range"] { accent-color: var(--rind); }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+/* Native selects lose their arrow with appearance-none; draw one that follows the theme. */
+.select-chevron {
+  background-image: linear-gradient(45deg, transparent 50%, var(--mute) 50%), linear-gradient(135deg, var(--mute) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+/* Stops iOS zooming into inputs on focus. */
+@media (max-width: 640px) { input, select, textarea { font-size: 16px; } }
+
 /* Tailwind v4 resets buttons to the default cursor; make every clickable thing look clickable. */
 button:not(:disabled), [role="button"], [role="tab"], [role="switch"], label:has(input), select, summary { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
