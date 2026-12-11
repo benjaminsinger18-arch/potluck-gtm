@@ -36,9 +36,12 @@ const TIER: Record<string, string> = {
   OFFSHORE: "bg-ink-3 text-zinc-300 border-transparent",
 };
 
-export function TierBadge({ tier }: { tier: string }) {
+/** Animates only when the tier changes after mount, so long tables stay still. `static` turns animation off entirely. */
+export function TierBadge({ tier, static: still }: { tier: string; static?: boolean }) {
+  const first = useRef(tier);
+  const animateIn = !still && tier !== first.current;
   return (
-    <motion.span layout key={tier} initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 500, damping: 26 }}
+    <motion.span key={tier} initial={animateIn ? { scale: 0.7, opacity: 0 } : false} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 500, damping: 26 }}
       className={cn("inline-flex min-w-7 items-center justify-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold tracking-wide", TIER[tier] ?? TIER.C)}>
       {tier}
     </motion.span>

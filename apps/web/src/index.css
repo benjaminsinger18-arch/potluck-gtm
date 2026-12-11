@@ -65,7 +65,9 @@ html, body, #root { height: 100%; }
 body { @apply bg-ink text-zinc-100 font-sans antialiased; font-feature-settings: "ss01"; }
 
 /* Panels are paper: solid, hairline border, no blur, no glow. */
-.glass { @apply bg-ink-2 border border-line; }
+@layer components {
+  .glass { @apply bg-ink-2 border border-line; }
+}
 
 /* The highlighter: things a human must check before sending. */
 .mark { color: #0f2419; background: linear-gradient(transparent 12%, var(--lime) 12%, var(--lime) 88%, transparent 88%); border-radius: 3px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
