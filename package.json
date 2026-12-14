@@ -14,7 +14,7 @@
     "dev": "npm run dev -w apps/web",
     "build": "npm run build -w @potluck/web && npm run build -w potluck-gtm",
     "test": "vitest run",
-    "typecheck": "tsc -p packages/core && tsc -p packages/ai && tsc -p packages/sources && npm run typecheck -w apps/web",
+    "typecheck": "tsc -p packages/core && tsc -p packages/ai && tsc -p packages/sources && npm run typecheck -w apps/web && npm run typecheck -w potluck-gtm",
     "e2e": "playwright test",
     "potluck": "node packages/cli/dist/potluck.js",
     "release": "bash scripts/release.sh"

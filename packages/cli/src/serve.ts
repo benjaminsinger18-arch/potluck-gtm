@@ -1,11 +1,11 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { request as httpRequest } from "node:http";
-import { lookup } from "node:dns";
+import { lookup } from "node:dns/promises";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import type { LookupFunction } from "node:net";
+import { isIP } from "node:net";
 import { checkUrl, isPublicIp } from "./guard";
 
 export interface ServeOptions {
@@ -36,24 +36,34 @@ const SECURITY_HEADERS: Record<string, string> = {
   "cross-origin-opener-policy": "same-origin",
 };
 
-/** DNS lookup that refuses non-public addresses, so the vetted IP is the one we connect to (no rebinding gap). */
-const safeLookup: LookupFunction = (hostname, options, cb) => {
-  lookup(hostname, { ...options, all: true }, (err, addresses) => {
-    if (err) return (cb as (e: Error | null, a: string, f: number) => void)(err, "", 4);
-    const list = (addresses as { address: string; family: number }[]).filter((a) => isPublicIp(a.address));
-    if (!list.length) return (cb as (e: Error | null, a: string, f: number) => void)(new Error("Private address blocked"), "", 4);
-    if ((options as { all?: boolean }).all) return (cb as unknown as (e: null, a: typeof list) => void)(null, list);
-    (cb as (e: null, a: string, f: number) => void)(null, list[0]!.address, list[0]!.family);
-  });
-};
+/** Resolve a host name and refuse it unless every address is public. Returns the address we will connect to. */
+export async function resolvePublic(hostname: string, resolve: typeof lookup = lookup): Promise<{ address: string; family: number }> {
+  const h = hostname.replace(/^\[|\]$/g, "");
+  const fam = isIP(h);
+  const list = fam ? [{ address: h, family: fam }] : await resolve(h, { all: true, verbatim: true });
+  if (!list.length) throw new Error("Host not found");
+  if (list.some((a) => !isPublicIp(a.address))) throw new Error("Private address blocked");
+  return list[0]!;
+}
 
 interface Fetched { status: number; type: string; body: Buffer }
 
-function fetchPublic(raw: string, ua: string, accept: string, hops = 0): Promise<Fetched> {
+/**
+ * GET a public URL. The host is resolved and vetted first, then we connect to that exact IP
+ * (TLS still verifies the certificate for the real host name), so DNS can't swap in a private address.
+ */
+async function fetchPublic(raw: string, ua: string, accept: string, hops = 0): Promise<Fetched> {
   const url = checkUrl(raw);
-  const req = url.protocol === "https:" ? httpsRequest : httpRequest;
+  const https = url.protocol === "https:";
+  const name = url.hostname.replace(/^\[|\]$/g, "");
+  const ip = await resolvePublic(name);
+  const req = https ? httpsRequest : httpRequest;
   return new Promise((ok, fail) => {
-    const r = req(url, { method: "GET", lookup: safeLookup, timeout: TIMEOUT_MS, headers: { "user-agent": ua, accept: accept || "*/*", "accept-encoding": "identity" } }, (res) => {
+    const r = req({
+      host: ip.address, family: ip.family, port: Number(url.port) || (https ? 443 : 80), path: `${url.pathname}${url.search}`,
+      method: "GET", timeout: TIMEOUT_MS, ...(https && !isIP(name) ? { servername: name } : {}),
+      headers: { host: url.host, "user-agent": ua, accept: accept || "*/*", "accept-encoding": "identity" },
+    }, (res) => {
       const status = res.statusCode ?? 502;
       if (status >= 300 && status < 400 && res.headers.location) {
         res.resume();

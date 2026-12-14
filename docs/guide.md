@@ -269,6 +269,29 @@ potluck draft accounts.csv --profile me.json --sequence --eml drafts/
 ```
 `--eml dir` writes one unsent `.eml` file per email.
 
+Add `--ai <provider>` to have your AI rewrite each draft (`anthropic`, `openai`, `gemini`, `openrouter`, `groq`, `mistral`, `ollama`, `lmstudio`, or `custom --base-url url`). Optional: `--model name`. Before anything goes to a cloud AI, company and sender names, emails and phone numbers are swapped for placeholders and put back in the answer (`--no-shield` turns that off). If a rewrite fails, the original draft is kept.
+
+### `key`
+```sh
+potluck key set anthropic      # paste the key; nothing is shown as you type
+potluck key list               # which providers have a key saved
+potluck key test anthropic     # checks the key with the provider
+potluck key remove anthropic
+```
+Keys are kept in your computer's own password store: macOS Keychain, the Secret Service on Linux (`secret-tool`, from libsecret-tools), or on Windows a file encrypted for your Windows user (DPAPI). They are never written to a plain file or passed on a command line. For scripts and CI, an environment variable such as `POTLUCK_ANTHROPIC_KEY` is used instead when set.
+
+### `weekly`
+```sh
+potluck weekly accounts.csv --pack saas --profile me.json
+potluck weekly accounts.csv --profile me.json --ai gemini
+```
+Does the weekly routine in one go and writes `weekly/<date>/`:
+- `summary.md`: counts, **Act now** (companies in group A or B that changed since last time), the top 10;
+- `scored.csv`, `changes.csv`, `drafts.csv` and `eml/` (unsent);
+- a snapshot of this week's list. Next week's run compares against the newest earlier snapshot by itself (or pass `--last file`).
+
+Companies under Act now are drafted first. Takes the same options as `draft` (`--pack`, `--config`, `--customers`, `--excludes`, `--profile`, `--cap`, `--sequence`, `--ai`), plus `--dir` for another folder.
+
 ### `signals`
 ```sh
 potluck signals last-week.csv this-week.csv -o events.csv
@@ -279,7 +302,7 @@ potluck signals last-week.csv this-week.csv -o events.csv
 potluck lookalike accounts.csv --customers won.csv -o lookalike.csv
 ```
 
-Everything runs offline except bridge requests that you start from the app.
+Everything runs offline except bridge requests that you start from the app, and calls to the AI you name with `--ai` or `key test`.
 
 ### Releasing a new CLI version (maintainers)
 ```sh
@@ -293,6 +316,8 @@ This sets the version, commits, tags `v0.1.1` and pushes. GitHub Actions (`.gith
 2. **Look at Changes → Act now**: these are the accounts with a fresh reason to talk.
 3. **Draft batch**, check every highlight, export to your mail app.
 4. **Friday:** look at what worked, adjust a weight or two, and add a note in the Playbook log about why.
+
+From the command line, `potluck weekly accounts.csv` does steps 1 to 3 in one go.
 
 ## 16. Troubleshooting
 

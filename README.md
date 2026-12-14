@@ -32,6 +32,9 @@ npx potluck-gtm score accounts.csv --pack saas -o scored.csv
 npx potluck-gtm draft accounts.csv --profile me.json --eml drafts/   # unsent .eml files
 npx potluck-gtm signals last-week.csv this-week.csv
 npx potluck-gtm lookalike accounts.csv --customers won.csv
+npx potluck-gtm weekly accounts.csv --profile me.json      # rank, compare with last week, draft, summary
+npx potluck-gtm key set gemini                              # AI key into your OS keychain
+npx potluck-gtm draft accounts.csv --ai gemini              # AI rewrite, names swapped for placeholders first
 ```
 The bridge listens on 127.0.0.1 only, needs a random token that changes every run, answers only its own host name, and fetches only public internet addresses (no private, loopback or cloud-metadata IPs), up to 5 MB per response.
 
