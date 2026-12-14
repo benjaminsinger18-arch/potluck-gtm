@@ -8,6 +8,10 @@
 
 ![Potluck: companies ranked into groups A, B and C](docs/img/accounts.png)
 
+▶ [See it in action](docs/guide.md#getting-started): from password to ranked list in under 20 seconds.
+
+![Video: getting started](docs/img/video-getting-started.gif)
+
 ## What you can use it for
 
 | You are | Use Potluck to |

@@ -62,6 +62,10 @@ You have three ways to run Potluck. All three are the same app.
 | **On your computer** | You want the sources that need the local bridge (website scan, SEC EDGAR), or you want to work offline. | `npx potluck-gtm serve` (needs Node.js 20+) |
 | **Command line only** | You live in the terminal, or you want to script it. | `npx potluck-gtm --help` (see [Command line](#command-line)) |
 
+▶ **From password to dashboard in under 20 seconds:**
+
+![Video: getting started](img/video-getting-started.gif)
+
 After setup you land on the dashboard: your best companies, what changed, and the next step.
 
 ![Dashboard](img/dashboard.png)
@@ -166,6 +170,10 @@ Every account gets points from rules. The total sets the tier.
 - **Tier cut-offs** (A and B) are sliders.
 - **Every change is logged with its date** in the Playbook log, so you can see later why a tier moved.
 
+▶ **Move a cut-off or a rule's points and watch companies change group:**
+
+![Video: ranking](img/video-ranking.gif)
+
 **Rule types** (for JSON editing):
 
 | `op` | Matches when the field... | Example `value` |
@@ -207,6 +215,10 @@ Learn which traits your existing customers share.
 
 ![Similar with results](img/lookalike-results.png)
 
+▶ **Add customers, then Find similar:**
+
+![Video: similar](img/video-similar.gif)
+
 Keep in mind: this shows who *bought*, not who answers cold email. Use it as a tiebreaker.
 
 ## Changes
@@ -228,6 +240,10 @@ The **Act now** tab lists new triggers on tier A and B accounts that don't have 
 ![Drafts](img/drafts-letter.png)
 
 Press **Draft** (or ⌘K → Write drafts). Potluck picks the next batch: tier A first, then B, one per domain, skipping customers, exclusions and anything already drafted, up to your emails-per-batch limit (Settings → Backup & data).
+
+▶ **Draft a batch, open one, see what the AI would see, then the templates:**
+
+![Video: drafts](img/video-drafts.gif)
 
 **Each draft** is a letter you can edit in place (click the text). Highlighted bits need a human:
 - `[verify: ...]` marks a fact Potluck couldn't confirm, like a missing field or your postal address.
@@ -322,6 +338,10 @@ On the command line, keys go in your OS keychain instead: see [`key`](#key).
 **Keyboard:** ⌘K / Ctrl+K opens the command palette (jump to any screen, import, find info, draft, lock). Esc closes dialogs.
 
 ![Command palette](img/palette.png)
+
+▶ **⌘K, type, Enter:**
+
+![Video: command palette](img/video-palette.gif)
 
 ## Command line
 
