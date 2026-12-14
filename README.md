@@ -22,6 +22,7 @@ Find who to reach, spot when they're ready, and write the first email. Your data
 - No server, no account, no tracking. Everything is stored in your browser, encrypted with AES-GCM-256 (PBKDF2, 600k iterations).
 - Nothing leaves the device until you turn on a data source or an AI provider. An egress monitor lists every request; anything not allowed is blocked.
 - PII shield swaps emails, phones and names for tokens before text reaches a cloud AI.
+- Found a security problem? See [SECURITY.md](SECURITY.md).
 
 ## Command line
 ```sh
@@ -41,6 +42,7 @@ From this repo: `npm run build`, then `npm run potluck -- --help`.
 npm install
 npm run dev      # web app
 npm test         # unit tests
+npm run e2e      # browser tests (Playwright; fails on any request off the app's origin)
 npm run build    # production build in apps/web/dist
 ```
 
