@@ -66,6 +66,10 @@ After setup you land on the dashboard: your best companies, what changed, and th
 
 ![Dashboard](img/dashboard.png)
 
+On a phone it's the same app, one column:
+
+<img src="img/phone.png" alt="Potluck on a phone" width="300">
+
 The website and the local app keep **separate vaults**, because a browser stores data per address. To move a workspace between them, use **Backup** and **Restore** in Settings → Backup & data.
 
 ## Your password and privacy
@@ -97,6 +101,16 @@ The setup wizard runs after you create a vault. You can run it again from the co
 5. **You:** your name, your postal address (required by CAN-SPAM in the US), the opt-out line, and whether you email people in the EU or UK (adds a lawful-basis check to every draft).
    On the same step you can load demo data (made-up companies on `.example` domains) to try everything right away.
 
+| Product | Buyer |
+|:---:|:---:|
+| ![Setup: product](img/setup-product.png) | ![Setup: buyer](img/setup-buyer.png) |
+| **AI** | **You** |
+| ![Setup: AI](img/setup-ai.png) | ![Setup: you](img/setup-you.png) |
+
+After setup, a short tour points at each screen:
+
+![Tour](img/tour.png)
+
 **What a pack contains:**
 - **Scoring rules** and tier cut-offs. Tier A starts at 55% of the highest possible score, tier B at 35%.
 - **Email templates** and a 5-step sequence.
@@ -116,6 +130,8 @@ Switching packs later replaces the scoring rules and templates; your accounts st
 **Special columns.** These are read as lists, split on `;` or `|`: `jobs`, `tech`, `mentions`, `repos`, `subdomains`, `notes`. Example: `tech` = `HubSpot;Slack;AWS`.
 
 **The table** shows each account's tier, score and the top reasons. Click a row to see every rule that matched, with its points, and the lookalike percentile if you've used [Similar](#similar).
+
+![One company opened](img/company.png)
 
 **Export** gives you a CSV with tier, score and reasons. Cells that start with `=`, `+`, `-` or `@` are escaped so spreadsheets can't run them as formulas.
 
@@ -189,6 +205,8 @@ Learn which traits your existing customers share.
 3. Press **Find similar**. It needs at least 2 customers. Potluck computes the lift of each trait: how much more common it is among customers than among everyone else. Traits with fewer than 3 customers are ignored.
 4. **Weight in ranking** sets how much this counts. Each account gets a **lookalike percentile**, and a **blend** score: `score + (percentile − 50) × weight`.
 
+![Similar with results](img/lookalike-results.png)
+
 Keep in mind: this shows who *bought*, not who answers cold email. Use it as a tiebreaker.
 
 ## Changes
@@ -200,6 +218,8 @@ It shows what changed between two points in time.
 1. **Save today**: press it to save today's view of every account.
 2. **Find info later**: in a few days or weeks, run Find info again.
 3. **Compare**: every difference becomes a dated event: new account, removed, score up or down, new tier, new jobs, new tech, new subdomains.
+
+![Changes after Save today](img/signals-saved.png)
 
 The **Act now** tab lists new triggers on tier A and B accounts that don't have a draft yet. That's your best next batch.
 
@@ -221,9 +241,13 @@ The count at the top tells you how many are left to check.
 - A missing field with no fallback becomes `[verify: field]`, never a blank.
 - The first template whose conditions match the account is used.
 
+![Templates](img/drafts-templates.png)
+
 **Sequences:** turn on **5 steps** for an opener and four follow-ups.
 
 **With AI:** press the wand button to have your AI provider improve a draft. With the privacy shield on, emails, phone numbers, the company name and your name are swapped for tokens before the text leaves, and put back in the answer. In copy-paste mode, Potluck shows the exact prompt to paste into any chat app, and you paste the answer back.
+
+![What the AI sees](img/drafts-ai-preview.png)
 
 **Export:** CSV, `.eml` files (open in any mail app as unsent drafts), or copy to clipboard. Potluck never sends anything.
 
@@ -259,6 +283,8 @@ AI is optional. With **No AI**, drafts still work: you edit them by hand.
 **Set up** in Settings → AI:
 1. Pick the provider.
 2. Paste the key (the "Get a key" link opens the provider's key page). The key is tested right away.
+   ![Settings: AI with Gemini picked](img/settings-ai-gemini.png)
+
 3. On success: "Connected and saved", and the model is filled in. You can pick another model from the list.
 4. On failure: the provider's error is shown (for example "API key not valid").
 
@@ -283,6 +309,9 @@ On the command line, keys go in your OS keychain instead: see [`key`](#key).
 ![Settings: Privacy](img/settings-privacy.png)
 
 - **Appearance:** light or dark.
+
+![Dark mode](img/dark.png)
+
 - **Backup & data:**
   - **Backup:** export the whole workspace as one encrypted file. The backup password needs 8+ characters and you need it to restore. To share with a teammate, send the file and tell them the password another way.
   - **Emails per batch**, and buttons to clear saved lookups, drafts, or customers and excludes.
@@ -291,6 +320,8 @@ On the command line, keys go in your OS keychain instead: see [`key`](#key).
 - **Danger zone:** **Start over** deletes everything on this device. Type `delete` to confirm. Export a backup first if you need one.
 
 **Keyboard:** ⌘K / Ctrl+K opens the command palette (jump to any screen, import, find info, draft, lock). Esc closes dialogs.
+
+![Command palette](img/palette.png)
 
 ## Command line
 
