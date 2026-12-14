@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useState } from "react";
-import { Eye, EyeOff, Gift, ShieldCheck, Cpu } from "lucide-react";
+import { Eye, EyeOff, Gift, ShieldCheck, Cpu, ListOrdered, Radar, PenLine, Info } from "lucide-react";
 import { FaGithub as Github } from "react-icons/fa";
 import { strength } from "@potluck/core";
 import * as vault from "@/lib/vault";
@@ -9,8 +9,13 @@ import { Input, Modal } from "@/components/ui";
 import { toast } from "@/components/watermelon/toast";
 import { cn } from "@/lib/utils";
 import { PotOfGold } from "./PotOfGold";
-import { REPO_URL } from "@/lib/meta";
+import { REPO_URL, docUrl } from "@/lib/meta";
 
+const USES = [
+  { icon: ListOrdered, text: "Rank who to contact" },
+  { icon: Radar, text: "Spot who's ready" },
+  { icon: PenLine, text: "Draft the first email" },
+];
 const FACTS = [
   { icon: Gift, text: "Free" },
   { icon: ShieldCheck, text: "Stays on your device" },
@@ -64,10 +69,16 @@ export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen
             className="font-display text-5xl leading-[0.95] font-extrabold tracking-[-0.035em] md:text-7xl">
             Find your pot of gold.
           </motion.h1>
+          <ul className="mt-7 flex flex-col items-center gap-2.5 text-lg font-semibold lg:items-start" aria-label="What it does">
+            {USES.map((f) => (
+              <li key={f.text} className="inline-flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-rind/10"><f.icon size={17} className="text-rind" /></span> {f.text}</li>
+            ))}
+          </ul>
           <ul className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-mute lg:justify-start" aria-label="About">
             {FACTS.map((f) => (
               <li key={f.text} className="inline-flex items-center gap-1.5"><f.icon size={15} className="text-rind" /> {f.text}</li>
             ))}
+            <li><a href={docUrl("about")} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 font-medium text-rind hover:underline"><Info size={15} /> About</a></li>
           </ul>
         </div>
 

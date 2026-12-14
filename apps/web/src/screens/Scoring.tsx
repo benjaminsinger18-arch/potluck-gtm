@@ -90,7 +90,7 @@ export function Scoring() {
   if (!ws.accounts.length) {
     return (
       <div>
-        <SectionTitle title="Ranking" />
+        <SectionTitle title="Ranking" doc="ranking" />
         <Empty icon="☘️" title="No companies yet">
           <ShimmerButton className="mt-2" onClick={() => go("accounts")}><Plus size={16} /> Add companies</ShimmerButton>
         </Empty>
@@ -100,7 +100,7 @@ export function Scoring() {
 
   return (
     <div>
-      <SectionTitle title="Ranking"
+      <SectionTitle title="Ranking" doc="ranking"
         right={<div className="flex gap-2">
           <ShimmerButton size="sm" variant="ghost" onClick={() => { setIoText(JSON.stringify(draft, null, 2)); setIoOpen(true); }}><ArrowLeftRight size={14} /> Import / export</ShimmerButton>
           <ShimmerButton size="sm" variant="ghost" onClick={() => { const c = structuredClone(getPack(ws.packId).scoring); setDraft(c); commit(c); toast("Reset", "info"); }}><RotateCcw size={14} /> Reset</ShimmerButton>

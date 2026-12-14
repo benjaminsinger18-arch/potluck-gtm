@@ -316,7 +316,7 @@ export function Accounts() {
 
   return (
     <div>
-      <SectionTitle title="Companies" sub={has ? `${ws.accounts.length.toLocaleString()} total, ${n("A")} in A` : undefined}
+      <SectionTitle title="Companies" doc="companies" sub={has ? `${ws.accounts.length.toLocaleString()} total, ${n("A")} in A` : undefined}
         right={has && <div className="flex flex-wrap gap-2">
           <ShimmerButton variant="ghost" onClick={() => setImp(true)}><Upload size={16} /> Add</ShimmerButton>
           <ShimmerButton variant="ghost" onClick={exportCsv} aria-label="Export CSV" title="Export CSV"><Download size={16} /><span className="hidden sm:inline">Export</span></ShimmerButton>

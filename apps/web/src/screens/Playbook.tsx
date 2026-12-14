@@ -63,7 +63,7 @@ export function Playbook() {
 
   return (
     <div>
-      <SectionTitle title="Playbook"
+      <SectionTitle title="Playbook" doc="playbook"
         right={<ShimmerButton size="sm" variant="ghost" onClick={() => download(`potluck-playbook-${today()}.md`, playbookMarkdown({ title: `${ws.profile.company || "Potluck"} GTM playbook`, icp: ws.icp, scored, log: ws.log }), "text/markdown")}><Download size={14} /> Export</ShimmerButton>} />
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -121,7 +121,7 @@ export function Playbook() {
 
       {(!!pack.channels?.length || !!pack.personas?.length || !!pack.compliance?.length || !!pack.look?.length) && (
         <Card className="mt-6">
-          <h2 className="mb-4 font-display text-lg font-bold">{pack.emoji} {pack.name}: how deals happen</h2>
+          <h2 className="mb-4 font-display text-lg font-bold">{pack.emoji} {pack.name}</h2>
           <div className="grid gap-5 md:grid-cols-3">
             <Group title="Reach them" items={pack.channels} />
             <Group title="Talk to" items={pack.personas} />

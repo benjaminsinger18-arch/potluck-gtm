@@ -1,6 +1,7 @@
 import { animate, AnimatePresence, motion, useInView, useMotionValue, useTransform } from "motion/react";
 import { useEffect, useId, useRef, useState, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes, type ButtonHTMLAttributes, type RefObject } from "react";
-import { X } from "lucide-react";
+import { Info, X } from "lucide-react";
+import { docUrl, type DocId } from "@/lib/meta";
 import { cn } from "@/lib/utils";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 
@@ -13,11 +14,21 @@ export function Card({ children, className }: { children: ReactNode; className?:
   );
 }
 
-export function SectionTitle({ title, sub, right }: { title: ReactNode; sub?: ReactNode; right?: ReactNode }) {
+/** Small ⓘ that opens the guide section for this feature. */
+export function InfoLink({ doc, label, className }: { doc: DocId; label?: string; className?: string }) {
+  return (
+    <a href={docUrl(doc)} target="_blank" rel="noreferrer noopener" aria-label={`Help${label ? `: ${label}` : ""}`} title="Help"
+      className={cn("inline-grid h-6 w-6 shrink-0 place-items-center rounded-full align-middle text-zinc-500 transition-colors hover:bg-ink-3 hover:text-rind", className)}>
+      <Info size={15} />
+    </a>
+  );
+}
+
+export function SectionTitle({ title, sub, right, doc }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; doc?: DocId }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
-        <h1 className="font-display text-2xl font-bold tracking-tight text-balance md:text-3xl">{title}</h1>
+        <h1 className="flex items-center gap-1.5 font-display text-2xl font-bold tracking-tight text-balance md:text-3xl">{title}{doc && <InfoLink doc={doc} label={typeof title === "string" ? title : undefined} className="mt-1" />}</h1>
         {sub && <p className="mt-1 max-w-2xl text-sm text-mute">{sub}</p>}
       </div>
       {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}

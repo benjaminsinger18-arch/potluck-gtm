@@ -16,9 +16,9 @@ import { SETTINGS_SECTION } from "./Settings";
 
 const MARK = /\[(?:verify|hypothesis)[^\]]*\]/g;
 const FLAG_TEXT: Record<string, string> = {
-  "missing-postal-address": "Postal address missing. Required by law.",
-  "eu-check-lawful-basis": "EU/UK recipient? Check lawful basis.",
-  "only-technical-or-role-contacts": "Only role inboxes found. No marketing.",
+  "missing-postal-address": "Postal address missing",
+  "eu-check-lawful-basis": "EU/UK: check lawful basis",
+  "only-technical-or-role-contacts": "Only role inboxes",
   "ai-rewritten": "AI rewritten",
 };
 const LIST_MAX = 200;
@@ -181,7 +181,7 @@ export function Drafts() {
 
   return (
     <div>
-      <SectionTitle title="Drafts"
+      <SectionTitle title="Drafts" doc="drafts"
         right={<ShimmerButton variant="ghost" onClick={exportCsv} disabled={!ws.drafts.length}><Download size={16} /> Export CSV</ShimmerButton>} />
 
       <Card className="mb-6">
@@ -189,7 +189,7 @@ export function Drafts() {
           <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
             <div className="flex items-baseline gap-2">
               <span className="font-display text-3xl font-bold tabular-nums">{batch.length}</span>
-              <span className="text-sm text-mute">{batch.length ? `next up, cap ${ws.batchCap}` : ws.drafts.length ? "left. A and B all drafted." : "to draft. No A or B companies yet."}</span>
+              <span className="text-sm text-mute">{batch.length ? `next up, cap ${ws.batchCap}` : ws.drafts.length ? "left" : "to draft"}</span>
             </div>
             {batch.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">{batch.slice(0, 6).map((s) => <Chip key={s.account.id} className="max-w-48 truncate">{s.account.name}</Chip>)}{batch.length > 6 && <Chip>+{batch.length - 6}</Chip>}</div>

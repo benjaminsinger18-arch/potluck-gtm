@@ -16,46 +16,18 @@ declare const __VERSION__: string;
 const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
 const here = dirname(fileURLToPath(import.meta.url));
 
-const HELP = `potluck ${VERSION}: free, local-first go-to-market from your terminal
+const HELP = `potluck ${VERSION}
 
-Usage
-  potluck serve [--port 4777] [--allow host]... [--origin url]... [--no-open]
-      Run the web app on this computer, plus a local bridge for data sources a
-      browser can't reach. Only listens on 127.0.0.1; every bridge call needs a
-      random per-session token.
+  serve                  run the app here, with the helper for more sources
+  packs                  list packs
+  score <file>           rank companies             [--pack id] [-o out.csv]
+  draft <file>           draft emails, never sent   [--ai provider] [--eml dir]
+  weekly <file>          rank, compare, draft, summarize
+  signals <old> <new>    what changed
+  lookalike <file>       like your customers        --customers won.csv
+  key <cmd> <provider>   AI keys in OS keychain      set | list | test | remove
 
-  potluck packs
-      List the playbook packs.
-
-  potluck score <accounts.csv|domains.txt> [--pack id] [--config scoring.json]
-                [--customers won.csv] [--excludes skip.csv] [-o scored.csv]
-      Score and tier every account. Writes CSV (stdout if no -o).
-
-  potluck draft <accounts.csv> [--pack id] [--profile profile.json] [--cap 25]
-                [--sequence] [--eml dir] [-o drafts.csv]
-                [--ai provider [--model m] [--base-url url] [--no-shield]]
-      Draft the next batch (tier A, then B). Nothing is ever sent.
-      --ai rewrites each draft with your AI. Names and emails are swapped for
-      placeholders first unless the AI runs on this computer.
-
-  potluck weekly <accounts.csv> [--dir weekly] [--last snapshot.csv] [draft options]
-      The weekly routine in one go: rank, compare with last week, draft the
-      companies that changed first, and write a summary. Saves today's list so
-      next week can compare.
-
-  potluck key set|remove|list|test [provider]
-      Store AI keys in your OS keychain (macOS Keychain, Linux Secret Service,
-      Windows DPAPI). The key is read without echo or from stdin. An env var
-      like POTLUCK_ANTHROPIC_KEY wins over the keychain.
-
-  potluck signals <before.csv> <after.csv> [-o events.csv]
-      Compare two snapshots and list what changed.
-
-  potluck lookalike <accounts.csv> --customers won.csv [--pack id] [-o out.csv]
-      Learn which traits your customers share and blend that into the score.
-
-Everything runs offline except "serve" bridge requests you trigger from the app,
-and the AI provider you name with --ai or "key test".
+Guide: https://github.com/benjaminsinger18-arch/potluck-gtm/blob/main/docs/guide.md#command-line
 `;
 
 async function readAccounts(file: string): Promise<Account[]> {

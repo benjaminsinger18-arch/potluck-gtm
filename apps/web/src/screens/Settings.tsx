@@ -15,7 +15,8 @@ import * as vault from "@/lib/vault";
 import { freshWorkspace, type Workspace } from "@/lib/workspace";
 import { download, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
-import { Chip, HelperCommand, Input, Modal, SectionTitle, Select, Switch } from "@/components/ui";
+import { Chip, HelperCommand, InfoLink, Input, Modal, SectionTitle, Select, Switch } from "@/components/ui";
+import type { DocId } from "@/lib/meta";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
@@ -32,11 +33,11 @@ function pickModel(list: string[], preferred?: string, current?: string) {
 
 /* ---------- local layout kit ---------- */
 
-function Panel({ title, icon, right, children, tone }: { title: string; icon: ReactNode; right?: ReactNode; children: ReactNode; tone?: "danger" }) {
+function Panel({ title, icon, right, children, tone, doc }: { title: string; icon: ReactNode; right?: ReactNode; children: ReactNode; tone?: "danger"; doc?: DocId }) {
   return (
     <section className="min-w-0">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className={cn("flex items-center gap-2 font-display text-lg font-bold", tone === "danger" && "text-flesh")}>{icon}{title}</h2>
+        <h2 className={cn("flex items-center gap-2 font-display text-lg font-bold", tone === "danger" && "text-flesh")}>{icon}{title}{doc && <InfoLink doc={doc} label={title} />}</h2>
         {right}
       </div>
       <div className={cn("glass min-w-0 rounded-2xl px-5 py-1", tone === "danger" && "border-flesh/30")}>{children}</div>
@@ -83,7 +84,7 @@ function ProfileSection() {
     </label>
   );
   return (
-    <Panel title="Profile" icon={<UserRound size={18} className="text-rind" />}
+    <Panel title="Profile" doc="settings" icon={<UserRound size={18} className="text-rind" />}
       right={<button onClick={() => go("onboarding")} className="inline-flex items-center gap-1.5 text-xs font-semibold text-mute hover:text-rind"><Wand2 size={13} /> Re-run setup</button>}>
       <div className="grid gap-4 py-4 sm:grid-cols-2">
         {field("company", "Company", "Acme Inc.")}
@@ -93,7 +94,7 @@ function ProfileSection() {
         {field("postalAddress", "Postal address", "123 Main St, Austin, TX 78701", false, true)}
         {field("optOutLine", "Opt-out line", "Not relevant? Reply 'no' and I won't follow up.", true)}
       </div>
-      <Row title="I email the EU or UK" hint="Adds a lawful-basis check to drafts">
+      <Row title="I email the EU or UK">
         <Switch on={ws.profile.euWarning} onChange={(v) => set("euWarning", v)} label="I email the EU or UK" />
       </Row>
     </Panel>
@@ -150,7 +151,7 @@ function AiSection() {
     : <Chip>Not tested</Chip>;
 
   return (
-    <Panel title="AI" icon={<Bot size={18} className="text-rind" />} right={status}>
+    <Panel title="AI" doc="ai" icon={<Bot size={18} className="text-rind" />} right={status}>
       <div className="py-4">
         <div role="radiogroup" aria-label="AI provider" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {PRESETS.map((x) => {
@@ -189,7 +190,7 @@ function AiSection() {
         </>
       )}
       {!needsSetup && (
-        <Row title={ws.ai.kind === "copy" ? "Copy-paste mode" : "AI off"} hint={ws.ai.kind === "copy" ? "Copy prompts into any chat app" : "Drafts still work, by hand"} />
+        <Row title={ws.ai.kind === "copy" ? "Copy-paste mode" : "AI off"} />
       )}
     </Panel>
   );
@@ -208,7 +209,7 @@ function SourcesSection() {
     note(`Data source ${SOURCES.find((s) => s.id === id)?.label} turned ${on ? "on" : "off"}`, "decision");
   };
   return (
-    <Panel title="Data sources" icon={<Database size={18} className="text-rind" />}
+    <Panel title="Data sources" doc="sources" icon={<Database size={18} className="text-rind" />}
       right={<span className="text-xs text-mute">{ws.sources.length} on</span>}>
       <Row title={<span className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", bridge ? "bg-rind" : bridge === null ? "bg-zinc-500 animate-pulse" : "bg-zinc-500")} />Helper app</span>}
         hint={bridge ? "Connected" : bridge === null ? "Checking" : "Not running"}>
@@ -223,7 +224,6 @@ function SourcesSection() {
               <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{s.label}
                 {s.browser ? <Chip className="border-rind/30 text-rind">Browser</Chip> : <Chip className="border-peach/30 text-peach">Helper</Chip>}
               </div>
-              <p className="mt-0.5 text-xs break-words text-mute">Sends: {s.sends}</p>
             </div>
             <Switch on={on} onChange={(v) => toggle(s.id, v)} label={s.label} />
           </div>
@@ -240,22 +240,17 @@ function PrivacySection() {
   const hosts = allowedHosts(ws);
   return (
     <div className="space-y-8">
-      <Panel title="Privacy" icon={<ShieldCheck size={18} className="text-rind" />}>
-        <Row title="Privacy shield" hint="Hides names before AI sees them">
+      <Panel title="Privacy" doc="settings" icon={<ShieldCheck size={18} className="text-rind" />}>
+        <Row title="Privacy shield">
           <Switch on={ws.piiShield} onChange={(v) => update((w) => ({ ...w, piiShield: v }))} label="Privacy shield" />
         </Row>
         <Row stack title="Auto-lock" hint={ws.autoLockMin ? `After ${ws.autoLockMin} min idle` : "Never"}>
           <input type="range" min={0} max={120} step={5} value={ws.autoLockMin} onChange={(e) => update((w) => ({ ...w, autoLockMin: Number(e.target.value) }))}
             className="w-full accent-rind" aria-label="Auto-lock minutes" />
         </Row>
-        <Row stack title="Allowed to reach" hint={hosts.length ? `${hosts.length} host${hosts.length === 1 ? "" : "s"}. Everything else is blocked.` : "Nothing. All traffic blocked."}>
+        <Row stack title="Allowed to reach" hint={hosts.length ? `${hosts.length} host${hosts.length === 1 ? "" : "s"}` : "Nothing"}>
           {hosts.length > 0 && <div className="flex flex-wrap gap-1.5">{hosts.map((h) => <Chip key={h} className="max-w-full border-rind/30 break-all">{h}</Chip>)}</div>}
         </Row>
-        <div className="flex flex-wrap gap-1.5 py-4">
-          {["Encrypted on device", "No account", "No trackers", "Safe CSV exports"].map((t) => (
-            <Chip key={t} className="border-rind/30 text-rind"><CheckCircle2 size={11} /> {t}</Chip>
-          ))}
-        </div>
       </Panel>
       <Panel title="Activity log" icon={<Activity size={18} className="text-peach" />}
         right={<button className="text-xs font-semibold text-mute hover:text-zinc-100 disabled:opacity-40" disabled={!ev.length} onClick={clearEgress}>Clear</button>}>
@@ -318,8 +313,8 @@ function DataSection() {
 
   return (
     <div className="space-y-8">
-      <Panel title="Backup" icon={<HardDrive size={18} className="text-rind" />}>
-        <Row stack title="Backup password" hint="8+ characters. Needed to restore.">
+      <Panel title="Backup" doc="settings" icon={<HardDrive size={18} className="text-rind" />}>
+        <Row stack title="Backup password">
           <Input type="password" autoComplete="new-password" aria-label="Backup password" value={pass} onChange={(e) => setPass(e.target.value)} />
         </Row>
         <div className="flex flex-wrap gap-2 py-4">
@@ -363,11 +358,11 @@ function DangerSection() {
   const run = async () => { if (!ok) return; await vault.nuke(); location.hash = ""; location.reload(); };
   return (
     <Panel title="Danger zone" tone="danger" icon={<AlertTriangle size={18} />}>
-      <Row title="Start over" hint="Deletes all data on this device. Can't be undone.">
+      <Row title="Start over">
         <ShimmerButton size="sm" variant="danger" onClick={() => setOpen(true)}><Trash2 size={14} /> Delete everything</ShimmerButton>
       </Row>
       <Modal open={open} onClose={close} title="Delete everything?">
-        <p className="mb-3 text-sm text-zinc-300">Type <b>delete</b> to confirm. Export a backup first if you need one.</p>
+        <p className="mb-3 text-sm text-zinc-300">Type <b>delete</b> to confirm.</p>
         <form onSubmit={(e) => { e.preventDefault(); run(); }}>
           <Input autoFocus aria-label="Type delete to confirm" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="delete" />
           <div className="mt-4 flex justify-end gap-2">
@@ -404,7 +399,7 @@ export function SettingsScreen() {
   const View = NAV.find((n) => n.id === sec)!.view;
   return (
     <div>
-      <SectionTitle title="Settings" />
+      <SectionTitle title="Settings" doc="settings" />
       <div className="grid items-start gap-6 lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-10">
         <nav aria-label="Settings sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:sticky lg:top-6 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
           {NAV.map((n) => {

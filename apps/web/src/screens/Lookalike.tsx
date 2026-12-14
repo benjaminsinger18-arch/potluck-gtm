@@ -84,7 +84,7 @@ export function Lookalike() {
   if (!ws.accounts.length) {
     return (
       <div>
-        <SectionTitle title="Find similar" />
+        <SectionTitle title="Find similar" doc="similar" />
         <Empty icon="🍀" title="No companies yet">
           <ShimmerButton className="mt-2" onClick={() => go("accounts")}><Plus size={16} /> Add companies</ShimmerButton>
         </Empty>
@@ -94,7 +94,7 @@ export function Lookalike() {
 
   return (
     <div>
-      <SectionTitle title="Find similar" />
+      <SectionTitle title="Find similar" doc="similar" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <Card className="space-y-5 self-start">
           <div>

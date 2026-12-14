@@ -9,7 +9,7 @@ import { demoAccounts } from "@/lib/workspace";
 import { go } from "@/lib/router";
 import { cn, today } from "@/lib/utils";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
-import { Field, Input, Switch, Textarea } from "@/components/ui";
+import { Field, InfoLink, Input, Switch, Textarea } from "@/components/ui";
 
 const STEPS = [
   { id: "pack", label: "Field", title: "Pick your field" },
@@ -141,7 +141,7 @@ export function Onboarding() {
     you: (
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Your name">{(id) => <Input id={id} value={ws.profile.senderName} onChange={(e) => setProfile("senderName", e.target.value)} placeholder="Sam Rivera" autoComplete="name" />}</Field>
-        <Field label="Postal address" hint="Required by law">{(id) => <Input id={id} value={ws.profile.postalAddress} onChange={(e) => setProfile("postalAddress", e.target.value)} placeholder="123 Main St, Austin, TX" autoComplete="street-address" />}</Field>
+        <Field label="Postal address">{(id) => <Input id={id} value={ws.profile.postalAddress} onChange={(e) => setProfile("postalAddress", e.target.value)} placeholder="123 Main St, Austin, TX" autoComplete="street-address" />}</Field>
         <label className="flex items-center justify-between gap-4 rounded-xl bg-ink-3/60 px-4 py-3 md:col-span-2">
           <span className="text-sm font-medium">Load demo companies</span>
           <Switch on={demo} onChange={setDemo} label="Load demo companies" disabled={ws.accounts.length > 0} />
@@ -174,7 +174,7 @@ export function Onboarding() {
         ))}
       </ol>
 
-      <h1 className="mb-6 font-display text-3xl font-bold tracking-tight md:text-4xl">{s.title}</h1>
+      <h1 className="mb-6 flex items-center gap-1.5 font-display text-3xl font-bold tracking-tight md:text-4xl">{s.title}<InfoLink doc="setup" label="Setup" className="mt-1" /></h1>
 
       <div className="min-h-[260px]">
         <AnimatePresence mode="wait" custom={dir} initial={false}>

@@ -78,7 +78,7 @@ export function Dashboard() {
 
   return (
     <div>
-      <SectionTitle title={first ? `Hey, ${first}` : "Hey"} />
+      <SectionTitle title={first ? `Hey, ${first}` : "Hey"} doc="about" />
 
       {/* Next up: the one obvious action. */}
       <Card className="relative mb-6 flex flex-col gap-4 overflow-hidden border-rind/40! sm:flex-row sm:items-center">
@@ -106,7 +106,7 @@ export function Dashboard() {
         <Card>
           <H2 to={() => openAccounts("all")}>Top companies</H2>
           {top.length === 0 ? (
-            <p className="py-8 text-center text-sm text-mute">{ws.accounts.length ? "No A or B yet." : "Add companies to see them here."}</p>
+            <p className="py-8 text-center text-sm text-mute">{ws.accounts.length ? "No A or B yet." : "None yet."}</p>
           ) : (
             <ul className="-mx-2">
               {top.map((s) => (
@@ -171,7 +171,7 @@ export function Dashboard() {
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <Card>
           <H2 to={ws.events.length ? () => go("signals") : undefined}>Latest changes</H2>
-          {ws.events.length === 0 ? <p className="text-sm text-mute">None yet. Find info, then check back.</p> : (
+          {ws.events.length === 0 ? <p className="text-sm text-mute">None yet.</p> : (
             <ul className="space-y-2 text-sm">
               {ws.events.slice(0, 6).map((e, i) => (
                 <li key={`${e.accountId}-${i}`} className="flex min-w-0 gap-2">

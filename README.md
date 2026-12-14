@@ -4,19 +4,33 @@
 
 **Use it:** [in your browser](https://potluck-gtm.vercel.app) (nothing to install; install it as an app from the address bar) · on your computer: `npx potluck-gtm serve` · [read the guide](docs/guide.md)
 
-Free, open-source go-to-market for everyone: startups, engineering teams, small businesses, public-sector teams, college clubs and nonprofits.
+**Potluck helps anyone who reaches out to organizations decide who to contact, when, and what to say.** Free, open source, and private: your data stays on your device.
 
-Find who to reach, spot when they're ready, and write the first email. Your data stays on your device.
+![Potluck: companies ranked into groups A, B and C](docs/img/accounts.png)
 
-**Live:** https://potluck-gtm.vercel.app
+## What you can use it for
+
+| You are | Use Potluck to |
+|:---|:---|
+| A startup or B2B company | Rank a lead list, spot companies that just started hiring or changed tools, draft first emails |
+| An engineering or dev-tools team | Find companies whose public GitHub, tech stack or new subdomains fit your product |
+| A small or local business | Turn a list of nearby businesses into a short list worth calling |
+| A government or public-sector team | Rank vendors, partners or agencies to engage, from public data only |
+| A college club or student org | Pick sponsors and partners worth asking, and draft the ask |
+| A nonprofit | Find funders and corporate partners most likely to give |
+
+Plus packs for 13 industries you might sell to. More in the [guide's About section](docs/guide.md#about).
 
 ## What it does
-- **Packs** for who you are and the industry you sell to (20 in total): scoring rules, email templates, channels, buyers, rules to follow and free data sources.
-- **Scoring studio**: drag weights, watch accounts re-tier, every change logged with its date.
-- **Lookalike lab**: learn which traits your customers share.
-- **Signals**: compare snapshots to catch changes worth acting on.
-- **Draft studio**: first drafts from templates, with anything to check highlighted. Potluck never sends email.
-- **Any AI or none**: Claude, OpenAI, Gemini, OpenRouter, Groq, Mistral, Ollama, LM Studio, any OpenAI-compatible URL, copy-paste, or rules only.
+
+| | |
+|:---|:---|
+| **Rank** | Score companies with rules that fit your world and sort them into groups A, B and C. [Ranking](docs/guide.md#ranking) |
+| **Spot** | Pull free public signals (hiring, tech stack, launches) and see what changed. [Changes](docs/guide.md#changes) |
+| **Draft** | First emails or 5-step sequences, with anything to check highlighted. Never sent. [Drafts](docs/guide.md#drafts) |
+| **Any AI or none** | Claude, OpenAI, Gemini, OpenRouter, Groq, Mistral, Ollama, LM Studio, any OpenAI-compatible URL, copy-paste, or rules only. [AI](docs/guide.md#ai-providers) |
+
+![Draft studio](docs/img/drafts-letter.png)
 
 ## Privacy
 - No server, no account, no tracking. Everything is stored in your browser, encrypted with AES-GCM-256 (PBKDF2, 600k iterations).

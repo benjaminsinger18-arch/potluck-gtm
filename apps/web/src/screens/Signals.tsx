@@ -44,7 +44,7 @@ export function Signals() {
   if (!ws.accounts.length) {
     return (
       <div>
-        <SectionTitle title="Changes" />
+        <SectionTitle title="Changes" doc="changes" />
         <Empty icon="📡" title="No companies yet">
           <ShimmerButton className="mt-2" onClick={() => go("accounts")}><Plus size={16} /> Add companies</ShimmerButton>
         </Empty>
@@ -54,7 +54,7 @@ export function Signals() {
 
   return (
     <div>
-      <SectionTitle title="Changes" />
+      <SectionTitle title="Changes" doc="changes" />
 
       {/* Two steps, one row. The next step is the filled button. */}
       <div className="glass mb-6 grid gap-3 rounded-2xl p-3 sm:grid-cols-2">

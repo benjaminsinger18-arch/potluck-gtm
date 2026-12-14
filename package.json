@@ -16,6 +16,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p packages/core && tsc -p packages/ai && tsc -p packages/sources && npm run typecheck -w apps/web && npm run typecheck -w potluck-gtm",
     "e2e": "playwright test",
+    "shots": "playwright test -c playwright.docs.config.ts",
     "potluck": "node packages/cli/dist/potluck.js",
     "release": "bash scripts/release.sh"
   },
