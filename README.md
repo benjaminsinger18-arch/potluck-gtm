@@ -1,6 +1,6 @@
 # Potluck
 
-[![npm](https://img.shields.io/npm/v/potluck-gtm)](https://www.npmjs.com/package/potluck-gtm) [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![CI](https://github.com/benjaminsinger18-arch/potluck-gtm/actions/workflows/ci.yml/badge.svg)](https://github.com/benjaminsinger18-arch/potluck-gtm/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/potluck-gtm)](https://www.npmjs.com/package/potluck-gtm) [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **Use it:** [in your browser](https://potluck-gtm.vercel.app) (nothing to install; install it as an app from the address bar) · on your computer: `npx potluck-gtm serve` · [read the guide](docs/guide.md)
 
