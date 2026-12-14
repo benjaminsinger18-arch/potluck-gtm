@@ -38,7 +38,7 @@ export function buildMatcher(entries: MatchEntry[]) {
   const byDomain = new Map<string, MatchEntry>();
   const tokens: { toks: string[]; entry: MatchEntry }[] = [];
   for (const e of entries) {
-    const names = [e.name, ...(e.aliases ?? [])].flatMap((n) => n.split(/\s+\/\s+/));
+    const names = [e.name, ...(e.aliases ?? [])].flatMap((n) => n.replace(/\s+/g, " ").split(" / "));
     for (const n of names) {
       const k = norm(n);
       if (!k) continue;

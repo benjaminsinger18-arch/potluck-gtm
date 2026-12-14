@@ -31,12 +31,15 @@ export interface SenderProfile {
   euWarning: boolean;
 }
 
-const MERGE = /\{\{\s*([\w .:-]+?)\s*(?:\|\s*([^}]*))?\}\}/g;
+const MERGE = /\{\{([^{}|]*)(?:\|([^}]*))?\}\}/g;
+const MERGE_KEY = /^[\w .:-]+$/;
 
 /** Render {{field}} or {{field | fallback}}. Missing values with no fallback become [verify: field]. */
 export function render(tpl: string, a: Account, extra: Record<string, string> = {}): { text: string; missing: string[] } {
   const missing: string[] = [];
-  const text = tpl.replace(MERGE, (_, key: string, fallback?: string) => {
+  const text = tpl.replace(MERGE, (whole: string, rawKey: string, fallback?: string) => {
+    const key = rawKey.trim();
+    if (!MERGE_KEY.test(key)) return whole;
     if (extra[key]) return extra[key]!;
     if (key in extra) {
       if (fallback !== undefined) return fallback.trim();

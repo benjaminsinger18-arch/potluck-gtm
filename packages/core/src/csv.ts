@@ -79,7 +79,7 @@ export function accountsFromCsv(text: string, guess?: Partial<ColumnGuess>): { a
     header.forEach((h, i) => {
       if (i === g.name || i === g.domain || !h) return;
       const key = h.toLowerCase();
-      if (LIST_KEYS.includes(key)) { const l = (r[i] ?? "").split(/\s*[;|]\s*/).map((x) => x.trim()).filter(Boolean); if (l.length) lists[key] = l; }
+      if (LIST_KEYS.includes(key)) { const l = (r[i] ?? "").split(/[;|]/).map((x) => x.trim()).filter(Boolean); if (l.length) lists[key] = l; }
       else fields[h] = coerce(r[i] ?? "");
     });
     accounts.push({ id: domain || `n-${slug(name)}`, name, domain: domain || undefined, fields, ...(Object.keys(lists).length ? { lists } : {}) });

@@ -1,7 +1,7 @@
 import type { Source } from "./types";
 import { cachedJson } from "./types";
 
-const strip = (html: string) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&amp;|&#\d+;/g, " ").replace(/\s+/g, " ");
+const strip = (html: string) => html.replace(/<script\b[\s\S]*?<\/script[^>]*>|<style\b[\s\S]*?<\/style[^>]*>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&amp;|&#\d+;/g, " ").replace(/\s+/g, " ");
 
 /** Crawls a few public pages of the company website. Ported from the original site-research script. Runs via the CLI bridge. */
 export const websiteSource: Source = {

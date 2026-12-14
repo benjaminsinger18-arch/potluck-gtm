@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   accountsFromCsv, accountsFromDomains, applyLookalike, buildMatcher, computeLift, dedupe, diffConfig, diffSnapshots,
-  draftFor, exportVault, getPack, importVault, nextBatch, norm, parseCsv, rootDomain, scoreAll, shield, toCsv, toEml, unshield,
+  draftFor, exportVault, render, getPack, importVault, nextBatch, norm, parseCsv, rootDomain, scoreAll, shield, toCsv, toEml, unshield,
   type Account, type ScoringConfig,
 } from "@potluck/core";
 
@@ -226,4 +226,35 @@ describe("whyNow", () => {
     expect(out).not.toMatch(/\+\d/);
   });
   it("still flags when nothing matched", () => { expect(whyNow([])).toBe("[hypothesis: why now]"); });
+});
+
+describe("regex safety (CodeQL fixes)", () => {
+  const acct: Account = { id: "a", name: "Acme", fields: { city: "Austin" } };
+  it("render keeps merge-field behavior", () => {
+    expect(render("Hi {{ name }} in {{city}}", acct).text).toBe("Hi Acme in Austin");
+    expect(render("{{ region | your area }}", acct).text).toBe("your area");
+    expect(render("{{missing}}", acct)).toEqual({ text: "[verify: missing]", missing: ["missing"] });
+    expect(render("{{ x }}", acct, { x: "y" }).text).toBe("y");
+    expect(render("{{ <bad> }}", acct).text).toBe("{{ <bad> }}");
+  });
+  it("render is fast on hostile input", () => {
+    const t = performance.now();
+    render("{{{{" + " ".repeat(50_000) + "x", acct);
+    expect(performance.now() - t).toBeLessThan(200);
+  });
+  it("csv lists split on ; and | with spaces, fast", () => {
+    const { accounts } = accountsFromCsv("name,jobs\nAcme, a ; b|c \n");
+    expect(accounts[0]!.lists?.jobs).toEqual(["a", "b", "c"]);
+    const t = performance.now();
+    accountsFromCsv("name,jobs\nAcme,a" + " ".repeat(50_000) + "b\n");
+    expect(performance.now() - t).toBeLessThan(200);
+  });
+  it("matcher splits 'A / B' aliases only around spaced slashes, fast", () => {
+    const m = buildMatcher([{ name: "Blue  Harbor /  BHS" }, { name: "AC/DC Supply" }]);
+    expect(m("BHS")?.kind).toBe("exact");
+    expect(m("AC/DC Supply")?.kind).toBe("exact");
+    const t = performance.now();
+    buildMatcher([{ name: "a" + " ".repeat(50_000) + "b" }]);
+    expect(performance.now() - t).toBeLessThan(200);
+  });
 });
