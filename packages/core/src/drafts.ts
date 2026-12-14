@@ -31,7 +31,7 @@ export interface SenderProfile {
   euWarning: boolean;
 }
 
-const MERGE = /\{\{([^{}|]*)(?:\|([^}]*))?\}\}/g;
+const MERGE = /\{\{([^{}|]*)(?:\|([^{}]*))?\}\}/g;
 const MERGE_KEY = /^[\w .:-]+$/;
 
 /** Render {{field}} or {{field | fallback}}. Missing values with no fallback become [verify: field]. */

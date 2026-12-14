@@ -240,6 +240,7 @@ describe("regex safety (CodeQL fixes)", () => {
   it("render is fast on hostile input", () => {
     const t = performance.now();
     render("{{{{" + " ".repeat(50_000) + "x", acct);
+    render("{{{{|" + "{{{{||".repeat(20_000), acct);
     expect(performance.now() - t).toBeLessThan(200);
   });
   it("csv lists split on ; and | with spaces, fast", () => {
