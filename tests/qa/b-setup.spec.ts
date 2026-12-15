@@ -1,0 +1,352 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import { freshVault, guard } from "./helpers";
+import { TEST_PASSPHRASE } from "../e2e/fixtures";
+import { PACKS } from "../../packages/core/src/packs";
+
+/** QA worker B: first-run setup wizard + Settings → Profile. Fake data only. */
+
+const OUT = "qa-out/b";
+mkdirSync(OUT, { recursive: true });
+const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
+
+const XSS = `<script>alert(1)</script><img src=x onerror=alert(2)>`;
+const LONG = "Zq".repeat(5000); // 10,000 chars, no spaces
+const ODD = { company: `Fakeco ${XSS}`, product: "{{first_name}} Widget 🍉", valueProp: "يوفر الوقت 時間を節約 🚀", senderName: "テスト 太郎", postalAddress: "١٢٣ شارع وهمي, Testville" };
+
+/** Create a vault and stop at the first setup step. */
+async function newVault(page: Page) {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Set a password" })).toBeVisible();
+  await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
+  await page.getByLabel("Repeat password").fill(TEST_PASSPHRASE);
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("heading", { name: "Pick your field" })).toBeVisible();
+}
+
+async function unlock(page: Page) {
+  await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
+  await page.getByRole("button", { name: "Unlock" }).click();
+}
+
+const next = (page: Page) => page.getByRole("button", { name: /^Next/ }).click();
+const back = (page: Page) => page.getByRole("button", { name: /^Back/ }).click();
+const route = async (page: Page, r: string) => { await page.evaluate((x) => { location.hash = `/${x}`; }, r); await page.waitForTimeout(300); };
+/** The vault saves 400 ms after the last change. */
+const settle = (page: Page) => page.waitForTimeout(900);
+
+async function noHorizontalOverflow(page: Page) {
+  return page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+}
+
+test.describe("setup wizard", () => {
+  test("Next through every step with everything empty lands on the dashboard, no errors, no outside calls", async ({ page, baseURL }) => {
+    const g = guard(page, new URL(baseURL!).origin);
+    await newVault(page);
+    for (const h of ["What do you sell?", "Who buys?", "Pick an AI", "Last bit"]) {
+      await next(page);
+      await expect(page.getByRole("heading", { name: h })).toBeVisible();
+    }
+    await page.getByRole("button", { name: /^Start/ }).click();
+    await page.getByRole("button", { name: "Close tour" }).click();
+    await expect(page.getByRole("heading", { name: "Pick your field" })).toHaveCount(0);
+    await page.waitForLoadState("networkidle");
+    expect(g.errors).toEqual([]);
+    expect(g.outside).toEqual([]);
+  });
+
+  test("Back/Next keeps typed values, including folded More fields", async ({ page }) => {
+    await newVault(page);
+    await next(page);
+    await page.getByLabel("Company").fill("Fakeco Test Ltd");
+    await page.getByLabel("Product").fill("Fakeflow");
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByLabel("Problem it solves").fill("Slow fake reports");
+    await next(page);
+    await page.getByLabel("Buyer").fill("Head of Testing");
+    for (let i = 0; i < 3; i++) { await back(page); await next(page); }
+    await expect(page.getByLabel("Buyer")).toHaveValue("Head of Testing");
+    await back(page);
+    await expect(page.getByLabel("Company")).toHaveValue("Fakeco Test Ltd");
+    await expect(page.getByLabel("Product")).toHaveValue("Fakeflow");
+    await page.getByRole("button", { name: "More" }).click();
+    await expect(page.getByLabel("Problem it solves")).toHaveValue("Slow fake reports");
+  });
+
+  test("reload mid-setup keeps typed values after unlock", async ({ page }) => {
+    await newVault(page);
+    await next(page);
+    await page.getByLabel("Company").fill("Reloadco Fake");
+    await settle(page);
+    await page.reload();
+    await unlock(page);
+    await expect(page.getByRole("heading", { name: "Pick your field" })).toBeVisible();
+    await next(page);
+    await expect(page.getByLabel("Company")).toHaveValue("Reloadco Fake");
+  });
+
+  // BUG: the save is debounced 400 ms and nothing flushes it on pagehide/beforeunload,
+  // so typing then closing or reloading the tab right away loses the last edit.
+  test.fail("reload right after typing keeps the edit (no debounce data loss)", async ({ page }) => {
+    await newVault(page);
+    await next(page);
+    await page.getByLabel("Company").fill("Quickco Fake");
+    await page.reload();
+    await unlock(page);
+    await next(page);
+    await expect(page.getByLabel("Company")).toHaveValue("Quickco Fake", { timeout: 3000 });
+  });
+
+  test("odd input (XSS, merge tags, emoji, RTL/CJK, 10k chars) causes no dialogs, errors or page overflow", async ({ page, baseURL }) => {
+    const g = guard(page, new URL(baseURL!).origin);
+    let dialogs = 0;
+    page.on("dialog", (d) => { dialogs++; void d.dismiss(); });
+    await newVault(page);
+    await next(page);
+    await page.getByLabel("Company").fill(ODD.company);
+    await page.getByLabel("Product").fill(ODD.product);
+    await page.getByLabel("Value in one line").fill(LONG);
+    await next(page);
+    await page.getByLabel("Buyer").fill(LONG);
+    await page.getByLabel("Company size").fill(ODD.valueProp);
+    await page.getByLabel("Buys now when").fill(XSS);
+    await next(page); await next(page);
+    await page.getByLabel("Your name").fill(ODD.senderName);
+    await page.getByLabel("Postal address").fill(ODD.postalAddress);
+    expect(await noHorizontalOverflow(page)).toBe(true);
+    await page.getByRole("button", { name: /^Start/ }).click();
+    await page.getByRole("button", { name: "Close tour" }).click();
+    await route(page, "playbook");
+    await expect(page.getByText("Head of", { exact: false })).toHaveCount(0);
+    expect(await noHorizontalOverflow(page)).toBe(true);
+    await shot(page, "odd-input-playbook");
+    expect(dialogs).toBe(0);
+    expect(g.errors).toEqual([]);
+    expect(g.outside).toEqual([]);
+  });
+
+  // BUG (a11y): step labels are `hidden sm:block`, so below 640px the five step buttons have no accessible name.
+  test.fail("mobile (390px): setup step bar buttons have accessible names", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await newVault(page);
+    const steps = page.getByRole("list", { name: "Setup steps" }).getByRole("button");
+    await expect(steps).toHaveCount(5);
+    const names = await steps.evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText.trim() || e.getAttribute("aria-label") || ""));
+    await shot(page, "mobile-step-bar");
+    expect(names.every((n) => n.length > 0), `step buttons: ${JSON.stringify(names)}`).toBe(true);
+    await ctx.close();
+  });
+
+  // BUG (a11y): Pick buttons use role=radio inside role=radiogroup but have no arrow-key / roving-tabindex handling.
+  test.fail("pack picker: arrow keys move between options in the radiogroup", async ({ page }) => {
+    await newVault(page);
+    const first = page.getByRole("radio", { name: PACKS[0]!.name, exact: true });
+    await first.focus();
+    await page.keyboard.press("ArrowRight");
+    const focused = await page.evaluate(() => document.activeElement?.textContent ?? "");
+    expect(focused).toContain(PACKS[1]!.name);
+  });
+});
+
+test.describe("packs", () => {
+  test("19 pickable packs (telecom def is folded into infra-network) with unique ids and names", async () => {
+    expect(PACKS).toHaveLength(19);
+    expect(new Set(PACKS.map((p) => p.id)).size).toBe(19);
+    expect(new Set(PACKS.map((p) => p.name)).size).toBe(19);
+  });
+
+  // BUG (design): "Engineering or dev tools" and "Energy, utilities & solar" both use ⚡ in the picker and Playbook.
+  test.fail("every pack has its own emoji", async () => {
+    const dupes = PACKS.map((p) => p.emoji).filter((e, i, a) => a.indexOf(e) !== i);
+    expect(dupes, `emoji used twice: ${dupes.join(" ")} (${PACKS.filter((p) => dupes.includes(p.emoji)).map((p) => p.name).join(", ")})`).toEqual([]);
+  });
+
+  test("each of the 19 packs: Ranking rules, Playbook card and Drafts templates follow the picked pack", async ({ page, baseURL }) => {
+    test.setTimeout(300_000);
+    const g = guard(page, new URL(baseURL!).origin);
+    await freshVault(page);
+    for (const p of PACKS) {
+      await route(page, "onboarding");
+      await page.getByRole("radio", { name: p.name, exact: true }).click();
+      await expect(page.getByRole("radio", { name: p.name, exact: true })).toHaveAttribute("aria-checked", "true");
+      await route(page, "scoring");
+      await expect(page.getByRole("heading", { name: "Rules" })).toBeVisible();
+      const labels = await page.getByRole("textbox", { name: "Rule name" }).evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+      expect.soft(labels.sort(), `${p.id} rules`).toEqual(p.scoring.rules.map((r) => r.label).sort());
+      await route(page, "playbook");
+      await expect.soft(page.getByText(p.name).first(), `${p.id} playbook field`).toBeVisible();
+      if (p.channels?.length) await expect.soft(page.getByText(p.channels[0]!, { exact: true }).first(), `${p.id} channel`).toBeVisible();
+      await route(page, "drafts");
+      await page.getByRole("tab", { name: /Templates/i }).or(page.getByRole("button", { name: /Templates/i })).first().click();
+      for (const t of p.templates) await expect.soft(page.getByLabel(`${t.label} subject`).first(), `${p.id} template ${t.label}`).toHaveValue(t.subject);
+    }
+    expect(g.errors).toEqual([]);
+  });
+
+  // BUG: pickPack only fills sources when the list is empty, so switching packs keeps the previous pack's
+  // sources and the new pack's own sources (e.g. PeeringDB for Telecom) are never turned on.
+  test.fail("switching pack later swaps data sources to the new pack's", async ({ page }) => {
+    await freshVault(page);
+    await route(page, "onboarding");
+    await page.getByRole("radio", { name: "Engineering or dev tools", exact: true }).click(); // dns, jobs, github, hn
+    await page.getByRole("radio", { name: "Telecom, ISPs & data centers", exact: true }).click(); // peeringdb, dns
+    await settle(page);
+    await route(page, "settings");
+    await page.getByRole("button", { name: "Data sources" }).click();
+    await shot(page, "pack-switch-sources");
+    await expect(page.getByRole("switch", { name: /PeeringDB/i })).toHaveAttribute("aria-checked", "true", { timeout: 3000 });
+    await expect(page.getByRole("switch", { name: /GitHub/i })).toHaveAttribute("aria-checked", "false", { timeout: 3000 });
+  });
+
+  // BUG: the default pack is pre-selected but its sources are only applied in pickPack, which never runs for it,
+  // so finishing setup with the default "Startup or B2B company" leaves 0 data sources on.
+  test.fail("finishing setup on the default pack turns on that pack's data sources", async ({ page }) => {
+    await freshVault(page);
+    await route(page, "settings");
+    await page.getByRole("button", { name: "Data sources" }).click();
+    await shot(page, "default-pack-sources");
+    await expect(page.getByText(/^\d+ on$/)).not.toHaveText("0 on", { timeout: 3000 });
+  });
+
+  test("switching pack replaces old ranking rules (none linger)", async ({ page }) => {
+    await freshVault(page);
+    const college = PACKS.find((p) => p.id === "college-club")!;
+    await route(page, "onboarding");
+    await page.getByRole("radio", { name: college.name, exact: true }).click();
+    await route(page, "scoring");
+    const labels = await page.getByRole("textbox", { name: "Rule name" }).evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+    expect(labels).not.toContain("Sweet-spot size (50–1000)");
+  });
+
+  test("re-picking the same pack keeps tuned rules", async ({ page }) => {
+    await freshVault(page);
+    await route(page, "scoring");
+    const name = page.getByRole("textbox", { name: "Rule name" }).first();
+    await name.fill("My tuned rule");
+    await page.waitForTimeout(1000);
+    await route(page, "onboarding");
+    await page.getByRole("radio", { name: PACKS[0]!.name, exact: true }).click();
+    await route(page, "scoring");
+    await expect(page.getByRole("textbox", { name: "Rule name" }).first()).toHaveValue("My tuned rule");
+  });
+});
+
+test.describe("Settings → Profile", () => {
+  async function openProfile(page: Page) {
+    await route(page, "settings");
+    await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+  }
+  const input = (page: Page, label: string) => page.locator("label", { hasText: label }).locator("input").first();
+
+  test("profile edits persist across reload and lock/unlock", async ({ page }) => {
+    await freshVault(page);
+    await openProfile(page);
+    await input(page, "Company").fill("Persistco Fake");
+    await input(page, "Product").fill("Persistflow");
+    await input(page, "Postal address").fill("1 Fake Lane, Testtown");
+    await page.getByRole("switch", { name: "I email the EU or UK" }).click();
+    await settle(page);
+    await page.reload();
+    await unlock(page);
+    await openProfile(page);
+    await expect(input(page, "Company")).toHaveValue("Persistco Fake");
+    await expect(input(page, "Product")).toHaveValue("Persistflow");
+    await input(page, "Your name").fill("Lockme Tester");
+    await page.getByRole("button", { name: "Lock" }).first().click(); // lock right away: lockNow must flush
+    await unlock(page);
+    await openProfile(page);
+    await expect(input(page, "Your name")).toHaveValue("Lockme Tester");
+    await expect(input(page, "Postal address")).toHaveValue("1 Fake Lane, Testtown");
+    await expect(page.getByRole("switch", { name: "I email the EU or UK" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  // BUG (a11y): the "Needed" badge sits inside the <label>, so the field's name becomes "Product Needed" /
+  // "Postal address Needed" instead of "Product" + aria-required.
+  test.fail("Settings profile fields have clean accessible names", async ({ page }) => {
+    await freshVault(page);
+    await openProfile(page);
+    for (const l of ["Company", "Product", "What it does", "Your name", "Postal address", "Opt-out line"])
+      await expect(page.getByRole("textbox", { name: l, exact: true })).toBeVisible();
+  });
+
+  test("10k-char profile values don't overflow Settings or Drafts", async ({ page }) => {
+    await freshVault(page);
+    await openProfile(page);
+    await input(page, "Company").fill(LONG);
+    await input(page, "Postal address").fill(LONG);
+    expect(await noHorizontalOverflow(page)).toBe(true);
+    await route(page, "drafts");
+    await page.getByRole("button", { name: /^Draft \d+/ }).click();
+    await page.waitForTimeout(800);
+    await shot(page, "long-profile-drafts");
+    expect(await noHorizontalOverflow(page)).toBe(true);
+  });
+
+  test("drafts with empty profile flag every gap with [verify] marks", async ({ page }) => {
+    await freshVault(page);
+    await route(page, "drafts");
+    await page.getByRole("button", { name: /^Draft \d+/ }).click();
+    const body = page.getByRole("button", { name: "Edit body" });
+    await expect(body).toBeVisible();
+    const marks = await body.locator("mark").allInnerTexts();
+    await shot(page, "empty-profile-draft");
+    for (const m of ["your product", "what it does", "your name", "postal address"]) expect(marks).toContain(m);
+  });
+
+  test("odd profile values render literally in drafts (no merge-tag re-expansion, no HTML)", async ({ page }) => {
+    let dialogs = 0;
+    page.on("dialog", (d) => { dialogs++; void d.dismiss(); });
+    await freshVault(page);
+    await openProfile(page);
+    await input(page, "Company").fill(ODD.company);
+    await input(page, "Product").fill(ODD.product);
+    await input(page, "What it does").fill(ODD.valueProp);
+    await input(page, "Your name").fill(ODD.senderName);
+    await input(page, "Postal address").fill(ODD.postalAddress);
+    await route(page, "drafts");
+    await page.getByRole("button", { name: /^Draft \d+/ }).click();
+    const text = await page.getByRole("button", { name: "Edit body" }).innerText();
+    await shot(page, "odd-profile-draft");
+    expect(text).toContain("{{first_name}} Widget 🍉");
+    expect(text).toContain("テスト 太郎");
+    expect(text).toContain("<script>alert(1)</script>");
+    expect(dialogs).toBe(0);
+  });
+
+  // BUG (wording): setup asks "Value in one line" with a noun-phrase placeholder ("Month-end close in 3 days, not 10"),
+  // but templates render "{{product}} {{valueProp}}." so the draft reads "Fakeflow Month-end close in 3 days, not 10."
+  test.fail("value line typed as setup suggests reads as a sentence in drafts", async ({ page }) => {
+    await newVault(page);
+    await next(page);
+    await page.getByLabel("Product").fill("Fakeflow");
+    const ph = await page.getByLabel("Value in one line").getAttribute("placeholder");
+    await page.getByLabel("Value in one line").fill(ph!);
+    await next(page); await next(page); await next(page);
+    await page.getByRole("button", { name: /^Start/ }).click();
+    await page.getByRole("button", { name: "Close tour" }).click();
+    await route(page, "drafts");
+    await page.getByRole("button", { name: /^Draft \d+/ }).click();
+    const text = await page.getByRole("button", { name: "Edit body" }).innerText();
+    await shot(page, "valueprop-sentence");
+    expect(text).not.toMatch(/Fakeflow [A-Z]/);
+  });
+
+  // BUG: setup's "Problem it solves" (icp.pain) is never passed to draftFor, so the hiring template still shows
+  // the [hypothesis: the pain this role exists to fix] placeholder even when the user filled it in.
+  test.fail("setup's 'Problem it solves' fills {{pain}} in drafts", async ({ page }) => {
+    await newVault(page);
+    await next(page);
+    await page.getByLabel("Product").fill("Fakeflow");
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByLabel("Problem it solves").fill("slow fake month-end reports");
+    await next(page); await next(page); await next(page);
+    await page.getByRole("button", { name: /^Start/ }).click();
+    await page.getByRole("button", { name: "Close tour" }).click();
+    await route(page, "drafts");
+    await page.getByRole("button", { name: /^Draft \d+/ }).click();
+    const text = await page.getByRole("button", { name: "Edit body" }).innerText();
+    await shot(page, "pain-not-used");
+    expect(text).toContain("slow fake month-end reports");
+  });
+});

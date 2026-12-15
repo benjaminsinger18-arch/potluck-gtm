@@ -1,0 +1,3 @@
+company,domain,employees,industry,country,jobs,tech
+Short Row,short.example
+Extra Cols,extra.example,10,software,us,,,extra1,extra2,extra3

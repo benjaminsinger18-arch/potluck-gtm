@@ -1,0 +1,7 @@
+acme.example
+https://www.beta.example/path?x=1
+beta.example
+GAMMA.CO.UK
+ not-a-domain 
+,,;;
+http://localhost

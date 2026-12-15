@@ -1,0 +1,9 @@
+company,domain
+A,HTTP://WWW.UPPER.EXAMPLE/
+B,sub.deep.example.co.uk
+C,not a domain
+D,localhost
+E,192.168.1.1
+F,mailto:x@y.example
+G,ftp://files.example
+H,.example

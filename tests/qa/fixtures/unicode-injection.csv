@@ -1,0 +1,11 @@
+company,domain,employees,industry,country,jobs,tech
+🍀 Lucky Co,lucky.example,10,software,ie,,
+شركة الاختبار,arabic-test.example,30,software,ae,,
+株式会社テスト,jp-test.example,30,software,jp,,
+漢字公司,,30,software,cn,,
+한국회사,,30,software,kr,,
+<script>alert(1)</script>,xss.example,10,software,us,,
+<img src=x onerror=alert(2)>,img.example,10,software,us,,
+{{first_name}} Corp,merge.example,10,software,us,,
+=HYPERLINK("http://evil.example"),formula.example,10,software,us,,
+"   Spacey Co   ",spacey.example,10,software,us,,

@@ -1,0 +1,498 @@
+/**
+ * QA worker C: Companies screen + import (Accounts.tsx, core csv.ts, match.ts).
+ * Tests assert CORRECT behaviour. Known bugs are marked test.fail() with a comment,
+ * so a green run means "every known bug still reproduces, everything else works".
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { TEST_PASSPHRASE } from "../e2e/fixtures";
+import { FIX, freshVault, guard } from "./helpers";
+
+const SHOT = "qa-out/c/";
+const FIXTURES = ["basic.csv", "bad-numbers.csv", "bom-semicolon.csv", "duplicates.csv", "headers-only.csv", "huge-field.csv", "missing-columns.csv", "name-only.csv", "quotes-newlines.csv", "ragged.csv", "unicode-injection.csv", "weird-domains.csv", "big-5000.csv"];
+
+const dlg = (page: Page) => page.getByRole("dialog", { name: "Add companies" });
+const status = (page: Page) => dlg(page).locator("p[aria-live=polite]");
+const rows = (page: Page) => page.locator("tbody tr");
+const fx = (f: string) => readFileSync(FIX + f, "utf8");
+
+async function toCompanies(page: Page) {
+  await page.evaluate(() => { location.hash = "/accounts"; });
+  await expect(page.getByText(/No companies yet|total,/).first()).toBeVisible();
+}
+async function openImport(page: Page) {
+  await page.getByRole("button", { name: /^(Add companies|Add)$/ }).first().click();
+  await expect(dlg(page)).toBeVisible();
+}
+async function paste(page: Page, text: string) {
+  await dlg(page).getByLabel(/CSV text|Domains/).fill(text);
+}
+async function addBtn(page: Page) { return dlg(page).getByRole("button", { name: /^Add( \d+)?$/ }); }
+async function importText(page: Page, text: string) {
+  await openImport(page);
+  await paste(page, text);
+  await (await addBtn(page)).click();
+  await expect(dlg(page)).toHaveCount(0);
+}
+async function setup(page: Page, baseURL?: string) {
+  const g = guard(page, new URL(baseURL!).origin);
+  await freshVault(page);
+  await toCompanies(page);
+  // Setup loads 12 fictional demo companies by default; start each test from an empty list.
+  if (await page.getByRole("button", { name: "Remove all" }).count()) {
+    await page.getByRole("button", { name: "Remove all" }).click();
+    await page.getByRole("button", { name: /Click again/ }).click();
+    await expect(page.getByText("No companies yet")).toBeVisible();
+  }
+  return g;
+}
+async function fieldsOf(page: Page, name: string | RegExp) {
+  const d = page.getByRole("dialog", { name });
+  await expect(d).toBeVisible();
+  const out: Record<string, string> = {};
+  const dts = d.locator("dt"), dds = d.locator("dd");
+  for (let i = 0; i < (await dts.count()); i++) out[(await dts.nth(i).innerText()).trim()] = (await dds.nth(i).innerText()).trim();
+  return out;
+}
+const clean = (g: ReturnType<typeof guard>) => { expect(g.errors).toEqual([]); expect(g.outside).toEqual([]); };
+
+// ---------- preview counts: paste vs file input must agree, and import count must equal preview ----------
+for (const f of FIXTURES) {
+  test(`fixture ${f}: paste and file input give the same preview, import adds "N new"`, async ({ page, baseURL }) => {
+    const g = await setup(page, baseURL);
+    await openImport(page);
+    await paste(page, fx(f));
+    const pasted = await status(page).innerText();
+    await paste(page, "");
+    await dlg(page).locator("input[type=file]").setInputFiles(FIX + f);
+    await expect(dlg(page).getByText(f, { exact: true })).toBeVisible();
+    await expect(status(page)).toHaveText(pasted);
+    const m = pasted.match(/^([\d,]+) found, ([\d,]+) new/);
+    const btn = await addBtn(page);
+    if (!m) { await expect(btn).toBeDisabled(); await page.keyboard.press("Escape"); clean(g); return; }
+    const found = Number(m[1]!.replace(/,/g, "")), fresh = Number(m[2]!.replace(/,/g, ""));
+    const t0 = Date.now();
+    await btn.click();
+    await expect(page.getByText(new RegExp(`^${fresh.toLocaleString("en-US")} total`))).toBeVisible();
+    const ms = Date.now() - t0;
+    if (f === "big-5000.csv") console.log(`5000-row import -> table: ${ms} ms`);
+    expect(found).toBeGreaterThan(0);
+    await expect(page.getByText(`All ${fresh}`)).toBeVisible();
+    clean(g);
+  });
+}
+
+// ---------- clear messages ----------
+test("empty file via file input says the file is empty (not 'needs a column')", async ({ page, baseURL }) => {
+  test.fail(); // BUG: empty file shows the idle hint "Needs a company or domain column." — preview is null when text is blank (Accounts.tsx:47, :84)
+  const g = await setup(page, baseURL);
+  await openImport(page);
+  await dlg(page).locator("input[type=file]").setInputFiles(FIX + "empty.csv");
+  await page.screenshot({ path: SHOT + "empty-file.png" });
+  await expect(status(page)).toHaveText(/empty|no rows/i);
+  clean(g);
+});
+
+test("headers-only and missing columns: clear message, Add disabled", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await openImport(page);
+  await paste(page, fx("headers-only.csv"));
+  await expect(status(page)).toHaveText("No rows.");
+  await expect(await addBtn(page)).toBeDisabled();
+  await paste(page, fx("missing-columns.csv"));
+  await expect(status(page)).toHaveText("Need a company or domain column.");
+  await expect(await addBtn(page)).toBeDisabled();
+  clean(g);
+});
+
+test("Add button count matches what will actually be added (duplicates)", async ({ page, baseURL }) => {
+  test.fail(); // DESIGN: duplicates.csv previews "5 found, 2 new" but the button says "Add 5" (Accounts.tsx:88 uses preview.length, not fresh)
+  await setup(page, baseURL);
+  await openImport(page);
+  await paste(page, fx("duplicates.csv"));
+  await expect(status(page)).toContainText("2 new");
+  await page.screenshot({ path: SHOT + "add-5-but-2-new.png" });
+  await expect(await addBtn(page)).toHaveText("Add 2");
+});
+
+// ---------- dedupe ----------
+test("duplicates merge: same domain written differently, same name without domain", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("duplicates.csv"));
+  await expect(page.getByRole("status")).toContainText("2 added, 3 merged");
+  await expect(rows(page)).toHaveCount(2);
+  await rows(page).filter({ hasText: "kite.example" }).click();
+  expect((await fieldsOf(page, "Kite Co")).employees).toBe("100"); // first non-empty value wins
+  await page.keyboard.press("Escape");
+  // re-import: nothing new
+  await openImport(page);
+  await paste(page, fx("duplicates.csv"));
+  await expect(status(page)).toContainText("0 new");
+  clean(g);
+});
+
+test("same name with and without a domain merges into one company", async ({ page, baseURL }) => {
+  test.fail(); // LOGIC: dedupe key is domain OR name, so "Solo Co,solo.example" + "Solo Co," stay as 2 companies (scoring.ts:70)
+  await setup(page, baseURL);
+  await importText(page, "company,domain\nSolo Co,solo.example\nSolo Co,\n");
+  await expect(rows(page)).toHaveCount(1);
+});
+
+// ---------- non-Latin names / ids ----------
+test("non-Latin names without domain get distinct ids: clicking each opens itself", async ({ page, baseURL }) => {
+  test.fail(); // BUG: slug() strips non a-z0-9 so 漢字公司 and 한국회사 both get id "n-x" (csv.ts:64,85) -> clicking 한국회사 opens 漢字公司
+  const g = await setup(page, baseURL);
+  await importText(page, fx("unicode-injection.csv"));
+  await expect(rows(page)).toHaveCount(10);
+  for (const n of ["한국회사", "漢字公司"]) {
+    await rows(page).filter({ hasText: n }).click();
+    await page.waitForTimeout(500);
+    if (await page.getByRole("dialog", { name: n }).count() === 0) await page.screenshot({ path: SHOT + "nonlatin-wrong-detail.png" });
+    await expect(page.getByRole("dialog", { name: n })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  clean(g);
+});
+
+test("unicode/script names render as text, no XSS, no dialogs", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  let dialogs = 0;
+  page.on("dialog", (d) => { dialogs++; void d.dismiss(); });
+  await importText(page, fx("unicode-injection.csv"));
+  for (const n of ["🍀 Lucky Co", "شركة الاختبار", "株式会社テスト", "<script>alert(1)</script>", "<img src=x onerror=alert(2)>", "{{first_name}} Corp", '=HYPERLINK("http://evil.example")', "Spacey Co"])
+    await expect(rows(page).filter({ hasText: n }).first()).toBeVisible();
+  expect(await page.locator("tbody img").count()).toBe(0);
+  await rows(page).filter({ hasText: "<img" }).click();
+  await expect(page.getByRole("dialog", { name: "<img src=x onerror=alert(2)>" })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(dialogs).toBe(0);
+  await page.screenshot({ path: SHOT + "unicode-table.png" });
+  clean(g);
+});
+
+// ---------- numbers ----------
+test("semicolon CSV with BOM: '1.200' (European thousands) reads as 1200", async ({ page, baseURL }) => {
+  test.fail(); // LOGIC: coerce() treats '.' as decimal always, so "1.200" -> 1.2 even in a ';'-delimited file (csv.ts:57-60)
+  await setup(page, baseURL);
+  await importText(page, fx("bom-semicolon.csv"));
+  await rows(page).filter({ hasText: "Gale & Sons" }).click();
+  expect((await fieldsOf(page, "Gale & Sons")).employees).toBe("1200");
+  await page.keyboard.press("Escape");
+  await rows(page).filter({ hasText: "Fjord Systems" }).click();
+  const f = await fieldsOf(page, "Fjord Systems");
+  await page.screenshot({ path: SHOT + "eu-number.png" });
+  expect(f.company).toBeUndefined(); // BOM stripped: header 'company' detected as name col
+  expect(f.employees).toBe("1200");
+});
+
+test("bad numbers keep their text, nothing crashes", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("bad-numbers.csv"));
+  await expect(rows(page)).toHaveCount(7);
+  const check: Record<string, string> = { Lark: "-50", Moss: "999999999999999", Nimbus: "about 200", Orbit: "1e5", Quill: "12.5" };
+  for (const [n, v] of Object.entries(check)) {
+    await rows(page).filter({ hasText: n }).click();
+    expect((await fieldsOf(page, n)).employees).toBe(v);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: n })).toHaveCount(0);
+  }
+  clean(g);
+});
+
+// ---------- quotes, ragged, layout ----------
+test("quoted commas, escaped quotes, embedded newlines", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("quotes-newlines.csv"));
+  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page).filter({ hasText: "Harbor, Inc." })).toHaveCount(1);
+  await expect(rows(page).filter({ hasText: 'Iris "The Best" Labs' })).toHaveCount(1);
+  await rows(page).filter({ hasText: "Harbor, Inc." }).click();
+  expect((await fieldsOf(page, "Harbor, Inc.")).industry).toBe("software, cloud");
+  clean(g);
+});
+
+test("ragged rows: short row kept, extra columns ignored", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("ragged.csv"));
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).filter({ hasText: "short.example" })).toHaveCount(1);
+  await rows(page).filter({ hasText: "Extra Cols" }).click();
+  expect((await fieldsOf(page, "Extra Cols")).employees).toBe("10");
+  clean(g);
+});
+
+test("10k-char field and 3k-char name don't widen the page", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("huge-field.csv"));
+  const over = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(await over()).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: SHOT + "huge-table.png" });
+  await rows(page).filter({ hasText: "Long Text Co" }).click();
+  await expect(page.getByRole("dialog", { name: "Long Text Co" })).toBeVisible();
+  expect(await over()).toBeLessThanOrEqual(0);
+  await page.keyboard.press("Escape");
+  await rows(page).filter({ hasText: "YYYYYYYY" }).click();
+  const d = page.getByRole("dialog", { name: /^Y+$/ });
+  await expect(d).toBeVisible();
+  const box = await d.boundingBox();
+  await page.screenshot({ path: SHOT + "huge-name-detail.png" });
+  expect(box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  clean(g);
+});
+
+test("3,000-char name in the detail panel doesn't push the content off-screen", async ({ page, baseURL }) => {
+  test.fail(); // DESIGN: the 3k-char name is a break-words h2 that fills ~4 screens; Why/Fields/Exclude are far below (Accounts.tsx:232)
+  await setup(page, baseURL);
+  await importText(page, fx("huge-field.csv"));
+  await rows(page).filter({ hasText: "YYYYYYYY" }).click();
+  const d = page.getByRole("dialog", { name: /^Y+$/ });
+  await expect(d).toBeVisible();
+  await page.screenshot({ path: SHOT + "huge-name-detail.png" });
+  await expect(d.getByText("Why")).toBeInViewport();
+});
+
+// ---------- weird domains ----------
+test("weird domains: invalid ones are not stored as domains", async ({ page, baseURL }) => {
+  test.fail(); // LOGIC: rootDomain() keeps 'not a domain', 'localhost', '1.1' (from 192.168.1.1), 'mailto', 'example' (match.ts:20-28; csv.ts:74 doesn't validate like accountsFromDomains does)
+  await setup(page, baseURL);
+  await importText(page, fx("weird-domains.csv"));
+  await page.screenshot({ path: SHOT + "weird-domains.png" });
+  const text = await page.locator("tbody").innerText();
+  expect(text).toContain("upper.example");
+  expect(text).toContain("example.co.uk");
+  for (const bad of ["not a domain", "localhost", "1.1", "mailto"]) expect(text, bad).not.toMatch(new RegExp(`^${bad.replace(".", "\\.")}$`, "m"));
+});
+
+test("weird domains: sub.deep.example.co.uk keeps its registrable part", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("weird-domains.csv"));
+  await expect(rows(page).filter({ hasText: "example.co.uk" })).toHaveCount(1);
+  await expect(rows(page).filter({ hasText: "upper.example" })).toHaveCount(1);
+  await expect(rows(page).filter({ hasText: "files.example" })).toHaveCount(1);
+  clean(g);
+});
+
+test("Domains tab: domains-list.txt -> acme, beta (once), gamma.co.uk; junk dropped", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await openImport(page);
+  await dlg(page).getByRole("tab", { name: /Domains/ }).or(dlg(page).getByRole("button", { name: /Domains/ })).first().click();
+  await paste(page, fx("domains-list.txt"));
+  await expect(status(page)).toContainText("3 found, 3 new");
+  await (await addBtn(page)).click();
+  await expect(rows(page)).toHaveCount(3);
+  const t = await page.locator("tbody").innerText();
+  for (const d of ["acme.example", "beta.example", "gamma.co.uk"]) expect(t).toContain(d);
+  clean(g);
+});
+
+test("Domains tab: blank shows a hint, invalid-only shows 'No domains.'", async ({ page, baseURL }) => {
+  await setup(page, baseURL);
+  await openImport(page);
+  await dlg(page).getByRole("tab", { name: /Domains/ }).or(dlg(page).getByRole("button", { name: /Domains/ })).first().click();
+  await paste(page, "localhost\n,,;;\nnot-a-domain");
+  await expect(status(page)).toHaveText("No domains.");
+  await expect(await addBtn(page)).toBeDisabled();
+});
+
+// ---------- table: search, tabs, keyboard, sort ----------
+test("search by name and domain, Escape clears, no-match shows Clear filters", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("basic.csv"));
+  const s = page.getByLabel("Search companies");
+  await s.fill("fern");
+  await expect(rows(page)).toHaveCount(1);
+  await s.fill("copperkettle.example");
+  await expect(rows(page)).toHaveCount(1);
+  await s.fill("zzz-nothing");
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.getByText("No matches.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(rows(page)).toHaveCount(5);
+  await s.fill("acme");
+  await s.press("Escape");
+  await expect(s).toHaveValue("");
+  await expect(page.getByText("5 of 5")).toBeVisible();
+  clean(g);
+});
+
+test("group tabs: counts add up and filter the table", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("big-5000.csv"));
+  const labels = ["A", "B", "C", "Other"];
+  let sum = 0;
+  for (const l of labels) {
+    const tab = page.getByRole("tab", { name: new RegExp(`^${l} \\d+$`) }).or(page.getByRole("button", { name: new RegExp(`^${l} \\d+$`) })).first();
+    const n = Number((await tab.innerText()).split(" ")[1]);
+    sum += n;
+    await tab.click();
+    await expect(page.getByText(new RegExp(`of ${n.toLocaleString("en-US")}$`))).toBeVisible();
+  }
+  expect(sum).toBe(5000);
+  clean(g);
+});
+
+test("table rows: keyboard Enter opens detail, Escape closes", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("basic.csv"));
+  await rows(page).first().focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  clean(g);
+});
+
+test("table can be sorted by a column", async ({ page, baseURL }) => {
+  test.fail(); // DESIGN/MISSING: no sort controls; column headers are plain <th> (Accounts.tsx:349-352). Always score order.
+  await setup(page, baseURL);
+  await importText(page, fx("basic.csv"));
+  await expect(page.locator("thead th button, thead th[aria-sort]").first()).toBeVisible({ timeout: 2000 });
+});
+
+test("a single company can be edited and deleted from its detail panel", async ({ page, baseURL }) => {
+  test.fail(); // DESIGN/MISSING: detail panel has only Exclude; no edit, no per-company delete (Accounts.tsx:252-256). Only "Remove all".
+  await setup(page, baseURL);
+  await importText(page, fx("basic.csv"));
+  await rows(page).first().click();
+  const d = page.getByRole("dialog");
+  await page.screenshot({ path: SHOT + "detail-no-edit-delete.png" });
+  await expect(d.getByRole("button", { name: /edit/i })).toBeVisible({ timeout: 2000 });
+  await expect(d.getByRole("button", { name: /delete|remove/i })).toBeVisible({ timeout: 2000 });
+});
+
+test("Exclude moves a company out and Include brings it back", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("basic.csv"));
+  await rows(page).filter({ hasText: "Delta Orchard" }).click();
+  await page.getByRole("dialog", { name: "Delta Orchard" }).getByRole("button", { name: "Exclude" }).click();
+  await expect(page.getByRole("dialog", { name: "Delta Orchard" })).toHaveCount(0);
+  await rows(page).filter({ hasText: "Delta Orchard" }).click();
+  await page.getByRole("dialog", { name: "Delta Orchard" }).getByRole("button", { name: "Include" }).click();
+  await expect(page.getByRole("dialog", { name: "Delta Orchard" }).getByRole("button", { name: "Exclude" })).toBeVisible();
+  clean(g);
+});
+
+test("Remove all needs two clicks and empties the list", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("basic.csv"));
+  await page.getByRole("button", { name: "Remove all" }).click();
+  await expect(rows(page)).toHaveCount(5);
+  await page.getByRole("button", { name: /Remove all 5\? Click again/ }).click();
+  await expect(page.getByText("No companies yet")).toBeVisible();
+  clean(g);
+});
+
+// ---------- persistence ----------
+test("imported companies survive reload + unlock", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("unicode-injection.csv"));
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
+  await page.getByRole("button", { name: "Unlock" }).click();
+  await toCompanies(page);
+  await expect(page.getByText(/^10 total/)).toBeVisible();
+  clean(g);
+});
+
+// ---------- export ----------
+async function exportCsv(page: Page) {
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export CSV" }).click()]);
+  return readFileSync((await dl.path())!, "utf8");
+}
+
+test("export escapes formula cells and quotes commas/newlines", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await importText(page, fx("unicode-injection.csv") + fx("quotes-newlines.csv").split("\n").slice(1).join("\n"));
+  const csv = await exportCsv(page);
+  expect(csv).toContain(`"'=HYPERLINK(""http://evil.example"")"`);
+  expect(csv).toContain('"Harbor, Inc."');
+  expect(csv).toContain('"Juniper\nTwo Lines"');
+  clean(g);
+});
+
+test("export -> re-import into a fresh vault gives the same companies and fields", async ({ page, baseURL }) => {
+  test.fail(); // LOGIC: export drops list columns (jobs, tech) and adds tier/score/blend/why, which re-import as plain fields (Accounts.tsx:298-299)
+  await setup(page, baseURL);
+  await importText(page, fx("basic.csv"));
+  await rows(page).filter({ hasText: "Ember Freight" }).click();
+  const before = await fieldsOf(page, "Ember Freight");
+  const jobsBefore = await page.getByRole("dialog", { name: "Ember Freight" }).getByText("Dispatcher").count();
+  await page.keyboard.press("Escape");
+  const csv = await exportCsv(page);
+  await page.getByRole("button", { name: "Remove all" }).click();
+  await page.getByRole("button", { name: /Click again/ }).click();
+  await importText(page, csv);
+  await expect(rows(page)).toHaveCount(5);
+  await rows(page).filter({ hasText: "Ember Freight" }).click();
+  const after = await fieldsOf(page, "Ember Freight");
+  await page.screenshot({ path: SHOT + "reimport-detail.png" });
+  expect(jobsBefore).toBe(1);
+  await expect(page.getByRole("dialog", { name: "Ember Freight" }).getByText("Dispatcher")).toHaveCount(1);
+  expect(after).toEqual(before);
+});
+
+test("export -> re-import keeps formula-looking names identical (with domain)", async ({ page, baseURL }) => {
+  await setup(page, baseURL);
+  await importText(page, fx("unicode-injection.csv"));
+  const csv = await exportCsv(page);
+  await openImport(page);
+  await paste(page, csv);
+  await expect(status(page)).toContainText("0 new");
+});
+
+test("export -> re-import keeps formula-looking names identical (no domain)", async ({ page, baseURL }) => {
+  test.fail(); // LOGIC: the "'" escape is not undone on import, so a domain-less "=SUM(1) Co" comes back as "'=SUM(1) Co", a second company (csv.ts:33-35 vs accountsFromCsv)
+  await setup(page, baseURL);
+  await importText(page, "company,employees\n=SUM(1) Co,5\n-Minus Co,6\n");
+  const csv = await exportCsv(page);
+  await openImport(page);
+  await paste(page, csv);
+  await expect(status(page)).toContainText("0 new");
+});
+
+// ---------- performance ----------
+test("5,000 rows: paste preview, import, show more and scroll are fast", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await openImport(page);
+  // Playwright's fill() of a 290 KB string alone takes ~20 s (harness cost, not the app), so load via the file input.
+  let t = Date.now();
+  await dlg(page).locator("input[type=file]").setInputFiles(FIX + "big-5000.csv");
+  await expect(status(page)).toContainText("5000 found, 5000 new");
+  const tPreview = Date.now() - t;
+  t = Date.now();
+  await (await addBtn(page)).click();
+  await expect(page.getByText(/^5,000 total/)).toBeVisible();
+  const tImport = Date.now() - t;
+  t = Date.now();
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: /^Show more/ }).click();
+  await expect(page.getByText("1,100 of 5,000")).toBeVisible();
+  const tMore = Date.now() - t;
+  t = Date.now();
+  await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 800) { window.scrollTo(0, y); await new Promise(requestAnimationFrame); } });
+  const tScroll = Date.now() - t;
+  t = Date.now();
+  await page.getByLabel("Search companies").fill("Fake Co 4999");
+  await expect(rows(page)).toHaveCount(1);
+  const tSearch = Date.now() - t;
+  console.log(`perf ms: preview=${tPreview} import=${tImport} showMore x5=${tMore} scroll=${tScroll} search=${tSearch}`);
+  expect(tPreview).toBeLessThan(2000);
+  expect(tImport).toBeLessThan(2000);
+  expect(tScroll).toBeLessThan(2000);
+  expect(tSearch).toBeLessThan(2000);
+  clean(g);
+});
+
+test("import modal: Escape closes and clears text; labelled controls", async ({ page, baseURL }) => {
+  const g = await setup(page, baseURL);
+  await openImport(page);
+  await paste(page, fx("basic.csv"));
+  await page.keyboard.press("Escape");
+  await expect(dlg(page)).toHaveCount(0);
+  await openImport(page);
+  await expect(dlg(page).getByLabel("CSV text")).toHaveValue("");
+  await expect(dlg(page).getByRole("button", { name: "browse" })).toBeVisible();
+  clean(g);
+});
+

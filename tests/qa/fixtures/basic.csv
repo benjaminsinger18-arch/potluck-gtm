@@ -1,0 +1,6 @@
+company,domain,employees,industry,country,jobs,tech
+Acme Widgets,acme-widgets.example,250,software,us,Engineer;Designer,react|aws
+Blue Fern Labs,bluefern.example,40,healthcare,de,,
+Copper Kettle Co,copperkettle.example,1200,manufacturing,us,Buyer,
+Delta Orchard,deltaorchard.example,8,retail,ca,,
+Ember Freight,emberfreight.example,600,logistics,us,Driver;Dispatcher;Planner,sap
