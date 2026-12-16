@@ -96,17 +96,17 @@ test.describe("gate: new password", () => {
     expect(g.errors).toEqual([]); expect(g.outside).toEqual([]);
   });
 
-  // BUG: 8 spaces pass the "8+ characters" check (Gate.tsx:44 uses raw length, no trim).
-  test.fail("whitespace-only password is rejected", async ({ page }) => {
+  // Fixed (A7): whitespace-only passwords are rejected.
+  test("whitespace-only password is rejected", async ({ page }) => {
     await setupGate(page, "        ");
     await expect(page.getByRole("alert")).toBeVisible({ timeout: 5_000 });
     await expect(page.getByRole("heading", { name: "Set a password" })).toBeVisible();
   });
 
-  // BUG: 4 emoji count as 8 characters (UTF-16 code units), Gate.tsx:44 pass.length.
-  test.fail("4 emoji are not accepted as 8+ characters", async ({ page }) => {
+  // Fixed (A8): length counts code points, so 4 emoji are 4 characters.
+  test("4 emoji are not accepted as 8+ characters", async ({ page }) => {
     await setupGate(page, "🍉🍉🍉🍉");
-    await page.waitForTimeout(3000);
+    await expect(page.getByRole("alert")).toHaveText("8+ characters");
     await shot(page, "emoji-4-accepted");
     await expect(page.getByRole("heading", { name: "Set a password" })).toBeVisible();
     await expect(page.getByRole("alert")).toHaveText("8+ characters");
@@ -125,17 +125,14 @@ test.describe("gate: new password", () => {
     expect(g.errors).toEqual([]); expect(g.outside).toEqual([]);
   });
 
-  // BUG: password is not Unicode-normalized before PBKDF2 (crypto.ts:15 enc.encode(passphrase), Gate.tsx:48).
-  // The same visible password typed as NFC on one device/keyboard and NFD on another says "Wrong password".
-  test.fail("same visible password in NFC and NFD forms unlocks", async ({ page }) => {
+  // Fixed (A6): passwords are NFC-normalized before PBKDF2, so NFC and NFD forms of the same password both unlock.
+  test("same visible password in NFC and NFD forms unlocks", async ({ page }) => {
     const nfc = "Crème-brûlée-fake-2026".normalize("NFC");
     const nfd = nfc.normalize("NFD");
     expect(nfc).not.toEqual(nfd);
     await freshVault(page, nfc);
     await page.getByRole("button", { name: "Lock" }).first().click();
     await unlock(page, nfd);
-    await page.waitForTimeout(2500);
-    await shot(page, "nfd-password-rejected");
     await appOpen(page);
   });
 
@@ -186,8 +183,8 @@ test.describe("gate: unlock", () => {
     await expect(page.getByPlaceholder("Acme Inc.")).toHaveValue("Zebracorn Fake Ltd");
   });
 
-  // BUG: an edit made <400ms before reload/close is lost (store.tsx:46 debounced save, no beforeunload/pagehide flush).
-  test.fail("edit then immediate reload keeps the edit", async ({ page }) => {
+  // Fixed (A5): pending saves flush on pagehide / beforeunload / visibilitychange.
+  test("edit then immediate reload keeps the edit", async ({ page }) => {
     await freshVault(page);
     await openSettings(page, "Profile");
     await page.waitForTimeout(800);
@@ -234,9 +231,8 @@ test.describe("gate: unlock", () => {
     expect(g.errors).toEqual([]); expect(g.outside).toEqual([]);
   });
 
-  // BUG: Gate "Start over" keeps the old #/settings hash (Gate.tsx:59 nuke never resets location.hash, unlike Settings.tsx:358),
-  // and Shell.tsx:165 skips setup on the settings route, so the new vault opens on Settings with setup never run.
-  test.fail("Start over from the gate after locking on Settings leads into setup for the new vault", async ({ page }) => {
+  // Fixed (A9): Gate "Start over" resets the route hash, so the new vault starts setup.
+  test("Start over from the gate after locking on Settings leads into setup for the new vault", async ({ page }) => {
     await freshVault(page);
     await openSettings(page, "Profile");
     await page.getByRole("button", { name: "Lock" }).first().click();
@@ -246,9 +242,8 @@ test.describe("gate: unlock", () => {
     await page.getByLabel("Password", { exact: true }).fill("restart-fake-2026");
     await page.getByLabel("Repeat password").fill("restart-fake-2026");
     await page.getByRole("button", { name: "Create" }).click();
-    await page.waitForTimeout(2500);
-    await shot(page, "start-over-skips-setup");
     await expect(page.getByRole("button", { name: /^Next/ })).toBeVisible({ timeout: 5_000 });
+    expect(await page.evaluate(() => location.hash)).not.toContain("settings");
   });
 
   // Design note: "Forgot it?" lets anyone at the locked screen wipe the vault with one click (no typed confirm, unlike
@@ -283,10 +278,10 @@ async function freshVaultNoGoto(page: Page, pass: string) {
 /* ---------------- Two tabs ---------------- */
 
 test.describe("two tabs", () => {
-  // BUG: tab B still shows "Set a password" after tab A created a vault. Creating there overwrites the meta row
-  // (vault.ts:24-28 createVault puts "meta" unconditionally). Then A's password says "Wrong password" and B's password
-  // fails silently (OperationError: workspace row was sealed with A's key, App.tsx:16 load throws, no message). Vault bricked.
-  test.fail("second tab cannot silently replace a vault created in the first tab", async ({ context }) => {
+  const otherTab = (p: Page) => expect(p.getByRole("heading", { name: "Open in another tab" })).toBeVisible({ timeout: 15_000 });
+
+  // Fixed (A1): a vault created in tab A switches tab B's "Set a password" screen to unlock.
+  test("second tab on 'Set a password' switches to unlock when the first tab creates a vault", async ({ context }) => {
     const a = await context.newPage(); const b = await context.newPage();
     await a.goto("/"); await b.goto("/");
     await expect(b.getByRole("heading", { name: "Set a password" })).toBeVisible();
@@ -294,58 +289,95 @@ test.describe("two tabs", () => {
     await a.getByLabel("Repeat password").fill("tab-a-fake-pass-2026");
     await a.getByRole("button", { name: "Create" }).click();
     await expect(a.getByRole("button", { name: /^Next/ })).toBeVisible();
-    await a.waitForTimeout(1000);
+    await expect(b.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  });
+
+  // Fixed (A1): even without the cross-tab message (old browser, race), creating never overwrites the key record.
+  test("second tab cannot silently replace a vault created in the first tab", async ({ context, baseURL }) => {
+    const a = await context.newPage(); const b = await context.newPage();
+    const g = guard(b, new URL(baseURL!).origin);
+    await b.addInitScript(() => { delete (window as any).BroadcastChannel; });
+    await a.goto("/"); await b.goto("/");
+    await expect(b.getByRole("heading", { name: "Set a password" })).toBeVisible();
+    await a.getByLabel("Password", { exact: true }).fill("tab-a-fake-pass-2026");
+    await a.getByLabel("Repeat password").fill("tab-a-fake-pass-2026");
+    await a.getByRole("button", { name: "Create" }).click();
+    await expect(a.getByRole("button", { name: /^Next/ })).toBeVisible();
+    await a.waitForTimeout(500);
+    await expect(b.getByRole("heading", { name: "Set a password" })).toBeVisible(); // no message reached B
     await b.getByLabel("Password", { exact: true }).fill("tab-b-fake-pass-2026");
     await b.getByLabel("Repeat password").fill("tab-b-fake-pass-2026");
     await b.getByRole("button", { name: "Create" }).click();
-    await b.waitForTimeout(3000);
+    await expect(b.getByRole("heading", { name: "Welcome back" })).toBeVisible();
     await shot(b, "two-tabs-second-create");
+    await unlock(b, "tab-b-fake-pass-2026");
+    await expect(b.getByRole("alert")).toHaveText("Wrong password");
     const p = await context.newPage();
     await p.goto("/");
     await unlock(p, "tab-a-fake-pass-2026");
-    await p.waitForTimeout(3000);
-    await shot(p, "two-tabs-tab-a-password-rejected");
-    await expect(p.getByRole("alert")).not.toHaveText("Wrong password");
     await appOpen(p);
+    expect(g.errors).toEqual([]);
   });
 
-  // BUG: each tab keeps its own in-memory workspace and saves the whole thing (store.tsx:46-52), so the last tab to save wipes the other tab's edits.
-  test.fail("edits in two unlocked tabs both survive", async ({ context }) => {
+  // Fixed (A2): one active tab at a time. Opening the vault in tab B saves and locks tab A ("Use here"), so nothing is overwritten.
+  test("edits in two tabs both survive (one active tab at a time)", async ({ context }) => {
     const a = await context.newPage();
     await freshVault(a);
+    await openSettings(a, "Profile");
+    await a.getByPlaceholder("Acme Inc.").fill("Two Tab Fake A");
     const b = await context.newPage();
     await b.goto("/");
-    await unlock(b, TEST_PASSPHRASE); await appOpen(b);
-    await openSettings(a, "Profile"); await openSettings(b, "Profile");
-    await a.getByPlaceholder("Acme Inc.").fill("Two Tab Fake A");
-    await a.waitForTimeout(800);
+    await unlock(b, TEST_PASSPHRASE); await appOpen(b); // A's pending edit is saved before B loads
+    await otherTab(a);
+    await expect(a.getByRole("button", { name: "Use here" })).toBeVisible();
+    await openSettings(b, "Profile");
+    await expect(b.getByPlaceholder("Acme Inc.")).toHaveValue("Two Tab Fake A");
     await b.getByPlaceholder("Sam Rivera").fill("Fake Sender B");
-    await b.waitForTimeout(800);
-    await shot(b, "two-tabs-tab-b-stale");
-    const ws = await readWs(b, TEST_PASSPHRASE);
+    // back to A: B saves and steps aside, A sees B's edit
+    await a.getByRole("button", { name: "Use here" }).click();
+    await unlock(a, TEST_PASSPHRASE); await appOpen(a);
+    await otherTab(b);
+    await shot(b, "two-tabs-tab-b-handed-over");
+    await openSettings(a, "Profile");
+    await expect(a.getByPlaceholder("Sam Rivera")).toHaveValue("Fake Sender B");
+    await expect(a.getByPlaceholder("Acme Inc.")).toHaveValue("Two Tab Fake A");
+    const ws = await readWs(a, TEST_PASSPHRASE);
     expect(ws.profile.senderName).toBe("Fake Sender B");
     expect(ws.profile.company).toBe("Two Tab Fake A");
   });
 
-  test("Delete everything in one tab; other open tab does not crash or resurrect data", async ({ context, baseURL }) => {
+  test("Delete everything in one tab; the other tab goes to 'Set a password' and does not resurrect data", async ({ context, baseURL }) => {
     const a = await context.newPage();
     await freshVault(a);
     const b = await context.newPage();
     const g = guard(b, new URL(baseURL!).origin);
     await b.goto("/"); await unlock(b, TEST_PASSPHRASE); await appOpen(b);
-    await openSettings(a, "Danger zone");
-    await a.getByRole("button", { name: "Delete everything" }).click();
-    await a.getByLabel("Type delete to confirm").fill("delete");
-    await a.getByRole("dialog").getByRole("button", { name: "Delete everything" }).click();
-    await expect(a.getByRole("heading", { name: "Set a password" })).toBeVisible({ timeout: 20_000 });
-    // tab B makes an edit after the wipe
+    await otherTab(a);
     await openSettings(b, "Profile");
     await b.getByPlaceholder("Acme Inc.").fill("Ghost Fake Data");
-    await b.waitForTimeout(1500);
-    await shot(b, "two-tabs-after-wipe-tab-b");
-    test.info().annotations.push({ type: "tabB-errors", description: JSON.stringify(g.errors) });
+    await openSettings(b, "Danger zone");
+    await b.getByRole("button", { name: "Delete everything" }).click();
+    await b.getByLabel("Type delete to confirm").fill("delete");
+    await b.getByRole("dialog").getByRole("button", { name: "Delete everything" }).click();
+    await expect(b.getByRole("heading", { name: "Set a password" })).toBeVisible({ timeout: 20_000 });
+    await expect(a.getByRole("heading", { name: "Set a password" })).toBeVisible({ timeout: 10_000 });
+    await shot(a, "two-tabs-after-wipe-tab-a");
     await a.reload();
     await expect(a.getByRole("heading", { name: "Set a password" })).toBeVisible();
+    expect(g.errors).toEqual([]);
+  });
+
+  test("a wipe from the lock screen in one tab sends an unlocked tab to 'Set a password'", async ({ context }) => {
+    const a = await context.newPage();
+    await freshVault(a);
+    await openSettings(a, "Profile");
+    const b = await context.newPage();
+    await b.goto("/");
+    await b.getByRole("button", { name: "Forgot it?" }).click();
+    await b.getByRole("dialog").getByRole("button", { name: "Delete everything" }).click();
+    await expect(b.getByRole("heading", { name: "Set a password" })).toBeVisible();
+    await expect(a.getByRole("heading", { name: "Set a password" })).toBeVisible({ timeout: 10_000 });
+    expect(await a.evaluate(() => location.hash)).toBe("");
   });
 });
 
@@ -432,16 +464,13 @@ test.describe("backup", () => {
     expect(g.errors).toEqual([]); expect(g.outside).toEqual([]);
   });
 
-  // BUG: iterations is read from the file and passed straight to PBKDF2 (crypto.ts:54); a file saying 2,000,000,000
-  // freezes Restore ("busy", buttons disabled) for a very long time with no way to cancel.
-  test.fail("restore of a file with an absurd iteration count fails fast", async ({ page }) => {
+  // Fixed (A4): iteration counts outside 100k..5M are rejected before PBKDF2 runs.
+  test("restore of a file with an absurd iteration count fails fast", async ({ page }) => {
     await freshVault(page);
     const f = await makeBackup(BACKUP_PASS, { profile: {} }, 600_000);
     const evil = { ...f, iterations: 2_000_000_000 };
     await restoreFile(page, BACKUP_PASS, { name: "evil.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(evil)) });
-    await page.waitForTimeout(1500);
-    await shot(page, "restore-huge-iterations-stuck");
-    await expect(toastText(page).getByText(/Wrong password or not a Potluck backup/)).toBeVisible({ timeout: 15_000 });
+    await expect(toastText(page).getByText(/Wrong password or not a Potluck backup/)).toBeVisible({ timeout: 5_000 });
   });
 
   // BUG: a correctly encrypted file with the wrong shape is spread straight into the workspace (Settings.tsx:329)

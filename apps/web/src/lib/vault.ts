@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
-import { b64, deriveKey, open, PBKDF2_ITERATIONS, randomBytes, seal, unb64, type Sealed } from "@potluck/core";
+import { b64, deriveKey, open, passwordForms, PBKDF2_ITERATIONS, randomBytes, seal, unb64, type Sealed } from "@potluck/core";
+import { tabs } from "./tabs";
 
 /** Everything at rest is AES-GCM encrypted with a key derived from the user's passphrase. Nothing is stored in plain text. */
 interface Row { id: string; salt?: string; iterations?: number; data: Sealed }
@@ -21,31 +22,50 @@ export async function hasVault(): Promise<boolean> {
   return (await db.rows.get("meta")) !== undefined;
 }
 
+/** Thrown by createVault when another tab created a vault first. */
+export class VaultExists extends Error { constructor() { super("Vault exists"); } }
+
+/** Creates the key record. Never overwrites an existing one: if a vault already exists, throws VaultExists. */
 export async function createVault(passphrase: string) {
   const salt = randomBytes(16);
-  key = await deriveKey(passphrase, salt);
-  await db.rows.put({ id: "meta", salt: b64(salt), iterations: PBKDF2_ITERATIONS, data: await seal(key, { check: "potluck" }) });
+  const k = await deriveKey(passphrase, salt);
+  const row: Row = { id: "meta", salt: b64(salt), iterations: PBKDF2_ITERATIONS, data: await seal(k, { check: "potluck" }) };
+  await db.transaction("rw", db.rows, async () => {
+    if (await db.rows.get("meta")) throw new VaultExists();
+    await db.rows.clear(); // rows left without a key record can never be opened
+    await db.rows.add(row);
+  }).catch((e) => { throw e instanceof VaultExists || (e as Error)?.name === "ConstraintError" ? new VaultExists() : e; });
+  key = k;
+  tabs.post({ t: "created" });
 }
 
 export async function unlock(passphrase: string): Promise<boolean> {
   const meta = await db.rows.get("meta");
   if (!meta?.salt) return false;
-  const k = await deriveKey(passphrase, unb64(meta.salt), meta.iterations);
-  try {
-    const v = await open<{ check: string }>(k, meta.data);
-    if (v.check !== "potluck") return false;
-    key = k;
-    return true;
-  } catch {
-    return false;
+  const salt = unb64(meta.salt);
+  // NFC first (how keys are made now), then the raw and NFD forms for vaults made before normalization.
+  for (const form of passwordForms(passphrase)) {
+    try {
+      const k = await deriveKey(form, salt, meta.iterations, false);
+      const v = await open<{ check: string }>(k, meta.data);
+      if (v.check !== "potluck") continue;
+      key = k;
+      return true;
+    } catch { /* try the next form */ }
   }
+  return false;
 }
 
-export function lock() { key = null; }
+export function lock() { key = null; sourceCache.mem = new Map(); sourceCache.loaded = false; }
 
 export async function save(id: string, value: unknown) {
   if (!key) throw new Error("Locked");
-  await db.rows.put({ id, data: await seal(key, value) });
+  const data = await seal(key, value);
+  // Skip if the vault was deleted (e.g. in another tab): never write rows without a key record.
+  await db.transaction("rw", db.rows, async () => {
+    if (!(await db.rows.get("meta"))) throw new Error("No vault");
+    await db.rows.put({ id, data });
+  });
 }
 
 export async function load<T>(id: string): Promise<T | undefined> {
@@ -63,6 +83,7 @@ export async function nuke() {
   sessionStorage.clear();
   if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k);
   await db.open(); // fresh, empty database so a new vault can be created without a reload
+  tabs.post({ t: "wiped" });
 }
 
 /** 24h encrypted cache for source lookups. */
