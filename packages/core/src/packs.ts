@@ -50,7 +50,7 @@ const BASE_PACKS: Pack[] = [
     sources: ["dns", "jobs", "wikidata"],
     scoring: {
       name: "Any B2B",
-      tiers: { A: 60, B: 40 },
+      tiers: { A: 0, B: 0 }, // set from the rules below (tiersFor)
       rules: [
         { id: "emp-sweet", label: "Sweet-spot size (50–1000)", field: "employees", op: "between", value: [50, 1000], points: 25 },
         { id: "emp-small", label: "Small (10–49)", field: "employees", op: "between", value: [10, 49], points: 10 },
@@ -83,7 +83,7 @@ const BASE_PACKS: Pack[] = [
     sources: ["dns", "jobs", "github", "hn"],
     scoring: {
       name: "SaaS",
-      tiers: { A: 60, B: 40 },
+      tiers: { A: 0, B: 0 }, // set from the rules below (tiersFor)
       rules: [
         { id: "eng-hiring", label: "Hiring engineers", field: "jobs", op: "listHas", value: ["engineer", "developer", "sre", "devops", "platform"], points: 25 },
         { id: "gh-active", label: "Active on GitHub (10+ public repos)", field: "github_repos", op: "gte", value: 10, points: 15 },
@@ -108,7 +108,7 @@ const BASE_PACKS: Pack[] = [
     sources: ["peeringdb", "dns"],
     scoring: {
       name: "Infra",
-      tiers: { A: 60, B: 40 },
+      tiers: { A: 0, B: 0 }, // set from the rules below (tiersFor)
       rules: [
         { id: "nsp", label: "Network type: NSP", field: "net_type", op: "eq", value: "NSP", points: 25 },
         { id: "isp", label: "Network type: ISP / Content / Enterprise / R&E", field: "net_type", op: "in", value: ["Cable/DSL/ISP", "Content", "Enterprise", "Educational/Research"], points: 20 },
@@ -155,10 +155,13 @@ const META: Record<string, PackMeta> = {
   "infra-network": { group: "sell", channels: [], personas: [], compliance: [], look: [] },
 };
 
+/** Every pack gets the same cutoffs rule as the guide: A at 55% of the highest reachable score, B at 35%. */
+const withTiers = <T extends Pick<Pack, "scoring">>(p: T): T => ({ ...p, scoring: { ...p.scoring, tiers: tiersFor(p.scoring.rules) } });
+
 export const PACKS: Pack[] = [
-  ...BASE_PACKS.slice(0, 2).map((p) => ({ ...p, ...META[p.id] })),
+  ...BASE_PACKS.slice(0, 2).map((p) => withTiers({ ...p, ...META[p.id] })),
   ...AUDIENCE_PACKS.map(fromDef),
-  { ...BASE_PACKS[2]!, ...META["infra-network"], ...INFRA_PLAYBOOK },
+  withTiers({ ...BASE_PACKS[2]!, ...META["infra-network"], ...INFRA_PLAYBOOK }),
   ...INDUSTRY_PACKS.map(fromDef),
 ];
 

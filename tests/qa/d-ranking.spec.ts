@@ -78,28 +78,28 @@ test("bad-numbers.csv: UI scores match hand-computed", async ({ page, baseURL })
   const g = guard(page, new URL(baseURL!).origin);
   await setup(page, bad);
   const t = await table(page);
-  expect(t["Lark"]).toEqual({ tier: "C", score: "35" });
+  expect(t["Lark"]).toEqual({ tier: "B", score: "35" }); // B starts at 33 (35% of 95)
   expect(t["Moss"]).toEqual({ tier: "ENTERPRISE", score: "35" });
-  expect(t["Nimbus"]).toEqual({ tier: "C", score: "35" });
+  expect(t["Nimbus"]).toEqual({ tier: "B", score: "35" }); // B starts at 33 (35% of 95)
   expect(t["Orbit"]).toEqual({ tier: "ENTERPRISE", score: "35" });
-  expect(t["Pine"]).toEqual({ tier: "C", score: "35" });
+  expect(t["Pine"]).toEqual({ tier: "B", score: "35" }); // B starts at 33 (35% of 95)
   expect(t["Quill"]).toEqual({ tier: "B", score: "45" });
-  expect(t["Rook"]).toEqual({ tier: "C", score: "35" });
+  expect(t["Rook"]).toEqual({ tier: "B", score: "35" }); // B starts at 33 (35% of 95)
   expect(g.errors).toEqual([]);
 });
 
 test("disable a rule: ranks update at once, persist after reload, history logged", async ({ page }) => {
   await setup(page, basic);
   await nav(page, "scoring");
-  // turn off "Target industry" (+20): Acme 75→55 (B), Copper 50→30 (C), Ember 75→55 (B)
+  // turn off "Target industry" (+20): Acme 75→55 (A, cutoff 52), Copper 50→30 (C), Ember 75→55 (A)
   await page.getByRole("switch", { name: "Target industry on" }).click();
   await page.waitForTimeout(1500);
   let t = await table(page);
-  expect(t["Acme Widgets"]).toEqual({ tier: "B", score: "55" });
+  expect(t["Acme Widgets"]).toEqual({ tier: "A", score: "55" });
   expect(t["Copper Kettle Co"]).toEqual({ tier: "C", score: "30" });
   await unlockAfterReload(page);
   t = await table(page);
-  expect(t["Acme Widgets"]).toEqual({ tier: "B", score: "55" });
+  expect(t["Acme Widgets"]).toEqual({ tier: "A", score: "55" });
   await nav(page, "scoring");
   await expect(page.getByRole("switch", { name: "Target industry on" })).toHaveAttribute("aria-checked", "false");
 });

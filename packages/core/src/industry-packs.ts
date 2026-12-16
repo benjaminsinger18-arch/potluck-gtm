@@ -43,9 +43,43 @@ export interface PackDef extends PackMeta {
 let n = 0;
 const r = (label: string, field: string, op: Rule["op"], value: Rule["value"], points: number): Rule => ({ id: `r${++n}`, label, field, op, value, points });
 
+const n2 = (v: unknown): number | null => { const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, "")); return Number.isFinite(n) ? n : null; };
+
+/** The number range a numeric rule matches, or null for rules that aren't a plain range. */
+function rangeOf(r: Rule): [number, number] | null {
+  if (r.op === "gte") { const t = n2(r.value); return t === null ? null : [t, Infinity]; }
+  if (r.op === "lte") { const t = n2(r.value); return t === null ? null : [-Infinity, t]; }
+  if (r.op === "between" && Array.isArray(r.value)) {
+    const a = n2(r.value[0]), b = n2(r.value[1]);
+    return a === null || b === null ? null : [Math.min(a, b), Math.max(a, b)];
+  }
+  return null;
+}
+
+/**
+ * The highest score one company can really reach: enabled rules only, and on a field where every rule is a
+ * number range, only ranges that can hold the same value at once count together (a company can't be both
+ * 10-49 and 50-1000 staff).
+ */
+export function maxScore(rules: Rule[]): number {
+  const on = rules.filter((r) => r.enabled !== false && r.points > 0);
+  const byField = new Map<string, Rule[]>();
+  for (const r of on) byField.set(r.field, [...(byField.get(r.field) ?? []), r]);
+  let max = 0;
+  for (const group of byField.values()) {
+    const ranges = group.map(rangeOf);
+    if (ranges.some((x) => x === null)) { max += group.reduce((s, r) => s + r.points, 0); continue; }
+    const rs = ranges as [number, number][];
+    const points = [...new Set(rs.flat().filter(Number.isFinite))];
+    if (!points.length) points.push(0);
+    max += Math.max(...points.map((v) => group.reduce((s, r, i) => s + (v >= rs[i]![0] && v <= rs[i]![1] ? r.points : 0), 0)));
+  }
+  return max;
+}
+
 /** Tier cutoffs scale with what a pack can score: A at 55% of the max, B at 35%. */
 export function tiersFor(rules: Rule[]) {
-  const max = rules.reduce((s, x) => s + Math.max(0, x.points), 0);
+  const max = maxScore(rules);
   return { A: Math.round(max * 0.55), B: Math.round(max * 0.35) };
 }
 

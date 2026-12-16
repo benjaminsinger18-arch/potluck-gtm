@@ -11,7 +11,7 @@ import { scoreAccount, scoreAll, tierFor } from "../../packages/core/src/scoring
 import { ruleMatches } from "../../packages/core/src/rules";
 import { applyLookalike, computeLift, features, type FeatureDef } from "../../packages/core/src/lookalike";
 import { PACKS, getPack } from "../../packages/core/src/packs";
-import { tiersFor } from "../../packages/core/src/industry-packs";
+import { maxScore, tiersFor } from "../../packages/core/src/industry-packs";
 import type { Account, Rule, ScoringConfig } from "../../packages/core/src/types";
 
 const FIX = new URL("./fixtures/", import.meta.url).pathname;
@@ -20,7 +20,7 @@ const generic = () => structuredClone(getPack("generic-b2b").scoring);
 const byName = (cfg: ScoringConfig, accts: Account[]) => Object.fromEntries(scoreAll(accts, cfg).map((s) => [s.account.name, s]));
 const acct = (name: string, fields: Account["fields"] = {}, lists?: Account["lists"]): Account => ({ id: name, name, domain: `${name.toLowerCase()}.example`, fields, ...(lists ? { lists } : {}) });
 
-describe("hand-computed scores, generic-b2b pack (A>=60, B>=40)", () => {
+describe("hand-computed scores, generic-b2b pack (A>=52, B>=33: 55%/35% of max 95)", () => {
   it("basic.csv", () => {
     const s = byName(generic(), load("basic.csv"));
     // Acme: sweet 25 + software 20 + us 10 + hiring 15 + site 5 (tech has 2 < 3)
@@ -38,7 +38,7 @@ describe("hand-computed scores, generic-b2b pack (A>=60, B>=40)", () => {
     const base = 35; // software 20 + us 10 + site 5
     expect(s["Lark"]!.score).toBe(base);
     expect(s["Moss"]!.tier).toBe("ENTERPRISE");
-    expect([s["Nimbus"]!.score, s["Nimbus"]!.tier]).toEqual([base, "C"]); // "about 200" never matches
+    expect([s["Nimbus"]!.score, s["Nimbus"]!.tier]).toEqual([base, "B"]); // "about 200" never matches; 35 >= B 33
     expect([s["Pine"]!.score, s["Rook"]!.score]).toEqual([base, base]);
     expect([s["Quill"]!.score, s["Quill"]!.tier]).toEqual([45, "B"]); // 12.5 → small
     expect(s["Orbit"]!.tier).toBe("ENTERPRISE"); // "1e5" read as 100000 by rules
@@ -120,27 +120,34 @@ describe("rule edge cases", () => {
 });
 
 describe("tier cutoffs vs documented 55% / 35% of max", () => {
-  it("generated packs follow tiersFor (sum of positive points)", () => {
-    for (const p of PACKS.filter((x) => !["generic-b2b", "saas", "infra-network"].includes(x.id)))
-      expect(p.scoring.tiers, p.id).toEqual(tiersFor(p.scoring.rules));
+  it("every pack follows tiersFor (55% / 35% of the highest reachable score)", () => {
+    for (const p of PACKS) expect(p.scoring.tiers, p.id).toEqual(tiersFor(p.scoring.rules));
   });
 
-  it.fails("BUG: base packs (generic-b2b, saas, infra-network) ignore the documented 55%/35% rule", () => {
+  it("base packs (generic-b2b, saas, infra-network) follow the documented 55%/35% rule", () => {
     for (const id of ["generic-b2b", "saas", "infra-network"]) {
       const p = getPack(id);
       expect(p.scoring.tiers, id).toEqual(tiersFor(p.scoring.rules));
     }
   });
 
-  it.fails("BUG: 'max' counts mutually exclusive ranges (generic: sweet-spot AND small size both counted)", () => {
-    // generic-b2b: between 50-1000 (+25) and between 10-49 (+10) can never both hit, so the real max is 95, not 105.
-    const rules = generic().rules;
-    expect(rules.reduce((s, x) => s + Math.max(0, x.points), 0)).toBe(95);
+  it("'max' doesn't count number ranges that can't both match (generic: 50-1000 and 10-49 staff)", () => {
+    expect(maxScore(generic().rules)).toBe(95);
   });
 
-  it("tiersFor ignores the enabled flag (disabled rules still count toward max)", () => {
+  it("disabled rules don't count toward the max", () => {
     const r: Rule[] = [{ id: "1", label: "a", field: "x", op: "exists", points: 100, enabled: false }];
-    expect(tiersFor(r)).toEqual({ A: 55, B: 35 }); // would be 0/0 if disabled rules were excluded
+    expect(tiersFor(r)).toEqual({ A: 0, B: 0 });
+  });
+
+  it("overlapping ranges on one field add up where they overlap", () => {
+    const r: Rule[] = [
+      { id: "1", label: "a", field: "n", op: "gte", value: 100, points: 10 },
+      { id: "2", label: "b", field: "n", op: "between", value: [50, 500], points: 20 },
+      { id: "3", label: "c", field: "n", op: "lte", value: 10, points: 30 },
+    ];
+    expect(maxScore(r)).toBe(30);
+    expect(maxScore([...r, { id: "4", label: "d", field: "m", op: "exists", points: 5 }])).toBe(35);
   });
 });
 

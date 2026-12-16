@@ -117,7 +117,7 @@ After setup, a short tour points at each screen:
 ![Tour](img/tour.png)
 
 **What a pack contains:**
-- **Scoring rules** and tier cut-offs. Tier A starts at 55% of the highest possible score, tier B at 35%.
+- **Scoring rules** and tier cut-offs. Tier A starts at 55% of the highest score one company can reach, tier B at 35%. Only rules that are on count, and number ranges that can't both match (say 10-49 and 50-1,000 staff) count once. Picking a pack sets the cut-offs; after that they stay where you put them.
 - **Email templates** and a 5-step sequence.
 - **How deals happen** in that world: channels that work, the buyers to reach, rules to follow, and the free data sources worth turning on. All of this is on the **Playbook** screen.
 
