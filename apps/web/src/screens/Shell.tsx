@@ -8,6 +8,7 @@ import { FaGithub as Github } from "react-icons/fa";
 import { useWs } from "@/lib/store";
 import { useRoute, go, type Route } from "@/lib/router";
 import { onEgress, type EgressEvent } from "@/lib/egress";
+import { openOnCompanies } from "@/lib/openOn";
 import { REPO_URL, VERSION, GUIDE_URL } from "@/lib/meta";
 import { Tour, startTour } from "@/components/Tour";
 import { cn } from "@/lib/utils";
@@ -170,8 +171,8 @@ export function Shell() {
 
   const commands: CommandItem[] = useMemo(() => [
     ...NAV.map((n) => ({ id: n.id, title: n.label, section: "Go to", icon: <n.icon size={16} />, action: () => go(n.id) })),
-    { id: "import", title: "Add companies", section: "Do", icon: <Download size={16} />, action: () => { go("accounts"); setTimeout(() => window.dispatchEvent(new Event("potluck:import")), 50); } },
-    { id: "enrich", title: "Find info", section: "Do", icon: <Radar size={16} />, action: () => { go("accounts"); setTimeout(() => window.dispatchEvent(new Event("potluck:enrich")), 50); } },
+    { id: "import", title: "Add companies", section: "Do", icon: <Download size={16} />, action: () => openOnCompanies("potluck:import") },
+    { id: "enrich", title: "Find info", section: "Do", icon: <Radar size={16} />, action: () => openOnCompanies("potluck:enrich") },
     { id: "batch", title: "Write drafts", section: "Do", icon: <PenLine size={16} />, action: () => go("drafts") },
     { id: "tour", title: "Tour", section: "Help", icon: <Compass size={16} />, action: () => startTour() },
     { id: "wizard", title: "Redo setup", section: "Help", icon: <Wand2 size={16} />, action: () => go("onboarding") },
@@ -207,7 +208,7 @@ export function Shell() {
         </header>
         <main ref={main} className="min-w-0 flex-1 overflow-y-auto px-4 pt-6 pb-16 md:px-8 md:pt-10">
           <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={r} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            <motion.div key={r} data-screen={r} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
               transition={{ duration: 0.16 }} className="mx-auto max-w-6xl">
               {SCREENS[r]()}
             </motion.div>

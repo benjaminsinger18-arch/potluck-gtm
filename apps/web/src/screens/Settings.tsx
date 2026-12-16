@@ -6,22 +6,26 @@ import {
 } from "lucide-react";
 import { applyTheme, isDark } from "@/lib/theme";
 import { exportVault, importVault, type SenderProfile, type Vault } from "@potluck/core";
-import { createProvider, PRESETS, presetFor } from "@potluck/ai";
+import { createProvider, PRESETS, presetFor, ProviderError } from "@potluck/ai";
 import { SOURCES } from "@potluck/sources";
 import { useWs, allowedHosts } from "@/lib/store";
 import { onEgress, clearEgress, withFeature, type EgressEvent } from "@/lib/egress";
 import { bridgeAlive, bridgeToken } from "@/lib/bridge";
 import * as vault from "@/lib/vault";
-import { freshWorkspace, type Workspace } from "@/lib/workspace";
+import type { Workspace } from "@/lib/workspace";
+import { parseBackup } from "@/lib/backup";
 import { download, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
-import { Chip, HelperCommand, InfoLink, Input, Modal, SectionTitle, Select, Switch } from "@/components/ui";
+import { Chip, HelperCommand, InfoLink, Input, Modal, SectionTitle, Select, Switch, onRadioKeys, radioTabIndex } from "@/components/ui";
 import type { DocId } from "@/lib/meta";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
 /** Other screens can open a section: sessionStorage.setItem(SETTINGS_SECTION, "profile") then go("settings"). */
 export const SETTINGS_SECTION = "potluck-settings-section";
+
+/** Providers with a free tier (see docs/guide.md, AI providers). */
+const FREE_TIER = new Set(["gemini", "openrouter", "groq"]);
 
 /** Pick a sensible model from what the key can use: the preset default, else a fast/cheap one, else the first. */
 function pickModel(list: string[], preferred?: string, current?: string) {
@@ -76,12 +80,13 @@ function ProfileSection() {
   const { ws, update } = useWs();
   const set = <K extends keyof SenderProfile>(k: K, v: SenderProfile[K]) => update((w) => ({ ...w, profile: { ...w.profile, [k]: v } }));
   const field = (k: "company" | "product" | "senderName" | "postalAddress" | "valueProp" | "optOutLine", label: string, placeholder: string, wide?: boolean, req?: boolean) => (
-    <label className={cn("block min-w-0", wide && "sm:col-span-2")}>
-      <span className="mb-1.5 flex items-baseline justify-between text-sm font-semibold text-zinc-200">
-        {label}{req && !ws.profile[k] && <span className="text-xs font-medium text-peach">Needed</span>}
-      </span>
-      <Input value={ws.profile[k]} onChange={(e) => set(k, e.target.value)} placeholder={placeholder} />
-    </label>
+    <div className={cn("relative min-w-0", wide && "sm:col-span-2")}>
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-semibold text-zinc-200">{label}</span>
+        <Input value={ws.profile[k]} onChange={(e) => set(k, e.target.value)} placeholder={placeholder} aria-required={req || undefined} />
+      </label>
+      {req && !ws.profile[k] && <span aria-hidden className="absolute top-0.5 right-0 text-xs font-medium text-peach">Needed</span>}
+    </div>
   );
   return (
     <Panel title="Profile" doc="settings" icon={<UserRound size={18} className="text-rind" />}
@@ -89,7 +94,7 @@ function ProfileSection() {
       <div className="grid gap-4 py-4 sm:grid-cols-2">
         {field("company", "Company", "Acme Inc.")}
         {field("product", "Product", "Acme Flow", false, true)}
-        {field("valueProp", "What it does", "cuts month-end close from 10 days to 3", true)}
+        {field("valueProp", "What it does", "closes month-end in 3 days, not 10", true)}
         {field("senderName", "Your name", "Sam Rivera")}
         {field("postalAddress", "Postal address", "123 Main St, Austin, TX 78701", false, true)}
         {field("optOutLine", "Opt-out line", "Not relevant? Reply 'no' and I won't follow up.", true)}
@@ -121,7 +126,7 @@ function AiSection() {
       set({ model: pickModel(list, p.defaultModel, ws.ai.model), verified: today() });
       setState("ok");
       toast("Saved");
-    } catch (e) { setErr((e as Error).message); setState("err"); set({ verified: undefined }); }
+    } catch (e) { setErr(e instanceof ProviderError ? e.message : "Couldn't connect"); setState("err"); set({ verified: undefined }); }
   };
 
   // Test as soon as a key is pasted.
@@ -153,14 +158,14 @@ function AiSection() {
   return (
     <Panel title="AI" doc="ai" icon={<Bot size={18} className="text-rind" />} right={status}>
       <div className="py-4">
-        <div role="radiogroup" aria-label="AI provider" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {PRESETS.map((x) => {
+        <div role="radiogroup" aria-label="AI provider" onKeyDown={onRadioKeys} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {PRESETS.map((x, i) => {
             const on = ws.ai.kind === x.kind;
             return (
-              <button key={x.kind} role="radio" aria-checked={on} onClick={() => pick(x.kind, x.label, x.defaultModel)}
+              <button key={x.kind} role="radio" aria-checked={on} tabIndex={radioTabIndex(on, i, PRESETS.some((y) => y.kind === ws.ai.kind))} onClick={() => pick(x.kind, x.label, x.defaultModel)}
                 className={cn("flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition",
                   on ? "border-rind bg-rind/10 text-zinc-100 ring-1 ring-rind" : "border-line text-zinc-300 hover:border-zinc-500")}>
-                <span className="truncate">{x.label}</span>{x.local && <span className="shrink-0 text-[11px] text-rind">Local</span>}
+                <span className="min-w-0 break-words">{x.label}</span>{x.local && <span className="shrink-0 text-[11px] text-rind">Local</span>}
               </button>
             );
           })}
@@ -169,7 +174,7 @@ function AiSection() {
       {needsSetup && (
         <>
           {(p.needsKey || ws.ai.kind === "custom") && (
-            <Row stack title="API key" hint={p.keyUrl ? <a href={p.keyUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-rind hover:underline">Get a free key <ExternalLink size={11} /></a> : undefined}>
+            <Row stack title="API key" hint={p.keyUrl ? <a href={p.keyUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-rind hover:underline">{FREE_TIER.has(ws.ai.kind) ? "Get a free key" : "Get a key"} <ExternalLink size={11} /></a> : undefined}>
               <Input type="password" autoComplete="off" aria-label="API key" value={ws.ai.apiKey ?? ""} onChange={(e) => set({ apiKey: e.target.value.trim(), verified: undefined })} />
             </Row>
           )}
@@ -298,17 +303,18 @@ function AppearanceSection() {
 function DataSection() {
   const { ws, update, note } = useWs();
   const [pass, setPass] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"" | "export" | "restore">("");
   const [restoreArmed, setRestoreArmed] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => { if (!restoreArmed) return; const t = setTimeout(() => setRestoreArmed(false), 3000); return () => clearTimeout(t); }, [restoreArmed]);
-  const short = pass.length < 8;
+  // TODO: use passwordOk from @potluck/core once merged (same rule: 8+ code points after NFC, not whitespace-only).
+  const short = !([...pass.normalize("NFC")].length >= 8 && pass.trim() !== "");
 
   const exportNow = async () => {
-    setBusy(true);
+    setBusy("export");
     try { const v = await exportVault(pass, ws); download(`potluck-backup-${today()}.potluck.json`, JSON.stringify(v), "application/json"); toast("Backup downloaded"); }
     catch (e) { toast((e as Error).message || "Export failed", "err"); }
-    finally { setBusy(false); }
+    finally { setBusy(""); }
   };
 
   return (
@@ -318,17 +324,23 @@ function DataSection() {
           <Input type="password" autoComplete="new-password" aria-label="Backup password" value={pass} onChange={(e) => setPass(e.target.value)} />
         </Row>
         <div className="flex flex-wrap gap-2 py-4">
-          <ShimmerButton disabled={short || busy} onClick={exportNow}><Download size={15} /> Export</ShimmerButton>
-          <ShimmerButton variant={restoreArmed ? "danger" : "ghost"} disabled={short || busy}
+          <ShimmerButton disabled={short || !!busy} aria-busy={busy === "export"} onClick={exportNow}>
+            {busy === "export" ? <RefreshCw size={15} className="animate-spin" /> : <Download size={15} />} {busy === "export" ? "Exporting" : "Export"}
+          </ShimmerButton>
+          <ShimmerButton variant={restoreArmed ? "danger" : "ghost"} disabled={short || !!busy} aria-busy={busy === "restore"}
             onClick={() => { if (restoreArmed) { setRestoreArmed(false); file.current?.click(); } else setRestoreArmed(true); }}>
-            <Upload size={15} /> {restoreArmed ? "Replaces all data. Pick file" : "Restore"}
+            {busy === "restore" ? <RefreshCw size={15} className="animate-spin" /> : <Upload size={15} />} {busy === "restore" ? "Restoring" : restoreArmed ? "Replace all data" : "Restore"}
           </ShimmerButton>
           <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Backup file" onChange={async (e) => {
             const f = e.target.files?.[0]; if (!f) return;
-            setBusy(true);
-            try { const data = await importVault<Workspace>(pass, JSON.parse(await f.text()) as Vault); update(() => ({ ...freshWorkspace(), ...data })); note(`Restored backup ${f.name}`, "decision"); toast("Backup restored"); }
+            setBusy("restore");
+            try {
+              const ws = parseBackup(await importVault<unknown>(pass, JSON.parse(await f.text()) as Vault));
+              if (!ws) throw new Error("bad shape");
+              update(() => ws); note(`Restored backup ${f.name}`, "decision"); toast("Backup restored");
+            }
             catch { toast("Wrong password or not a Potluck backup", "err"); }
-            finally { setBusy(false); e.target.value = ""; }
+            finally { setBusy(""); e.target.value = ""; }
           }} />
         </div>
       </Panel>

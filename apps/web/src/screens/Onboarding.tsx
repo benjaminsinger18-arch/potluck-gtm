@@ -9,7 +9,9 @@ import { demoAccounts } from "@/lib/workspace";
 import { go } from "@/lib/router";
 import { cn, today } from "@/lib/utils";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
-import { Field, InfoLink, Input, Switch, Textarea } from "@/components/ui";
+import { Field, InfoLink, Input, Switch, Textarea, onRadioKeys, radioTabIndex } from "@/components/ui";
+
+const SETUP_AI = PRESETS.filter((p) => ["none", "copy", "ollama", "anthropic", "openai", "gemini"].includes(p.kind));
 
 const STEPS = [
   { id: "pack", label: "Field", title: "Pick your field" },
@@ -38,9 +40,19 @@ function More({ children }: { children: ReactNode }) {
   );
 }
 
-function Pick({ on, onClick, children, className }: { on: boolean; onClick: () => void; children: ReactNode; className?: string }) {
+/** The step survives a reload mid-setup (per tab). */
+const STEP_KEY = "potluck-setup-step";
+function savedStep() {
+  try { const n = Number(sessionStorage.getItem(STEP_KEY)); return Number.isInteger(n) && n > 0 && n < STEPS.length ? n : 0; } catch { return 0; }
+}
+
+/** A pack's own data sources ("website" is per-company, never a default). */
+const packSources = (id: string) => getPack(id).sources.filter((s) => s !== "website");
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+function Pick({ on, onClick, children, className, tabIndex }: { on: boolean; onClick: () => void; children: ReactNode; className?: string; tabIndex?: number }) {
   return (
-    <button type="button" role="radio" aria-checked={on} onClick={onClick}
+    <button type="button" role="radio" aria-checked={on} onClick={onClick} tabIndex={tabIndex}
       className={cn("relative flex items-center gap-3 rounded-xl border bg-ink-2 px-4 py-3 text-left transition-colors",
         on ? "border-rind ring-1 ring-rind" : "border-line hover:border-zinc-600", className)}>
       {children}
@@ -54,7 +66,7 @@ function Pick({ on, onClick, children, className }: { on: boolean; onClick: () =
 export function Onboarding() {
   const { ws, update } = useWs();
   const reduce = useReducedMotion();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(savedStep);
   const [dir, setDir] = useState(1);
   const [demo, setDemo] = useState(ws.accounts.length === 0);
   const top = useRef<HTMLDivElement>(null);
@@ -63,20 +75,26 @@ export function Onboarding() {
   const setIcp = (k: string, v: string) => update((w) => ({ ...w, icp: { ...w.icp, [k]: v } }));
   const setProfile = (k: keyof typeof ws.profile, v: string | boolean) => update((w) => ({ ...w, profile: { ...w.profile, [k]: v } }));
 
+  useEffect(() => { try { sessionStorage.setItem(STEP_KEY, String(step)); } catch { /* storage off */ } }, [step]);
   useEffect(() => { top.current?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" }); }, [step, reduce]);
 
   const pickPack = (id: string) => {
     if (id === ws.packId) return; // re-picking the same pack shouldn't wipe tuned ranking and templates
     const p = getPack(id);
-    update((w) => ({ ...w, packId: id, config: structuredClone(p.scoring), templates: structuredClone(p.templates), sequence: structuredClone(p.sequence), lookalike: { ...w.lookalike, defs: structuredClone(p.lookalike) }, sources: w.sources.length ? w.sources : p.sources.filter((s) => s !== "website") }));
+    update((w) => ({ ...w, packId: id, config: structuredClone(p.scoring), templates: structuredClone(p.templates), sequence: structuredClone(p.sequence), lookalike: { ...w.lookalike, defs: structuredClone(p.lookalike) },
+      // Follow the pack, unless the user changed the old pack's sources by hand.
+      sources: !w.sources.length || sameSet(w.sources, packSources(w.packId)) ? packSources(id) : w.sources }));
   };
 
   const finish = () => {
     const addDemo = demo && ws.accounts.length === 0;
+    try { sessionStorage.removeItem(STEP_KEY); } catch { /* storage off */ }
     update((w) => ({
       ...w, onboarded: true,
+      // First run on the pre-picked pack: pickPack never ran, so turn on that pack's sources here.
+      sources: !w.onboarded && !w.sources.length ? packSources(w.packId) : w.sources,
       accounts: addDemo ? demoAccounts() : w.accounts,
-      log: [...w.log, { at: today(), kind: "decision", text: `Workspace set up with the "${getPack(w.packId).name}" pack` }, ...(addDemo ? [{ at: today(), kind: "note" as const, text: "Loaded fictional demo accounts (.example domains)" }] : [])],
+      log: [...w.log, { at: today(), kind: "decision", text: `Workspace set up with the "${getPack(w.packId).name}" pack` }, ...(addDemo ? [{ at: today(), kind: "note" as const, text: "Loaded demo companies" }] : [])],
     }));
     if (!reduce) confetti({ particleCount: 140, spread: 90, origin: { y: 0.6 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"], disableForReducedMotion: true });
     go("dashboard");
@@ -91,9 +109,9 @@ export function Onboarding() {
           return (
             <section key={g}>
               <h2 className="mb-2 text-sm font-medium text-mute">{title}</h2>
-              <div role="radiogroup" aria-label={title} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {packs.map((p) => (
-                  <Pick key={p.id} on={ws.packId === p.id} onClick={() => pickPack(p.id)}>
+              <div role="radiogroup" aria-label={title} onKeyDown={onRadioKeys} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {packs.map((p, i) => (
+                  <Pick key={p.id} on={ws.packId === p.id} onClick={() => pickPack(p.id)} tabIndex={radioTabIndex(ws.packId === p.id, i, packs.some((x) => x.id === ws.packId))}>
                     <span className="text-xl" aria-hidden>{p.emoji}</span>
                     <span className="font-display font-bold">{p.name}</span>
                   </Pick>
@@ -108,7 +126,7 @@ export function Onboarding() {
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Company">{(id) => <Input id={id} value={ws.profile.company} onChange={(e) => setProfile("company", e.target.value)} placeholder="Acme Inc." autoComplete="organization" />}</Field>
         <Field label="Product">{(id) => <Input id={id} value={ws.profile.product} onChange={(e) => setProfile("product", e.target.value)} placeholder="Acme Flow" />}</Field>
-        <Field label="Value in one line" className="md:col-span-2">{(id) => <Input id={id} value={ws.profile.valueProp} onChange={(e) => setProfile("valueProp", e.target.value)} placeholder="Month-end close in 3 days, not 10" />}</Field>
+        <Field label="What it does" className="md:col-span-2">{(id) => <Input id={id} value={ws.profile.valueProp} onChange={(e) => setProfile("valueProp", e.target.value)} placeholder="closes month-end in 3 days, not 10" />}</Field>
         <More>
           <Field label="Problem it solves" className="md:col-span-2">{(id) => <Textarea id={id} value={ws.icp.pain ?? ""} onChange={(e) => setIcp("pain", e.target.value)} placeholder="Finance teams buried in spreadsheets at close" />}</Field>
         </More>
@@ -127,9 +145,9 @@ export function Onboarding() {
       </div>
     ),
     ai: (
-      <div role="radiogroup" aria-label="AI" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {PRESETS.filter((p) => ["none", "copy", "ollama", "anthropic", "openai", "gemini"].includes(p.kind)).map((p) => (
-          <Pick key={p.kind} on={ws.ai.kind === p.kind} onClick={() => update((w) => ({ ...w, ai: { kind: p.kind, model: p.defaultModel } }))}>
+      <div role="radiogroup" aria-label="AI" onKeyDown={onRadioKeys} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {SETUP_AI.map((p, i) => (
+          <Pick key={p.kind} on={ws.ai.kind === p.kind} tabIndex={radioTabIndex(ws.ai.kind === p.kind, i, SETUP_AI.some((x) => x.kind === ws.ai.kind))} onClick={() => update((w) => ({ ...w, ai: { kind: p.kind, model: p.defaultModel } }))}>
             <span className="min-w-0">
               <span className="block font-display font-bold">{p.label}</span>
               <span className={cn("text-xs", p.local ? "text-rind" : "text-mute")}>{p.local ? "Private" : "Your key"}</span>
@@ -149,8 +167,8 @@ export function Onboarding() {
         <More>
           <Field label="Opt-out line" className="md:col-span-2">{(id) => <Input id={id} value={ws.profile.optOutLine} onChange={(e) => setProfile("optOutLine", e.target.value)} placeholder="Not relevant? Reply 'no' and I won't follow up." />}</Field>
           <label className="flex items-center justify-between gap-4 rounded-xl bg-ink-3/60 px-4 py-3 md:col-span-2">
-            <span className="text-sm font-medium">I email people in the EU or UK</span>
-            <Switch on={ws.profile.euWarning} onChange={(v) => setProfile("euWarning", v)} label="EU or UK recipients" />
+            <span className="text-sm font-medium">I email the EU or UK</span>
+            <Switch on={ws.profile.euWarning} onChange={(v) => setProfile("euWarning", v)} label="I email the EU or UK" />
           </label>
         </More>
       </div>
@@ -168,7 +186,7 @@ export function Onboarding() {
               <span className="block h-1 overflow-hidden rounded-full bg-ink-3">
                 <motion.span className="block h-full bg-rind" initial={false} animate={{ width: i <= step ? "100%" : "0%" }} transition={{ type: "spring", stiffness: 220, damping: 30 }} />
               </span>
-              <span className={cn("mt-1.5 hidden text-xs sm:block", i === step ? "font-semibold text-zinc-100" : "text-zinc-500 group-hover:text-zinc-100")}>{x.label}</span>
+              <span className={cn("sr-only text-xs sm:not-sr-only sm:mt-1.5 sm:block", i === step ? "font-semibold text-zinc-100" : "text-zinc-500 group-hover:text-zinc-100")}>{x.label}</span>
             </button>
           </li>
         ))}

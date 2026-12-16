@@ -1,0 +1,28 @@
+import { freshWorkspace, type Workspace } from "./workspace";
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * Checks a decrypted backup before it replaces the workspace.
+ * Every key must have the same kind of value as a fresh workspace (array, object, string, number, boolean).
+ * `accounts` and `profile` are required; unknown keys are dropped. Returns null for anything else.
+ */
+export function parseBackup(data: unknown): Workspace | null {
+  if (!isObj(data) || !Array.isArray(data.accounts) || !isObj(data.profile)) return null;
+  const base = freshWorkspace();
+  const out: Record<string, unknown> = { ...base };
+  for (const [k, def] of Object.entries(base)) {
+    if (!(k in data) || data[k] === undefined) continue;
+    const v = data[k];
+    if (Array.isArray(def) ? !Array.isArray(v) : isObj(def) ? !isObj(v) : typeof v !== typeof def) return null;
+    if (Array.isArray(v) && v.some((x) => x === null || (typeof x !== "object" && typeof x !== "string"))) return null;
+    out[k] = isObj(def) && isObj(v) ? { ...def, ...v } : v;
+  }
+  const ws = out as unknown as Workspace;
+  if (ws.accounts.some((a) => !isObj(a) || typeof a.id !== "string")) return null;
+  const p = ws.profile as unknown as Record<string, unknown>;
+  for (const k of ["company", "product", "valueProp", "senderName", "postalAddress", "optOutLine"]) if (typeof p[k] !== "string") return null;
+  if (typeof p.euWarning !== "boolean") return null;
+  if (typeof ws.ai.kind !== "string") return null;
+  return ws;
+}

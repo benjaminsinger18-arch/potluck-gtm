@@ -26,7 +26,36 @@ export async function withFeature<T>(name: string, fn: () => Promise<T>): Promis
   try { return await fn(); } finally { feature = prev; }
 }
 
-export class BlockedError extends Error {}
+export class BlockedError extends Error { override name = "BlockedError"; }
+
+/** connect-src sources from the page's Content-Security-Policy meta tag, or null when there is none. */
+function cspConnectSources(): string[] | null {
+  const meta = document.querySelector<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy"]');
+  if (!meta) return null;
+  const dir = meta.content.split(";").map((d) => d.trim().split(/\s+/)).find((d) => d[0] === "connect-src") ?? meta.content.split(";").map((d) => d.trim().split(/\s+/)).find((d) => d[0] === "default-src");
+  return dir ? dir.slice(1) : null;
+}
+
+/** True when a CSP source list lets the page connect to `url`. Covers 'self', scheme-only, exact origins and *.host. */
+export function cspAllows(url: URL, sources: string[] | null, self: string): boolean {
+  if (!sources) return true;
+  for (const raw of sources) {
+    const s = raw.toLowerCase();
+    if (s === "*") return true;
+    if (s === "'self'") { if (url.origin === self) return true; continue; }
+    if (/^[a-z][a-z0-9+.-]*:$/.test(s)) { if (url.protocol === s) return true; continue; }
+    const m = s.match(/^(?:([a-z][a-z0-9+.-]*):\/\/)?(\*\.)?([^/:]+)(?::(\d+|\*))?/);
+    if (!m) continue;
+    const [, scheme, wild, host, port] = m;
+    if (scheme && `${scheme}:` !== url.protocol) continue;
+    const h = url.hostname.toLowerCase();
+    if (wild ? !h.endsWith(`.${host}`) : h !== host) continue;
+    const want = port === "*" ? null : port ?? (url.protocol === "http:" ? "80" : "443");
+    const have = url.port || (url.protocol === "http:" ? "80" : "443");
+    if (want === null || want === have) return true;
+  }
+  return false;
+}
 
 function bodySize(b: BodyInit | null | undefined): number {
   if (!b) return 0;
@@ -47,7 +76,8 @@ export function installEgressGuard() {
     const ev: EgressEvent = { id: ++seq, at: Date.now(), host, method: (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), bytes: bodySize(init?.body), status: "blocked", feature };
     events.unshift(ev);
     if (events.length > 500) events.pop();
-    if (!allowed.has(host)) { emit(); throw new BlockedError(`Blocked: ${host} is not turned on. Enable it in Settings → Privacy.`); }
+    // Blocked when the user hasn't turned the host on, or the page's CSP would refuse it anyway.
+    if (!allowed.has(host) || !cspAllows(url, cspConnectSources(), location.origin)) { emit(); throw new BlockedError(`Blocked: ${host}`); }
     try {
       const res = await real(input, init);
       ev.status = res.status;

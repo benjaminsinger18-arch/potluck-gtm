@@ -52,23 +52,23 @@ for (const p of PROVIDERS.filter((x) => x.label !== "OpenRouter")) {
   });
 }
 
-// BUG: OpenRouter's /models list is public, so "Test & save" with any fake key shows "Connected" and saves it as verified.
+// Fixed: OpenRouter's /models list is public, so the key is checked on /key first.
 test("AI OpenRouter: fake key must not show Connected", async ({ page, baseURL }) => {
-  test.fail();
   const g = guard(page, new URL(baseURL!).origin);
   await freshVault(page);
   await settings(page, "AI");
   await pickProvider(page, "OpenRouter");
   await page.getByLabel("API key").fill("sk-fake-123");
-  await page.waitForTimeout(6000);
+  await expect(page.getByRole("alert")).toHaveText("Invalid key", { timeout: 20_000 });
   await page.screenshot({ path: `${SHOT}/openrouter-fake-key-connected.png` });
+  expect(g.outside.length).toBeGreaterThan(0);
   for (const u of g.outside) expect(new URL(u).host).toBe("openrouter.ai");
   await expect(page.getByText("Connected", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Not connected")).toBeVisible();
 });
 
-// BUG: Anthropic shows the raw SDK message (status + request_id + path) and Mistral shows raw JSON, unlike the other providers.
+// Fixed: every provider maps a rejected key to the same short "Invalid key" (no raw JSON / request ids).
 test("AI: fake-key errors are plain text (no raw JSON / request ids)", async ({ page }) => {
-  test.fail();
   await freshVault(page);
   await settings(page, "AI");
   const bad: string[] = [];
@@ -78,7 +78,7 @@ test("AI: fake-key errors are plain text (no raw JSON / request ids)", async ({ 
     const a = page.getByRole("alert");
     await expect(a).toBeVisible({ timeout: 20_000 });
     const t = await a.innerText();
-    if (/[{}]|request_id|path:/.test(t)) { bad.push(`${p.label}: ${t}`); await page.screenshot({ path: `${SHOT}/ai-error-${p.label.split(" ")[0]!.toLowerCase()}.png` }); }
+    if (/[{}]|request_id|path:/.test(t) || t.trim() !== "Invalid key") { bad.push(`${p.label}: ${t}`); await page.screenshot({ path: `${SHOT}/ai-error-${p.label.split(" ")[0]!.toLowerCase()}.png` }); }
   }
   expect(bad).toEqual([]);
 });
@@ -149,12 +149,11 @@ test("AI: quotes in a key are sent as-is, newline is stripped by the input", asy
   await settings(page, "AI");
   await pickProvider(page, "Groq");
   await page.getByLabel("API key").fill('sk-"fake"\'quote-xyz');
-  await expect(page.getByRole("alert")).toContainText("Groq returned 401", { timeout: 20_000 });
+  await expect(page.getByRole("alert")).toHaveText("Invalid key", { timeout: 20_000 });
 });
 
-// BUG: local provider not running -> just "Failed to fetch". Nothing says Ollama isn't running.
+// Fixed: local provider not running -> "Ollama not running", not "Failed to fetch".
 test("AI Ollama not running: error names the problem", async ({ page }) => {
-  test.fail();
   await freshVault(page);
   await settings(page, "AI");
   await page.getByRole("radio", { name: /^Ollama/ }).click();
@@ -162,13 +161,11 @@ test("AI Ollama not running: error names the problem", async ({ page }) => {
   const a = page.getByRole("alert");
   await expect(a).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: `${SHOT}/ollama-failed-to-fetch.png` });
-  await expect(a).not.toHaveText("Failed to fetch");
+  await expect(a).toHaveText("Ollama not running");
 });
 
-// BUG: a base URL that isn't a URL is fetched relative to the app (GET /not%20a%20url/models on the app's own origin)
-// and the error is a JSON parse error ("Unexpected token '<'").
+// Fixed: a base URL that isn't an http(s) URL is refused with "Invalid URL" before any request.
 test("AI custom: invalid base URL gives a clear error and no request", async ({ page, baseURL }) => {
-  test.fail();
   const own: string[] = [];
   page.on("request", (r) => { if (r.url().includes("/models")) own.push(r.url()); });
   await freshVault(page);
@@ -180,13 +177,12 @@ test("AI custom: invalid base URL gives a clear error and no request", async ({ 
   await expect(a).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: `${SHOT}/custom-invalid-base-url.png` });
   expect(own).toEqual([]);
-  await expect(a).not.toContainText("JSON");
+  await expect(a).toHaveText("Invalid URL");
 });
 
-// BUG: a custom host outside the build CSP is shown in "Allowed to reach", but the browser blocks it.
-// The user sees "Failed to fetch" and the Activity log says "Error", not "Blocked".
-test("AI custom: host outside CSP is reported as blocked", async ({ page }) => {
-  test.fail();
+// Fixed: a custom host outside the page's CSP is refused by the firewall: "Blocked: host" and Blocked in the log.
+test("AI custom: host outside CSP is reported as blocked", async ({ page, baseURL }) => {
+  const g = guard(page, new URL(baseURL!).origin);
   await freshVault(page);
   await settings(page, "AI");
   await pickProvider(page, "Any OpenAI-compatible URL");
@@ -195,20 +191,40 @@ test("AI custom: host outside CSP is reported as blocked", async ({ page }) => {
   const a = page.getByRole("alert");
   await expect(a).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: `${SHOT}/custom-csp-failed-to-fetch.png` });
+  await expect(a).toHaveText("Blocked: llm.invalid.example");
+  expect(g.outside).toEqual([]);
   await settings(page, "Privacy");
   await expect(page.getByText("llm.invalid.example", { exact: true })).toBeVisible(); // listed as allowed
-  await expect(page.getByRole("list", { name: "Network requests" })).toContainText("Blocked");
+  const log = page.getByRole("list", { name: "Network requests" });
+  await expect(log).toContainText("Blocked");
+  await expect(log).not.toContainText("Error");
 });
 
-// BUG (Bad design + doc mismatch): the key link reads "Get a free key" for paid providers (guide: Anthropic/OpenAI/Mistral are "Paid per use").
+// Fixed: "Get a free key" only for providers with a free tier (guide: Anthropic/OpenAI/Mistral are "Paid per use").
 test("AI: paid providers don't promise a free key", async ({ page }) => {
-  test.fail();
   await freshVault(page);
   await settings(page, "AI");
   for (const l of ["Anthropic Claude", "OpenAI", "Mistral"]) {
     await pickProvider(page, l);
     await expect(page.getByRole("link", { name: /free key/i })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Get a key" })).toBeVisible();
   }
+  for (const l of ["Google Gemini", "Groq", "OpenRouter"]) {
+    await pickProvider(page, l);
+    await expect(page.getByRole("link", { name: "Get a free key" })).toBeVisible();
+  }
+});
+
+test("AI provider picker: arrow keys move focus, one tab stop", async ({ page }) => {
+  await freshVault(page);
+  await settings(page, "AI");
+  const group = page.getByRole("radiogroup", { name: "AI provider" });
+  expect(await group.getByRole("radio").evaluateAll((els) => els.filter((e) => (e as HTMLElement).tabIndex === 0).length)).toBe(1);
+  await group.getByRole("radio", { name: "No AI" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(group.getByRole("radio", { name: /^Copy-paste/ })).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(group.getByRole("radio", { name: "No AI" })).toBeFocused();
 });
 
 test("AI: key link opens the provider's key page in a new tab", async ({ page }) => {
@@ -318,30 +334,32 @@ test("Data sources: turning a source on adds its hosts to Allowed to reach, and 
 
 /* ---------------- Shell ---------------- */
 
-// BUG: ⌘K "Add companies" / "Find info" and the dashboard "Add companies" / "Find info" buttons only work when already on
-// Companies. From any other screen they navigate but the dialog never opens: the event fires 50 ms after go("accounts"),
-// before the Companies screen has mounted (AnimatePresence mode="wait" exit is 160 ms), so nobody is listening.
+// Fixed: ⌘K "Add companies" / "Find info" wait for the Companies screen to mount before opening the dialog.
 test("Shell: ⌘K Find info / Add companies from another screen open their dialog", async ({ page }) => {
-  test.fail();
   await freshVault(page);
   await page.locator('[data-nav="settings"]').first().click();
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByRole("combobox", { name: "Search" }).fill("Find info");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/accounts$/);
-  await page.waitForTimeout(1000);
-  await page.screenshot({ path: `${SHOT}/palette-find-info-no-dialog.png` });
   await expect(page.getByRole("dialog", { name: "Find info" })).toBeVisible();
+  await page.screenshot({ path: `${SHOT}/palette-find-info-no-dialog.png` });
+  await page.getByRole("dialog", { name: "Find info" }).getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.locator('[data-nav="drafts"]').first().click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByRole("combobox", { name: "Search" }).fill("Add companies");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/accounts$/);
+  await expect(page.getByRole("dialog", { name: "Add companies" })).toBeVisible();
 });
 
 test("Dashboard: Next card 'Add companies' opens the import dialog", async ({ page }) => {
-  test.fail(); // same bug as above (Dashboard.tsx openOn)
   await freshVault(page);
   await page.getByRole("main").getByRole("button", { name: /Add companies/ }).first().click();
   await expect(page).toHaveURL(/#\/accounts$/);
-  await page.waitForTimeout(1000);
-  await page.screenshot({ path: `${SHOT}/dashboard-add-companies-no-dialog.png` });
   await expect(page.getByRole("dialog")).toBeVisible();
+  await page.screenshot({ path: `${SHOT}/dashboard-add-companies-no-dialog.png` });
 });
 
 test("Shell: every nav link opens its screen with no errors", async ({ page, baseURL }) => {
@@ -393,7 +411,9 @@ test("Palette: odd queries, keyboard, every command", async ({ page, baseURL }) 
   }
   // Do + Help
   await open(); await box.fill("Add companies"); await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog").first()).toBeVisible();
+  const add = page.getByRole("dialog", { name: "Add companies" });
+  await expect(add).toBeVisible();
+  await expect.poll(() => add.evaluate((d) => d.contains(document.activeElement))).toBe(true); // trap is live
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await open(); await box.fill("Find info"); await page.keyboard.press("Enter");
@@ -525,14 +545,13 @@ test.describe("Phone 390x844", () => {
     expect(bad).toEqual([]);
   });
 
-  // BUG (Bad design): at 390px the AI provider names are cut off ("Ollama (loc…", "LM Studio (l…", "Copy-paste …", "Any OpenAI-com…") with no tooltip.
+  // Fixed: at 390px the AI provider names wrap instead of being cut off.
   test("AI provider names are not cut off", async ({ page }) => {
-    test.fail();
     await freshVault(page);
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByRole("dialog", { name: "Menu" }).locator('[data-nav="settings"]').click();
     await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "AI", exact: true }).click();
-    const cut = await page.getByRole("radiogroup", { name: "AI provider" }).locator("span.truncate").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
+    const cut = await page.getByRole("radiogroup", { name: "AI provider" }).locator("span").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth || getComputedStyle(e).textOverflow === "ellipsis").map((e) => e.textContent));
     await page.screenshot({ path: "qa-out/f/phone-ai-provider-names-cut.png" });
     expect(cut).toEqual([]);
   });
@@ -592,9 +611,8 @@ test("Keyboard: Tab through dashboard and settings shows a focus ring on every s
   expect([...a, ...b]).toEqual([]);
 });
 
-// BUG: after the modal closes (Escape or Cancel) focus lands on <body>, not on the button that opened it.
+// Fixed: after the modal closes (Escape or Cancel) focus returns to the button that opened it.
 test("Keyboard: Delete-everything dialog traps focus, Escape closes, focus returns", async ({ page }) => {
-  test.fail();
   await freshVault(page);
   await settings(page, "Danger zone");
   const open = page.getByRole("button", { name: "Delete everything" });
@@ -610,6 +628,42 @@ test("Keyboard: Delete-everything dialog traps focus, Escape closes, focus retur
   await page.keyboard.press("Escape");
   await expect(dlg).toHaveCount(0);
   await expect(open).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dlg).toBeVisible();
+  await dlg.getByRole("button", { name: "Cancel" }).click();
+  await expect(dlg).toHaveCount(0);
+  await expect(open).toBeFocused();
+});
+
+test("Backup: Restore shows a label (not a sentence) and a busy state while it runs", async ({ page }) => {
+  await freshVault(page);
+  await settings(page, "Backup & data");
+  await page.getByLabel("Backup password").fill("backup-fake-pass-2026");
+  await page.evaluate(() => {
+    const w = window as unknown as { seen: string[] };
+    w.seen = [];
+    new MutationObserver(() => { for (const b of document.querySelectorAll("button[aria-busy=true]")) w.seen.push(b.textContent ?? ""); })
+      .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+  await page.getByRole("button", { name: "Restore" }).click();
+  const armed = page.getByRole("button", { name: "Replace all data", exact: true });
+  await expect(armed).toBeVisible();
+  // A real (fake-data) encrypted backup: 600k PBKDF2 rounds keep "Restoring" up long enough to see.
+  const file = await page.evaluate(async () => {
+    const c = crypto.subtle, b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const base = await c.importKey("raw", new TextEncoder().encode("backup-fake-pass-2026"), "PBKDF2", false, ["deriveKey"]);
+    const key = await c.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 600_000 }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+    const ct = new Uint8Array(await c.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify({ accounts: "nope" }))));
+    return JSON.stringify({ potluck: "vault", v: 1, salt: b64(salt), iterations: 600_000, data: { v: 1, iv: b64(iv), ct: b64(ct) } });
+  });
+  const chooser = page.waitForEvent("filechooser");
+  await armed.click();
+  await (await chooser).setFiles({ name: "shape.json", mimeType: "application/json", buffer: Buffer.from(file) });
+  await expect(page.getByRole("status")).toContainText("not a Potluck backup", { timeout: 20_000 });
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  expect(seen.some((t) => t.includes("Restoring"))).toBe(true);
+  await expect(page.getByRole("button", { name: "Restore" })).toBeEnabled();
 });
 
 /* ---------------- Playbook ---------------- */

@@ -80,8 +80,7 @@ test.describe("setup wizard", () => {
     await settle(page);
     await page.reload();
     await unlock(page);
-    await expect(page.getByRole("heading", { name: "Pick your field" })).toBeVisible();
-    await next(page);
+    await expect(page.getByRole("heading", { name: "What do you sell?" })).toBeVisible(); // same step
     await expect(page.getByLabel("Company")).toHaveValue("Reloadco Fake");
   });
 
@@ -105,7 +104,7 @@ test.describe("setup wizard", () => {
     await next(page);
     await page.getByLabel("Company").fill(ODD.company);
     await page.getByLabel("Product").fill(ODD.product);
-    await page.getByLabel("Value in one line").fill(LONG);
+    await page.getByLabel("What it does").fill(LONG);
     await next(page);
     await page.getByLabel("Buyer").fill(LONG);
     await page.getByLabel("Company size").fill(ODD.valueProp);
@@ -125,8 +124,8 @@ test.describe("setup wizard", () => {
     expect(g.outside).toEqual([]);
   });
 
-  // BUG (a11y): step labels are `hidden sm:block`, so below 640px the five step buttons have no accessible name.
-  test.fail("mobile (390px): setup step bar buttons have accessible names", async ({ browser }) => {
+  // Fixed: step buttons carry aria-label, so they have names below 640px too.
+  test("mobile (390px): setup step bar buttons have accessible names", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
     await newVault(page);
@@ -138,14 +137,48 @@ test.describe("setup wizard", () => {
     await ctx.close();
   });
 
-  // BUG (a11y): Pick buttons use role=radio inside role=radiogroup but have no arrow-key / roving-tabindex handling.
-  test.fail("pack picker: arrow keys move between options in the radiogroup", async ({ page }) => {
+  // Fixed: radiogroups use arrow keys and a roving tabindex (one tab stop per group).
+  test("pack picker: arrow keys move between options in the radiogroup", async ({ page }) => {
     await newVault(page);
     const first = page.getByRole("radio", { name: PACKS[0]!.name, exact: true });
     await first.focus();
     await page.keyboard.press("ArrowRight");
     const focused = await page.evaluate(() => document.activeElement?.textContent ?? "");
     expect(focused).toContain(PACKS[1]!.name);
+    const group = page.getByRole("radiogroup").first();
+    expect(await group.getByRole("radio").evaluateAll((els) => els.filter((e) => (e as HTMLElement).tabIndex === 0).length)).toBe(1);
+    // Space picks the focused one
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("radio", { name: PACKS[1]!.name, exact: true })).toHaveAttribute("aria-checked", "true");
+    // AI step too
+    for (let i = 0; i < 3; i++) await next(page);
+    const ai = page.getByRole("radiogroup", { name: "AI" });
+    await ai.getByRole("radio").first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(ai.getByRole("radio").nth(1)).toBeFocused();
+  });
+
+  test("reload mid-setup resumes at the same step", async ({ page }) => {
+    await newVault(page);
+    await next(page); await next(page);
+    await expect(page.getByRole("heading", { name: "Who buys?" })).toBeVisible();
+    await page.reload();
+    await unlock(page);
+    await expect(page.getByRole("heading", { name: "Who buys?" })).toBeVisible();
+  });
+
+  test("setup and Settings use the same field names; finish log has no explanations", async ({ page }) => {
+    await newVault(page);
+    await next(page);
+    await expect(page.getByLabel("What it does")).toBeVisible();
+    for (let i = 0; i < 3; i++) await next(page);
+    await page.getByRole("button", { name: "More" }).click();
+    await expect(page.getByRole("switch", { name: "I email the EU or UK" })).toBeVisible();
+    await page.getByRole("button", { name: /^Start/ }).click();
+    await page.getByRole("button", { name: "Close tour" }).click();
+    await route(page, "playbook");
+    await expect(page.getByText("Loaded demo companies").first()).toBeVisible();
+    await expect(page.getByText(/\.example domains/)).toHaveCount(0);
   });
 });
 
@@ -184,9 +217,8 @@ test.describe("packs", () => {
     expect(g.errors).toEqual([]);
   });
 
-  // BUG: pickPack only fills sources when the list is empty, so switching packs keeps the previous pack's
-  // sources and the new pack's own sources (e.g. PeeringDB for Telecom) are never turned on.
-  test.fail("switching pack later swaps data sources to the new pack's", async ({ page }) => {
+  // Fixed: switching packs swaps in the new pack's sources unless the user changed them by hand.
+  test("switching pack later swaps data sources to the new pack's", async ({ page }) => {
     await freshVault(page);
     await route(page, "onboarding");
     await page.getByRole("radio", { name: "Engineering or dev tools", exact: true }).click(); // dns, jobs, github, hn
@@ -199,14 +231,29 @@ test.describe("packs", () => {
     await expect(page.getByRole("switch", { name: /GitHub/i })).toHaveAttribute("aria-checked", "false", { timeout: 3000 });
   });
 
-  // BUG: the default pack is pre-selected but its sources are only applied in pickPack, which never runs for it,
-  // so finishing setup with the default "Startup or B2B company" leaves 0 data sources on.
-  test.fail("finishing setup on the default pack turns on that pack's data sources", async ({ page }) => {
+  // Fixed: finishing first-run setup on the pre-picked pack turns on that pack's sources.
+  test("finishing setup on the default pack turns on that pack's data sources", async ({ page }) => {
     await freshVault(page);
     await route(page, "settings");
     await page.getByRole("button", { name: "Data sources" }).click();
     await shot(page, "default-pack-sources");
     await expect(page.getByText(/^\d+ on$/)).not.toHaveText("0 on", { timeout: 3000 });
+  });
+
+  test("hand-picked data sources survive a pack switch", async ({ page }) => {
+    await freshVault(page);
+    await route(page, "settings");
+    await page.getByRole("button", { name: "Data sources" }).click();
+    const hn = page.getByRole("switch", { name: "Hacker News mentions" });
+    if ((await hn.getAttribute("aria-checked")) !== "true") await hn.click();
+    await settle(page);
+    await route(page, "onboarding");
+    await page.getByRole("radio", { name: "Telecom, ISPs & data centers", exact: true }).click();
+    await settle(page);
+    await route(page, "settings");
+    await page.getByRole("button", { name: "Data sources" }).click();
+    await expect(page.getByRole("switch", { name: "Hacker News mentions" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("switch", { name: /PeeringDB/i })).toHaveAttribute("aria-checked", "false");
   });
 
   test("switching pack replaces old ranking rules (none linger)", async ({ page }) => {
@@ -261,13 +308,14 @@ test.describe("Settings → Profile", () => {
     await expect(page.getByRole("switch", { name: "I email the EU or UK" })).toHaveAttribute("aria-checked", "true");
   });
 
-  // BUG (a11y): the "Needed" badge sits inside the <label>, so the field's name becomes "Product Needed" /
-  // "Postal address Needed" instead of "Product" + aria-required.
-  test.fail("Settings profile fields have clean accessible names", async ({ page }) => {
+  // Fixed: the "Needed" badge sits outside the <label>; required fields use aria-required.
+  test("Settings profile fields have clean accessible names", async ({ page }) => {
     await freshVault(page);
     await openProfile(page);
     for (const l of ["Company", "Product", "What it does", "Your name", "Postal address", "Opt-out line"])
       await expect(page.getByRole("textbox", { name: l, exact: true })).toBeVisible();
+    for (const l of ["Product", "Postal address"]) await expect(page.getByRole("textbox", { name: l, exact: true })).toHaveAttribute("aria-required", "true");
+    await expect(page.getByText("Needed").first()).toBeVisible();
   });
 
   test("10k-char profile values don't overflow Settings or Drafts", async ({ page }) => {
@@ -314,14 +362,13 @@ test.describe("Settings → Profile", () => {
     expect(dialogs).toBe(0);
   });
 
-  // BUG (wording): setup asks "Value in one line" with a noun-phrase placeholder ("Month-end close in 3 days, not 10"),
-  // but templates render "{{product}} {{valueProp}}." so the draft reads "Fakeflow Month-end close in 3 days, not 10."
-  test.fail("value line typed as setup suggests reads as a sentence in drafts", async ({ page }) => {
+  // Fixed: setup's "What it does" has a verb-phrase placeholder, so "{{product}} {{valueProp}}." reads as a sentence.
+  test("value line typed as setup suggests reads as a sentence in drafts", async ({ page }) => {
     await newVault(page);
     await next(page);
     await page.getByLabel("Product").fill("Fakeflow");
-    const ph = await page.getByLabel("Value in one line").getAttribute("placeholder");
-    await page.getByLabel("Value in one line").fill(ph!);
+    const ph = await page.getByLabel("What it does").getAttribute("placeholder");
+    await page.getByLabel("What it does").fill(ph!);
     await next(page); await next(page); await next(page);
     await page.getByRole("button", { name: /^Start/ }).click();
     await page.getByRole("button", { name: "Close tour" }).click();

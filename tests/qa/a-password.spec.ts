@@ -65,7 +65,7 @@ async function restoreFile(page: Page, pass: string, file: { name: string; mimeT
   await page.getByLabel("Backup password").fill(pass);
   await page.getByRole("button", { name: "Restore" }).click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: /Replaces all data/ }).click();
+  await page.getByRole("button", { name: /Replaces? all data/ }).click();
   await (await chooser).setFiles(file as any);
 }
 
@@ -444,14 +444,14 @@ test.describe("backup", () => {
     await expect(toastText(page).getByText(/Wrong password or not a Potluck backup/)).toBeVisible({ timeout: 15_000 });
   });
 
-  // BUG: a correctly encrypted file with the wrong shape is spread straight into the workspace (Settings.tsx:329)
-  // with no validation; accounts: null white-screens the app (reload recovers, since the crash beats the debounced save).
-  test.fail("restore of a valid-password file with bad shape is rejected, app keeps working", async ({ page, baseURL }) => {
+  // Fixed: the decrypted backup's shape is checked (lib/backup.ts) before anything is applied.
+  test("restore of a valid-password file with bad shape is rejected, app keeps working", async ({ page, baseURL }) => {
     const g = guard(page, new URL(baseURL!).origin);
     await freshVault(page);
     const bad = await makeBackup(BACKUP_PASS, { accounts: null, profile: null, log: "x" });
     await restoreFile(page, BACKUP_PASS, { name: "shape.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(bad)) });
-    await page.waitForTimeout(2000);
+    await expect(toastText(page)).toContainText("not a Potluck backup", { timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "Backup" })).toBeVisible();
     await shot(page, "restore-bad-shape");
     expect(g.errors, "page errors after restore").toEqual([]);
     await page.reload();
@@ -469,7 +469,7 @@ test.describe("backup", () => {
     await expect(page.getByRole("button", { name: "Restore" })).toBeDisabled();
     await page.getByLabel("Backup password").fill(BACKUP_PASS);
     await page.getByRole("button", { name: "Restore" }).click();
-    await expect(page.getByRole("button", { name: /Replaces all data/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Replaces? all data/ })).toBeVisible();
     await page.waitForTimeout(3500);
     await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
   });
