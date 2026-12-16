@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2 } from "lucide-react";
 import confetti from "canvas-confetti";
-import { accountsFromCsv, accountsFromDomains, buildMatcher, dedupe, toCsv, type Account, type ScoredAccount } from "@potluck/core";
+import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, dedupe, toCsv, type Account, type ScoredAccount } from "@potluck/core";
 import { enrich, SOURCES } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { sourceCache } from "@/lib/vault";
@@ -81,11 +81,11 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
               : Array.isArray(preview) ? (preview.length
                 ? <><b className="text-zinc-100 tabular-nums">{preview.length}</b> found, <b className="text-zinc-100 tabular-nums">{fresh}</b> new{preview[0] ? <span className="hidden sm:inline">. First: {preview[0].name}</span> : null}</>
                 : <span className="text-flesh">{mode === "csv" ? "No rows." : "No domains."}</span>)
-              : mode === "csv" ? "Needs a company or domain column." : "One per line."}
+              : file ? <span className="text-flesh">Empty file</span> : null}
           </p>
           <div className="ml-auto flex gap-2">
             <ShimmerButton variant="ghost" onClick={close}>Cancel</ShimmerButton>
-            <ShimmerButton onClick={doImport} disabled={!Array.isArray(preview) || !preview.length}>{Array.isArray(preview) && preview.length ? `Add ${preview.length}` : "Add"}</ShimmerButton>
+            <ShimmerButton onClick={doImport} disabled={!Array.isArray(preview) || !preview.length}>{Array.isArray(preview) && fresh > 0 ? `Add ${fresh}` : "Add"}</ShimmerButton>
           </div>
         </div>
       </div>
@@ -228,8 +228,8 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
         className="glass fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto border-l p-6 shadow-2xl">
         <div className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2"><TierBadge tier={s.tier} /><span className="font-mono text-sm text-mute tabular-nums">{s.blend ?? s.score} pts</span></div>
-            <h2 className="mt-2 font-display text-2xl font-bold break-words">{a.name}</h2>
+            <div className="flex items-center gap-2"><TierBadge tier={s.tier} /><span className="font-mono text-sm text-mute tabular-nums">{s.score} pts</span>{s.blend !== undefined && <span className="font-mono text-sm text-mute tabular-nums">Blend {s.blend}</span>}</div>
+            <h2 className="mt-2 line-clamp-2 font-display text-2xl font-bold break-words" title={a.name}>{a.name}</h2>
             {a.domain && <a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" className="text-sm text-mute hover:text-rind hover:underline">{a.domain}</a>}
           </div>
           <button onClick={onClose} className="rounded-lg p-1.5 text-mute hover:bg-ink-3 hover:text-zinc-100" aria-label="Close"><X size={18} /></button>
@@ -295,8 +295,11 @@ export function Accounts() {
   const has = ws.accounts.length > 0;
 
   const exportCsv = () => {
-    const keys = [...new Set(ws.accounts.flatMap((a) => Object.keys(a.fields)).filter((k) => !k.startsWith("_src_")))].sort();
-    const out = [["name", "domain", "tier", "score", "blend", "why", ...keys], ...scored.map((s) => [s.account.name, s.account.domain ?? "", s.tier, s.score, s.blend ?? "", s.why.join("; "), ...keys.map((k) => s.account.fields[k] ?? "")])];
+    // Same shape the importer reads: fields as columns, lists joined with "; ", computed columns prefixed so import skips them.
+    const keys = [...new Set(ws.accounts.flatMap((a) => Object.keys(a.fields)).filter((k) => !k.startsWith("_src_") && !["name", "domain"].includes(k.toLowerCase())))].sort();
+    const listKeys = [...new Set(ws.accounts.flatMap((a) => Object.keys(a.lists ?? {})))].filter((k) => !keys.includes(k)).sort();
+    const computed = ["tier", "score", "blend", "why"].map((k) => COMPUTED_PREFIX + k);
+    const out = [["name", "domain", ...keys, ...listKeys, ...computed], ...scored.map((s) => [s.account.name, s.account.domain ?? "", ...keys.map((k) => s.account.fields[k] ?? ""), ...listKeys.map((k) => (s.account.lists?.[k] ?? []).join("; ")), s.tier, s.score, s.blend ?? "", s.why.join("; ")])];
     download(`potluck-companies-${today()}.csv`, toCsv(out), "text/csv");
     toast(`Exported ${scored.length}`);
   };
@@ -354,12 +357,12 @@ export function Accounts() {
               </thead>
               <tbody>
                 {rows.slice(0, limit).map((s) => (
-                  <tr key={s.account.id} tabIndex={0} aria-label={`${s.account.name}, group ${s.tier}, score ${s.blend ?? s.score}`}
+                  <tr key={s.account.id} tabIndex={0} aria-label={`${s.account.name}, group ${s.tier}, score ${s.score}`}
                     onClick={() => open(s.account.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(s.account.id); } }}
                     className={cn("cursor-pointer border-t border-line/60 transition-colors hover:bg-ink-3 focus-visible:bg-ink-3 focus-visible:outline-none", sel === s.account.id && "bg-ink-3")}>
                     <td className="px-3 py-3 sm:px-4"><TierBadge tier={s.tier} /></td>
                     <td className="min-w-0 px-3 sm:px-4"><div className="truncate font-semibold">{s.account.name}</div>{s.account.domain && <div className="truncate text-xs text-mute">{s.account.domain}</div>}</td>
-                    <td className="px-3 sm:px-4"><div className="mb-1 font-mono text-xs tabular-nums">{s.blend ?? s.score}</div><ScoreBar score={s.blend ?? s.score} /></td>
+                    <td className="px-3 sm:px-4"><div className="mb-1 font-mono text-xs tabular-nums">{s.score}{s.blend !== undefined && <span className="ml-1.5 hidden text-mute sm:inline">Blend {s.blend}</span>}</div><ScoreBar score={s.score} /></td>
                     <td className="hidden truncate px-4 text-xs text-mute md:table-cell">{s.why.slice(0, 3).join(", ")}</td>
                   </tr>
                 ))}
