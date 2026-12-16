@@ -54,7 +54,7 @@ describe("rule edge cases", () => {
     expect(r).toEqual({ score: 0, why: [], tier: "C" });
   });
 
-  it.fails("BUG: decimal points give float noise (0.1 + 0.2 = 0.30000000000000004)", () => {
+  it("decimal points: 0.1 + 0.2 = 0.3 (no float noise)", () => {
     const r = scoreAccount(a, cfg([
       { id: "1", label: "a", field: "employees", op: "exists", points: 0.1 },
       { id: "2", label: "b", field: "employees", op: "exists", points: 0.2 },
@@ -62,7 +62,7 @@ describe("rule edge cases", () => {
     expect(r.score).toBe(0.3);
   });
 
-  it.fails("BUG: a 0-point rule still shows up as a reason (+0)", () => {
+  it("a 0-point rule is not listed as a reason", () => {
     const r = scoreAccount(a, cfg([{ id: "1", label: "zero", field: "employees", op: "exists", points: 0 }]));
     expect(r.why).toEqual([]);
   });
@@ -72,14 +72,14 @@ describe("rule edge cases", () => {
       { id: "1", label: "a", field: "employees", op: "exists", points: 1e308 },
       { id: "2", label: "b", field: "employees", op: "exists", points: 1e308 },
     ]));
-    expect(r.score).toBe(Infinity); // documents the overflow the UI then crashes on (see d-ranking.spec)
+    expect(r.score).toBe(Infinity); // core does not cap; validateConfig keeps |points| <= 1000 so the UI never gets here
   });
 
-  it.fails("BUG: between with min > max never matches (should treat as a range either way)", () => {
+  it("between with min > max is treated as the same range", () => {
     expect(ruleMatches(a, { field: "employees", op: "between", value: [1000, 50] })).toBe(true);
   });
 
-  it.fails("BUG: '50, 1000' in a ≥ rule is read as 501000 (commas+spaces stripped)", () => {
+  it("'50, 1000' in a ≥ rule is not read as 501000", () => {
     // Happens in the UI when you switch a between rule to ≥: parseValue keeps the text "50, 1000".
     expect(ruleMatches(acct("Big", { employees: 600 }), { field: "employees", op: "gte", value: "50, 1000" })).toBe(false);
     expect(ruleMatches(acct("Huge", { employees: 600000 }), { field: "employees", op: "gte", value: "50, 1000" })).toBe(false);
@@ -102,7 +102,7 @@ describe("rule edge cases", () => {
     expect(ruleMatches(a, { field: "nope", op: "missing" })).toBe(true);
   });
 
-  it.fails("BUG: tiers with B > A (allowed by JSON import) make B unreachable", () => {
+  it("tiers with B > A: A is never below B", () => {
     // tierFor checks A first, so with A=10 B=50 a score of 30 lands in A and B can never happen.
     expect(tierFor(30, { A: 10, B: 50 })).toBe("C");
   });
@@ -159,19 +159,19 @@ describe("lookalike", () => {
     expect(out[0]!.blend).toBe(10);
   });
 
-  it.fails("BUG: all-identical companies all get 0% (and a -20 blend penalty) instead of 50%", () => {
+  it("all-identical companies get 50% (no blend penalty)", () => {
     const list = ["A1", "A2", "A3", "A4"].map((n) => row(acct(n, { industry: "x", employees: 100 })));
     const out = applyLookalike(list, [{ feature: "industry=x", customers: 2, others: 2, lift: 0.5 }], defs);
     for (const o of out) expect(o.lookalikePct).toBe(50);
   });
 
-  it.fails("BUG: ties at the top never reach 100% (percentile counts only strictly-lower values)", () => {
+  it("ties at the top reach 100%", () => {
     const list = [row(acct("Lo", { industry: "y" })), row(acct("Hi1", { industry: "x" })), row(acct("Hi2", { industry: "x" }))];
     const out = applyLookalike(list, [{ feature: "industry=x", customers: 2, others: 1, lift: 1 }], defs);
     expect(out.map((o) => o.lookalikePct)).toEqual([0, 100, 100]);
   });
 
-  it.fails("BUG: a trait every company has gets negative lift (shown as 'Rare in customers')", () => {
+  it("a trait every company has gets no negative lift", () => {
     const all = Array.from({ length: 8 }, (_, i) => acct(`T${i}`, { industry: "x" }));
     const lift = computeLift(all.slice(0, 3), all.slice(3), defs).find((l) => l.feature === "industry=x")!;
     expect(lift.lift).toBeGreaterThanOrEqual(0);

@@ -363,7 +363,7 @@ export const INDUSTRY_PACKS: PackDef[] = [
     lookalike: [{ field: "enrollment", buckets: [2500, 10000, 25000] }, { field: "locale" }, { field: "state" }],
   },
   {
-    id: "energy", group: "sell", name: "Energy, utilities & solar", emoji: "⚡",
+    id: "energy", group: "sell", name: "Energy, utilities & solar", emoji: "🔋",
     blurb: "Utilities, co-ops and installers: customers, interconnection queue, solar permits.",
     sources: ["dns", "jobs"],
     channels: ["Email", "APPA, NRECA and state co-op associations", "Solar installer networks", "Trade shows (DISTRIBUTECH, RE+)", "Phone"],

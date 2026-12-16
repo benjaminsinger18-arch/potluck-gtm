@@ -132,7 +132,6 @@ test("duplicates merge: same domain written differently, same name without domai
 });
 
 test("same name with and without a domain merges into one company", async ({ page, baseURL }) => {
-  test.fail(); // LOGIC: dedupe key is domain OR name, so "Solo Co,solo.example" + "Solo Co," stay as 2 companies (scoring.ts:70)
   await setup(page, baseURL);
   await importText(page, "company,domain\nSolo Co,solo.example\nSolo Co,\n");
   await expect(rows(page)).toHaveCount(1);

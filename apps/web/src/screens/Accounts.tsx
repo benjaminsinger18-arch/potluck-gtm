@@ -49,13 +49,13 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
     catch (e) { const m = (e as Error).message; return /company name or domain/i.test(m) ? "Need a company or domain column." : m; }
   }, [text, mode]);
   // How many are actually new after merging duplicates with what's already here.
-  const fresh = Array.isArray(preview) ? dedupe([...ws.accounts, ...preview]).length - ws.accounts.length : 0;
+  const fresh = Array.isArray(preview) ? dedupe(ws.accounts, preview).length - ws.accounts.length : 0;
 
   const close = () => { setText(""); setFile(""); if (fileRef.current) fileRef.current.value = ""; onClose(); };
 
   const doImport = () => {
     if (!Array.isArray(preview) || !preview.length) return;
-    update((w) => ({ ...w, accounts: dedupe([...w.accounts, ...preview]) }));
+    update((w) => ({ ...w, accounts: dedupe(w.accounts, preview) }));
     note(`Imported ${preview.length} rows, ${fresh} new (${mode === "csv" ? "CSV" : "domain list"})`);
     toast(fresh ? `${fresh} added${preview.length > fresh ? `, ${preview.length - fresh} merged` : ""}` : `${preview.length} merged, none new`);
     close();

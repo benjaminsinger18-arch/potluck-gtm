@@ -368,10 +368,9 @@ test("new companies imported after Save show as new, once", async ({ page }) => 
   await page.screenshot({ path: `${SHOT}/changes-new.png`, fullPage: true });
 });
 
-// BUG: re-importing a company with new employees / new jobs (the only way to edit a company in the UI)
-// does not update it: dedupe() keeps the old non-empty values and the old lists, so Compare reports nothing.
-// Cause: packages/core/src/scoring.ts:75-76 (prev wins).
-test.fail("edit via re-import (employees up, job added) shows in Changes", async ({ page }) => {
+// Was a bug (fixed, now a regression check): re-importing a company with new employees / new jobs updates it
+// (dedupe(existing, incoming): the newer non-empty values and lists win), so Compare reports the edit.
+test("edit via re-import (employees up, job added) shows in Changes", async ({ page }) => {
   await cleanStart(page);
   await importCsv(page, readFileSync(FIX + "basic.csv", "utf8"));
   await saveToday(page);

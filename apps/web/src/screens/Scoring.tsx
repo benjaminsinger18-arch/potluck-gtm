@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, RotateCcw, Download, ArrowLeftRight, ChevronDown } from "lucide-react";
 import confetti from "canvas-confetti";
-import { describeRule, getPack, ruleMatches, scoreAll, type Op, type Rule, type ScoringConfig } from "@potluck/core";
+import { describeRule, getPack, round2, ruleMatches, scoreAll, validateConfig, MAX_POINTS, type Op, type Rule, type ScoringConfig } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { download, today, cn } from "@/lib/utils";
@@ -21,20 +21,23 @@ function valueText(r: Rule) { return Array.isArray(r.value) ? r.value.join(", ")
 function parseValue(op: Op, t: string): Rule["value"] {
   const needs = OPS.find((o) => o.op === op)?.needs;
   if (needs === "none") return undefined;
-  if (needs === "list" || needs === "range") return t.split(",").map((x) => x.trim()).filter(Boolean).map((x) => (needs === "range" ? Number(x) : x));
+  if (needs === "range") {
+    const nums = t.split(",").map((x) => x.trim()).filter(Boolean).map(Number).filter(Number.isFinite);
+    return nums.length >= 2 ? [Math.min(nums[0]!, nums[1]!), Math.max(nums[0]!, nums[1]!)] : nums;
+  }
+  if (needs === "list") return t.split(",").map((x) => x.trim()).filter(Boolean);
   return /^-?\d+(\.\d+)?$/.test(t.trim()) ? Number(t) : t;
 }
 
-/** Imported JSON must look like a real config, or the screen crashes on render. */
-function validConfig(x: unknown): ScoringConfig {
-  const c = x as Partial<ScoringConfig>;
-  if (!c || !Array.isArray(c.rules) || typeof c.tiers?.A !== "number" || typeof c.tiers?.B !== "number") throw new Error("needs rules and tiers A/B");
-  const rules = c.rules.map((r, i) => {
-    if (!r || typeof r.field !== "string" || typeof r.op !== "string" || !Number.isFinite(Number(r.points))) throw new Error(`rule ${i + 1} is incomplete`);
-    return { ...r, id: r.id || `r${Date.now()}${i}`, label: r.label || r.field, points: Number(r.points) };
-  });
-  return { ...c, rules, tiers: c.tiers, overrides: Array.isArray(c.overrides) ? c.overrides : [] } as ScoringConfig;
+/** Value text to carry over when the test changes: a single-value test keeps only the first item. */
+function carryValue(r: Rule, op: Op): string {
+  const needs = OPS.find((o) => o.op === op)?.needs;
+  if (needs === "one" && Array.isArray(r.value)) return r.value.length ? String(r.value[0] ?? "") : "";
+  return valueText(r);
 }
+
+/** Slider step: 5 for round weights, 1 for whole numbers, any for decimals, so imported values never snap. */
+const stepFor = (v: number) => (!Number.isInteger(v) ? "any" : v % 5 === 0 ? 5 : 1);
 
 const tierColor = (t: string) => (t === "A" ? "text-rind" : t === "B" ? "text-peach" : "text-mute");
 
@@ -69,6 +72,13 @@ export function Scoring() {
     const t = window.setTimeout(() => commit(draft), 600);
     return () => window.clearTimeout(t);
   }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leaving the screen before the timer fires still saves the last change.
+  const latest = useRef({ draft, config: ws.config, setConfig });
+  latest.current = { draft, config: ws.config, setConfig };
+  useEffect(() => () => {
+    const { draft: d, config, setConfig: save } = latest.current;
+    if (JSON.stringify(d) !== JSON.stringify(config)) save(d);
+  }, []);
 
   const setRule = (id: string, patch: Partial<Rule>) => setDraft((d) => ({ ...d, rules: d.rules.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
   const setCut = (t: "A" | "B", v: number) => setDraft((d) => ({ ...d, tiers: t === "A" ? { A: v, B: Math.min(d.tiers.B, v) } : { A: Math.max(d.tiers.A, v), B: v } }));
@@ -79,11 +89,12 @@ export function Scoring() {
   };
 
   // Score spread: one bar per bucket, cutoffs drawn on top.
-  const scores = preview.map((s) => s.score);
-  const lo = scores.reduce((m, v) => Math.min(m, v), 0), hi = scores.reduce((m, v) => Math.max(m, v), Math.max(100, draft.tiers.A + 10));
-  const BINS = 24, span = (hi - lo) / BINS;
+  const scores = preview.map((s) => s.score).filter(Number.isFinite);
+  const cutA = Number.isFinite(draft.tiers.A) ? draft.tiers.A : 0;
+  const lo = scores.reduce((m, v) => Math.min(m, v), 0), hi = scores.reduce((m, v) => Math.max(m, v), Math.max(100, cutA + 10));
+  const BINS = 24, span = (hi - lo) / BINS || 1;
   const bins = Array.from({ length: BINS }, (_, i) => ({ from: lo + i * span, n: 0 }));
-  for (const s of scores) bins[Math.min(BINS - 1, Math.floor((s - lo) / span))]!.n++;
+  for (const s of scores) { const b = bins[Math.max(0, Math.min(BINS - 1, Math.floor((s - lo) / span)))]; if (b) b.n++; }
   const peak = bins.reduce((m, b) => Math.max(m, b.n), 1);
   const pos = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`;
 
@@ -151,9 +162,9 @@ export function Scoring() {
             <label key={t} className="block">
               <span className="mb-1 flex items-center justify-between text-sm">
                 <span className="flex items-center gap-2"><TierBadge tier={t} /> cutoff</span>
-                <span className="font-mono font-bold tabular-nums">≥ {draft.tiers[t]}</span>
+                <span className="font-mono font-bold tabular-nums">≥ {round2(draft.tiers[t])}</span>
               </span>
-              <input type="range" min={0} max={120} step={5} value={draft.tiers[t]} aria-label={`Tier ${t} cutoff`}
+              <input type="range" min={0} max={Math.max(120, Math.ceil(draft.tiers.A))} step={stepFor(draft.tiers[t])} value={draft.tiers[t]} aria-label={`Tier ${t} cutoff`}
                 onChange={(e) => setCut(t, Number(e.target.value))} className="w-full" />
             </label>
           ))}
@@ -165,7 +176,7 @@ export function Scoring() {
           <h2 className="font-display font-bold">Rules</h2>
           {!draft.rules.length && <Empty icon="⚖️" title="No rules yet"><ShimmerButton className="mt-2" onClick={addRule}><Plus size={16} /> Add rule</ShimmerButton></Empty>}
           <AnimatePresence initial={false}>
-            {draft.rules.map((r) => {
+            {draft.rules.map((r, ri) => {
               const needs = OPS.find((o) => o.op === r.op)?.needs;
               const hits = preview.filter((s) => ruleMatches(s.account, r)).length;
               const off = r.enabled === false;
@@ -176,13 +187,13 @@ export function Scoring() {
                   <div className="flex items-center gap-3">
                     <Switch on={!off} onChange={(v) => setRule(r.id, { enabled: v })} label={`${r.label} on`} />
                     <input value={r.label} onChange={(e) => setRule(r.id, { label: e.target.value })} onBlur={(e) => !e.target.value.trim() && setRule(r.id, { label: r.field })}
-                      className="min-w-0 flex-1 truncate bg-transparent font-semibold outline-none focus:underline focus:decoration-rind focus:underline-offset-4" aria-label="Rule name" />
+                      className="min-w-0 flex-1 truncate bg-transparent font-semibold outline-none focus:underline focus:decoration-rind focus:underline-offset-4" aria-label={`Rule name ${ri + 1}`} />
                     <Chip className="shrink-0 tabular-nums">{hits} hit{hits === 1 ? "" : "s"}</Chip>
                     <motion.span key={r.points} initial={{ scale: 1.3 }} animate={{ scale: 1 }}
-                      className={cn("w-12 shrink-0 text-right font-mono text-lg font-bold tabular-nums", r.points > 0 ? "text-rind" : r.points < 0 ? "text-flesh" : "text-mute")}>{r.points > 0 ? "+" : ""}{r.points}</motion.span>
+                      className={cn("w-12 shrink-0 text-right font-mono text-lg font-bold tabular-nums", r.points > 0 ? "text-rind" : r.points < 0 ? "text-flesh" : "text-mute")}>{r.points > 0 ? "+" : ""}{round2(r.points)}</motion.span>
                   </div>
-                  <input type="range" min={-50} max={50} step={5} value={r.points} aria-label={`${r.label} points`}
-                    onChange={(e) => setRule(r.id, { points: Number(e.target.value) })} className="mt-2 w-full" />
+                  <input type="range" min={Math.min(-50, Math.floor(r.points))} max={Math.max(50, Math.ceil(r.points))} step={stepFor(r.points)} value={r.points} aria-label={`${r.label} points`}
+                    onChange={(e) => { const p = Number(e.target.value); if (Number.isFinite(p) && Math.abs(p) <= MAX_POINTS) setRule(r.id, { points: p }); }} className="mt-2 w-full" />
                   <div className="mt-1 flex items-center gap-2">
                     <button onClick={() => setEditing(open ? null : r.id)} aria-expanded={open}
                       className={cn("flex min-w-0 items-center gap-1 text-xs hover:text-fg", fieldsFound(r.field) ? "text-mute" : "text-peach")}>
@@ -195,15 +206,15 @@ export function Scoring() {
                     {open && (
                       <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                         <div className="grid gap-2 pt-2 sm:grid-cols-[1fr_1fr_1.4fr]">
-                          <Select value={r.field} onChange={(e) => setRule(r.id, { field: e.target.value })} className="py-1.5 text-xs" aria-label="Field">
+                          <Select value={r.field} onChange={(e) => setRule(r.id, { field: e.target.value })} className="py-1.5 text-xs" aria-label={`Field ${ri + 1}`}>
                             {[...new Set([r.field, ...fields])].map((f) => <option key={f} value={f}>{f}{fieldsFound(f) ? "" : " (no data)"}</option>)}
                           </Select>
-                          <Select value={r.op} onChange={(e) => setRule(r.id, { op: e.target.value as Op, value: parseValue(e.target.value as Op, valueText(r)) })} className="py-1.5 text-xs" aria-label="Test">
+                          <Select value={r.op} onChange={(e) => setRule(r.id, { op: e.target.value as Op, value: parseValue(e.target.value as Op, carryValue(r, e.target.value as Op)) })} className="py-1.5 text-xs" aria-label={`Test ${ri + 1}`}>
                             {OPS.map((o) => <option key={o.op} value={o.op}>{o.label}</option>)}
                           </Select>
                           {needs !== "none" && <Input defaultValue={valueText(r)} key={r.op + r.id + valueText(r)} onBlur={(e) => setRule(r.id, { value: parseValue(r.op, e.target.value) })}
                             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                            placeholder={needs === "range" ? "min, max" : needs === "list" ? "a, b, c" : "value"} className="py-1.5 text-xs" aria-label="Value" />}
+                            placeholder={needs === "range" ? "min, max" : needs === "list" ? "a, b, c" : "value"} className="py-1.5 text-xs" aria-label={`Value ${ri + 1}`} />}
                         </div>
                       </motion.div>
                     )}
@@ -245,9 +256,9 @@ export function Scoring() {
           <ShimmerButton variant="ghost" onClick={() => download(`potluck-scoring-${today()}.json`, ioText, "application/json")}><Download size={16} /> Download</ShimmerButton>
           <ShimmerButton onClick={() => {
             try {
-              const c = validConfig(JSON.parse(ioText));
+              const c = validateConfig(JSON.parse(ioText));
               setDraft(c); commit(c); setIoOpen(false); toast("Loaded");
-            } catch (e) { toast(`Not valid: ${(e as Error).message}`, "err"); }
+            } catch (e) { toast(e instanceof SyntaxError ? "Not valid: JSON" : `Not valid: ${(e as Error).message}`, "err"); }
           }}>Load</ShimmerButton>
         </div>
       </Modal>
