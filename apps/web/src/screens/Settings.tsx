@@ -5,7 +5,7 @@ import {
   Moon, Sun, UserRound, Palette, AlertTriangle, Activity, Wand2,
 } from "lucide-react";
 import { applyTheme, isDark } from "@/lib/theme";
-import { exportVault, importVault, type SenderProfile, type Vault } from "@potluck/core";
+import { exportVault, importVault, passwordOk, type SenderProfile, type Vault } from "@potluck/core";
 import { createProvider, PRESETS, presetFor, ProviderError } from "@potluck/ai";
 import { SOURCES } from "@potluck/sources";
 import { useWs, allowedHosts } from "@/lib/store";
@@ -307,8 +307,7 @@ function DataSection() {
   const [restoreArmed, setRestoreArmed] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => { if (!restoreArmed) return; const t = setTimeout(() => setRestoreArmed(false), 3000); return () => clearTimeout(t); }, [restoreArmed]);
-  // TODO: use passwordOk from @potluck/core once merged (same rule: 8+ code points after NFC, not whitespace-only).
-  const short = !([...pass.normalize("NFC")].length >= 8 && pass.trim() !== "");
+  const short = !passwordOk(pass);
 
   const exportNow = async () => {
     setBusy("export");

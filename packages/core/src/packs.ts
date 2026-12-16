@@ -1,7 +1,7 @@
 import type { ScoringConfig } from "./types";
 import type { Template } from "./drafts";
 import type { FeatureDef } from "./lookalike";
-import { AUDIENCE_PACKS, INDUSTRY_PACKS, tiersFor, type PackDef, type PackMeta } from "./industry-packs";
+import { AUDIENCE_PACKS, INDUSTRY_PACKS, INFRA_PLAYBOOK, tiersFor, type PackDef, type PackMeta } from "./industry-packs";
 
 export interface Pack extends Partial<PackMeta> {
   id: string;
@@ -158,8 +158,8 @@ const META: Record<string, PackMeta> = {
 export const PACKS: Pack[] = [
   ...BASE_PACKS.slice(0, 2).map((p) => ({ ...p, ...META[p.id] })),
   ...AUDIENCE_PACKS.map(fromDef),
-  { ...BASE_PACKS[2]!, ...META["infra-network"], ...(() => { const t = INDUSTRY_PACKS.find((x) => x.id === "telecom")!; return { channels: t.channels, personas: t.personas, compliance: t.compliance, look: t.look }; })() },
-  ...INDUSTRY_PACKS.filter((x) => x.id !== "telecom").map(fromDef),
+  { ...BASE_PACKS[2]!, ...META["infra-network"], ...INFRA_PLAYBOOK },
+  ...INDUSTRY_PACKS.map(fromDef),
 ];
 
 export const getPack = (id: string) => PACKS.find((p) => p.id === id) ?? PACKS[0]!;

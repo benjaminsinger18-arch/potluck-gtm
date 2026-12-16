@@ -338,21 +338,58 @@ test("table rows: keyboard Enter opens detail, Escape closes", async ({ page, ba
 });
 
 test("table can be sorted by a column", async ({ page, baseURL }) => {
-  test.fail(); // DESIGN/MISSING: no sort controls; column headers are plain <th> (Accounts.tsx:349-352). Always score order.
-  await setup(page, baseURL);
+  const g = await setup(page, baseURL);
   await importText(page, fx("basic.csv"));
-  await expect(page.locator("thead th button, thead th[aria-sort]").first()).toBeVisible({ timeout: 2000 });
+  const names = () => rows(page).locator("td:nth-child(2) .font-semibold").allTextContents();
+  const head = page.getByRole("button", { name: "Company" });
+  await head.click();
+  await expect(page.locator("th[aria-sort=ascending]")).toHaveCount(1);
+  const asc = await names();
+  expect(asc).toEqual([...asc].sort((x, y) => x.localeCompare(y)));
+  await head.click();
+  await expect(page.locator("th[aria-sort=descending]")).toHaveCount(1);
+  expect(await names()).toEqual([...asc].reverse());
+  await head.click(); // third click: back to default order
+  await expect(page.locator("th[aria-sort=ascending], th[aria-sort=descending]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Score" }).click();
+  const scores = await rows(page).locator("td:nth-child(3) .font-mono").allTextContents();
+  const nums = scores.map((t) => parseFloat(t));
+  expect(nums).toEqual([...nums].sort((x, y) => y - x));
+  clean(g);
 });
 
 test("a single company can be edited and deleted from its detail panel", async ({ page, baseURL }) => {
-  test.fail(); // DESIGN/MISSING: detail panel has only Exclude; no edit, no per-company delete (Accounts.tsx:252-256). Only "Remove all".
-  await setup(page, baseURL);
+  const g = await setup(page, baseURL);
   await importText(page, fx("basic.csv"));
+  await page.getByRole("searchbox", { name: "Search companies" }).fill("Delta Orchard");
   await rows(page).first().click();
   const d = page.getByRole("dialog");
-  await page.screenshot({ path: SHOT + "detail-no-edit-delete.png" });
-  await expect(d.getByRole("button", { name: /edit/i })).toBeVisible({ timeout: 2000 });
-  await expect(d.getByRole("button", { name: /delete|remove/i })).toBeVisible({ timeout: 2000 });
+  await d.getByRole("button", { name: "Edit" }).click();
+  await d.getByLabel("Domain").fill("not a domain");
+  await expect(d.getByRole("button", { name: "Save" })).toBeDisabled();
+  await d.getByLabel("Domain").fill("deltaorchard.example");
+  await d.getByLabel("Name").fill("Delta Orchard Renamed");
+  await d.getByLabel("employees").fill("900");
+  await d.getByRole("button", { name: "Save" }).click();
+  await expect(d.getByRole("heading", { name: "Delta Orchard Renamed" })).toBeVisible();
+  await expect(d.getByText("900")).toBeVisible();
+  // Saves start 50 ms after an edit; 300 ms is still faster than a person can reload. (Browsers don't
+  // guarantee async writes finish during unload, so a machine-speed reload within ~50 ms can still lose an edit.)
+  await page.waitForTimeout(300);
+  await page.reload();
+  await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
+  await page.getByRole("button", { name: "Unlock" }).click();
+  await toCompanies(page);
+  await page.getByRole("searchbox", { name: "Search companies" }).fill("Renamed");
+  await expect(rows(page)).toHaveCount(1);
+  await rows(page).first().click();
+  const del = page.getByRole("dialog").getByRole("button", { name: /^Delete/ });
+  await del.click();
+  await expect(del).toHaveText(/Delete\? Click again/);
+  await del.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(0);
+  clean(g);
 });
 
 test("Exclude moves a company out and Include brings it back", async ({ page, baseURL }) => {

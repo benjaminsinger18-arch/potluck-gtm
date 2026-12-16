@@ -219,6 +219,7 @@ test.describe("gate: unlock", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByRole("button", { name: "Forgot it?" }).click();
+    await page.getByRole("dialog").getByLabel("Type delete to confirm").fill("delete");
     await page.getByRole("dialog").getByRole("button", { name: "Delete everything" }).click();
     await expect(page.getByRole("heading", { name: "Set a password" })).toBeVisible();
     await freshVaultNoGoto(page, "new-fake-pass-2026");
@@ -237,6 +238,7 @@ test.describe("gate: unlock", () => {
     await openSettings(page, "Profile");
     await page.getByRole("button", { name: "Lock" }).first().click();
     await page.getByRole("button", { name: "Forgot it?" }).click();
+    await page.getByRole("dialog").getByLabel("Type delete to confirm").fill("delete");
     await page.getByRole("dialog").getByRole("button", { name: "Delete everything" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0); // wipe clears the form when it finishes
     await page.getByLabel("Password", { exact: true }).fill("restart-fake-2026");
@@ -246,12 +248,24 @@ test.describe("gate: unlock", () => {
     expect(await page.evaluate(() => location.hash)).not.toContain("settings");
   });
 
-  // Design note: "Forgot it?" lets anyone at the locked screen wipe the vault with one click (no typed confirm, unlike
-  // Settings "Delete everything"). It never reveals data. This test documents the behavior; it passes.
+  test("locked screen: Delete everything stays off until 'delete' is typed", async ({ page }) => {
+    await freshVault(page);
+    await page.getByRole("button", { name: "Lock" }).first().click();
+    await page.getByRole("button", { name: "Forgot it?" }).click();
+    const del = page.getByRole("dialog").getByRole("button", { name: "Delete everything" });
+    await expect(del).toBeDisabled();
+    await page.getByRole("dialog").getByLabel("Type delete to confirm").fill("delet");
+    await expect(del).toBeDisabled();
+    await page.getByRole("dialog").getByLabel("Type delete to confirm").fill("delete");
+    await expect(del).toBeEnabled();
+  });
+
+  // "Forgot it?" lets someone without the password wipe (typed "delete" confirm), but never reveals data.
   test("locked screen: wipe without the password only deletes, never reveals", async ({ page }) => {
     await freshVault(page);
     await page.getByRole("button", { name: "Lock" }).first().click();
     await page.getByRole("button", { name: "Forgot it?" }).click();
+    await page.getByRole("dialog").getByLabel("Type delete to confirm").fill("delete");
     await page.getByRole("dialog").getByRole("button", { name: "Delete everything" }).click();
     await expect(page.getByRole("heading", { name: "Set a password" })).toBeVisible();
     const rows = await page.evaluate(async () => {
@@ -374,6 +388,7 @@ test.describe("two tabs", () => {
     const b = await context.newPage();
     await b.goto("/");
     await b.getByRole("button", { name: "Forgot it?" }).click();
+    await b.getByRole("dialog").getByLabel("Type delete to confirm").fill("delete");
     await b.getByRole("dialog").getByRole("button", { name: "Delete everything" }).click();
     await expect(b.getByRole("heading", { name: "Set a password" })).toBeVisible();
     await expect(a.getByRole("heading", { name: "Set a password" })).toBeVisible({ timeout: 10_000 });

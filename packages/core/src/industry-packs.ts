@@ -157,31 +157,22 @@ export const AUDIENCE_PACKS: PackDef[] = [
   },
 ];
 
+/** Playbook for the "Telecom, ISPs & data centers" pick (infra-network): channels, people, rules and free data. */
+export const INFRA_PLAYBOOK: Pick<PackMeta, "channels" | "personas" | "compliance" | "look"> = {
+  channels: ["Email", "NANOG and regional NOG meetings", "IX member meetings", "Trade shows (PTC, MetroConnect, DCD)", "WISPA, Fiber Broadband Assoc., NTCA", "Phone for small ISPs", "Distributors and VARs"],
+  personas: ["CTO", "VP Network Engineering", "Network architect", "Peering coordinator", "NOC manager", "Data center ops director", "Owner/GM"],
+  compliance: ["Don't use PeeringDB contacts for marketing (AUP)", "No sales posts on NANOG lists", CAN_SPAM, EU],
+  look: [
+    { source: "PeeringDB", what: "Networks, IX ports, facilities", auth: "none", browser: true, url: "https://www.peeringdb.com/api/net" },
+    { source: "RIPEstat", what: "Announced prefixes per ASN", auth: "none", browser: true, url: "https://stat.ripe.net/data/announced-prefixes/data.json" },
+    { source: "ARIN RDAP", what: "Who owns an ASN", auth: "none", browser: true, url: "https://rdap.arin.net/registry/autnum/{asn}" },
+    { source: "USAC E-Rate Form 470", what: "Schools and libraries buying connectivity", auth: "none", browser: true, url: "https://opendata.usac.org/resource/jt8s-3q52.json" },
+  ],
+};
+
+n += 7; // the removed telecom pack's 7 rules: keeps later rule ids stable for saved setups
+
 export const INDUSTRY_PACKS: PackDef[] = [
-  {
-    id: "telecom", group: "sell", name: "Telecom, ISPs & data centers", emoji: "📡",
-    blurb: "Networks and data centers: IX ports, facilities, prefixes and growth.",
-    sources: ["peeringdb", "dns"],
-    channels: ["Email", "NANOG and regional NOG meetings", "IX member meetings", "Trade shows (PTC, MetroConnect, DCD)", "WISPA, Fiber Broadband Assoc., NTCA", "Phone for small ISPs", "Distributors and VARs"],
-    personas: ["CTO", "VP Network Engineering", "Network architect", "Peering coordinator", "NOC manager", "Data center ops director", "Owner/GM"],
-    compliance: ["Don't use PeeringDB contacts for marketing (AUP)", "No sales posts on NANOG lists", CAN_SPAM, EU],
-    look: [
-      { source: "PeeringDB", what: "Networks, IX ports, facilities", auth: "none", browser: true, url: "https://www.peeringdb.com/api/net" },
-      { source: "RIPEstat", what: "Announced prefixes per ASN", auth: "none", browser: true, url: "https://stat.ripe.net/data/announced-prefixes/data.json" },
-      { source: "ARIN RDAP", what: "Who owns an ASN", auth: "none", browser: true, url: "https://rdap.arin.net/registry/autnum/{asn}" },
-      { source: "USAC E-Rate Form 470", what: "Schools and libraries buying connectivity", auth: "none", browser: true, url: "https://opendata.usac.org/resource/jt8s-3q52.json" },
-    ],
-    rules: [
-      r("Type: NSP, ISP or content", "net_type", "in", ["NSP", "Cable/DSL/ISP", "Content"], 10),
-      r("2+ IX connections", "ix_connections", "gte", 2, 15),
-      r("2+ facilities", "facilities", "gte", 2, 10),
-      r("100G+ ports", "max_port_g", "gte", 100, 15),
-      r("50+ announced IPv4 prefixes", "prefixes_v4", "gte", 50, 5),
-      r("New IX port recently", "new_ports", "gte", 1, 15),
-      r("Updated PeeringDB in last 90 days", "pdb_updated_days", "lte", 90, 5),
-    ],
-    lookalike: [{ field: "net_type" }, { field: "ix_connections", buckets: [1, 3, 10] }, { field: "max_port_g", buckets: [10, 100, 400] }],
-  },
   {
     id: "manufacturing", group: "sell", name: "Manufacturing & industrial", emoji: "🏭",
     blurb: "Plants and factories: size, sites, certifications, EPA and OSHA records.",

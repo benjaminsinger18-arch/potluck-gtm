@@ -83,8 +83,9 @@ The first screen asks you to set a password. It creates an encrypted vault in th
 - **Encryption:** AES-GCM-256. The key comes from your password through PBKDF2 with 600,000 rounds. The key stays in memory only while the vault is unlocked.
 - **The password can't be recovered.** No one can reset it, because no one else ever has it. Write it down.
 - **Auto-lock:** the vault locks itself after a set number of idle minutes (Settings → Privacy). Press **Lock** in the top bar to lock it now.
-- **Start over:** on the lock screen, "Forgot it?" then **Delete everything** deletes the vault from this browser. Nothing can bring it back.
-- **Saving:** every change is encrypted and saved as you go. There is no save button.
+- **Start over:** on the lock screen, "Forgot it?", type `delete`, then **Delete everything** deletes the vault from this browser. Nothing can bring it back.
+- **One tab at a time:** opening the vault in a new tab closes it in the old one ("Open in another tab"). **Use here** takes it back after your password.
+- **Saving:** every change is encrypted and saved within a moment, and again when you close or hide the tab. There is no save button.
 
 What leaves your device:
 - **Nothing,** until you turn on a data source or pick a cloud AI provider.
@@ -129,11 +130,13 @@ Switching packs later replaces the scoring rules and templates; your accounts st
 **Add** (Companies → **Add**, or ⌘K → Add companies):
 - **CSV** from any CRM or spreadsheet. Potluck looks for a name column (`name`, `company`, `account`...) and a domain column (`domain`, `website`, `url`...). Every other column becomes a field you can score on.
 - **A list of domains**, one per line.
-- Duplicates are merged by domain.
+- Duplicates are merged by domain, or by name when one copy has no domain. Importing a company again updates it with the newer values.
 
 **Special columns.** These are read as lists, split on `;` or `|`: `jobs`, `tech`, `mentions`, `repos`, `subdomains`, `notes`. Example: `tech` = `HubSpot;Slack;AWS`.
 
-**The table** shows each account's tier, score and the top reasons. Click a row to see every rule that matched, with its points, and the lookalike percentile if you've used [Similar](#similar).
+**The table** shows each account's tier, score and the top reasons. Click **Group**, **Company** or **Score** to sort; click again to reverse, a third time to go back to the default order. Click a row to see every rule that matched, with its points, and the lookalike percentile if you've used [Similar](#similar).
+
+**Edit or delete one company:** open it, then **Edit** (name, domain and fields; Save) or **Delete** (click twice). **Exclude** keeps it but never drafts it.
 
 ![One company opened](img/company.png)
 

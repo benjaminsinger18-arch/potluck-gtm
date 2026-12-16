@@ -182,14 +182,14 @@ test.describe("setup wizard", () => {
 });
 
 test.describe("packs", () => {
-  test("19 pickable packs (telecom def is folded into infra-network) with unique ids and names", async () => {
+  test("19 pickable packs (telecom playbook lives in infra-network) with unique ids and names", async () => {
     expect(PACKS).toHaveLength(19);
     expect(new Set(PACKS.map((p) => p.id)).size).toBe(19);
     expect(new Set(PACKS.map((p) => p.name)).size).toBe(19);
   });
 
   // BUG (design): "Engineering or dev tools" and "Energy, utilities & solar" both use ⚡ in the picker and Playbook.
-  test.fail("every pack has its own emoji", async () => {
+  test("every pack has its own emoji", async () => {
     const dupes = PACKS.map((p) => p.emoji).filter((e, i, a) => a.indexOf(e) !== i);
     expect(dupes, `emoji used twice: ${dupes.join(" ")} (${PACKS.filter((p) => dupes.includes(p.emoji)).map((p) => p.name).join(", ")})`).toEqual([]);
   });

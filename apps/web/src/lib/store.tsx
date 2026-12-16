@@ -60,14 +60,15 @@ export function WorkspaceProvider({ initial, children, onLock, onElsewhere }: { 
     return chain.current;
   }, []);
 
-  // Debounced encrypted save.
+  // Encrypted save, started almost at once: a save that waits risks being cut off by a fast reload or close.
+  // Saves are chained and skip when nothing changed, so bursts of edits collapse into a few writes.
   useEffect(() => {
     latest.current = ws;
     setAllowedHosts(allowedHosts(ws));
     dirty.current = true;
     setSaving(true);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void flush(), 400);
+    timer.current = window.setTimeout(() => void flush(), 50);
   }, [ws, flush]);
 
   // Save before the page goes away or into the background, so a reload or close right after an edit keeps it.

@@ -336,7 +336,7 @@ test("Similar: percentages 0-100 and ranked desc, customers kept out of matches"
 });
 
 // BUG: with lookalike on, the Companies panel shows the blend as "pts" while the Why list adds up to the rule score.
-bug("Similar on: shown pts equals the sum of the Why reasons", async ({ page }) => {
+test("Similar on: shown pts equals the sum of the Why reasons", async ({ page }) => {
   await runSimilar(page);
   await nav(page, "accounts");
   await page.getByRole("row", { name: /^Gale Gears/ }).click();

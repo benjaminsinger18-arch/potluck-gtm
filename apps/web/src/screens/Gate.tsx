@@ -31,6 +31,9 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
   const [err, setErr] = useState("");
   const [shake, setShake] = useState(0);
   const [nukeOpen, setNukeOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const typedOk = typed.trim().toLowerCase() === "delete";
+  const closeNuke = () => { setNukeOpen(false); setTyped(""); };
   const [nuking, setNuking] = useState(false);
   const isNew = mode === "new";
   const s = strength(pass);
@@ -57,7 +60,7 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
 
   const nuke = async () => {
     setNuking(true);
-    try { await vault.nuke(); location.hash = ""; setNukeOpen(false); setPass(""); setPass2(""); setErr(""); toast("Wiped"); onNuked(); }
+    try { await vault.nuke(); location.hash = ""; setNukeOpen(false); setTyped(""); setPass(""); setPass2(""); setErr(""); toast("Wiped"); onNuked(); }
     catch { toast("Couldn't wipe. Try again.", "err"); }
     finally { setNuking(false); }
   };
@@ -118,12 +121,15 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
         </motion.div>
       </div>
 
-      <Modal open={nukeOpen} onClose={() => setNukeOpen(false)} title="Start over?">
-        <p className="mb-5 text-sm text-zinc-400">No reset. This deletes everything.</p>
-        <div className="flex justify-end gap-2">
-          <ShimmerButton variant="ghost" onClick={() => setNukeOpen(false)}>Cancel</ShimmerButton>
-          <ShimmerButton variant="danger" disabled={nuking} onClick={() => void nuke()}>Delete everything</ShimmerButton>
-        </div>
+      <Modal open={nukeOpen} onClose={closeNuke} title="Start over?">
+        <p className="mb-3 text-sm text-zinc-400">No reset. Type <b>delete</b> to confirm.</p>
+        <form onSubmit={(e) => { e.preventDefault(); if (typedOk && !nuking) void nuke(); }}>
+          <Input autoFocus aria-label="Type delete to confirm" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="delete" />
+          <div className="mt-4 flex justify-end gap-2">
+            <ShimmerButton type="button" variant="ghost" onClick={closeNuke}>Cancel</ShimmerButton>
+            <ShimmerButton type="submit" variant="danger" disabled={!typedOk || nuking}>Delete everything</ShimmerButton>
+          </div>
+        </form>
       </Modal>
     </div>
   );

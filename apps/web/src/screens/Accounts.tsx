@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2 } from "lucide-react";
+import { Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2, Pencil, ArrowUp, ArrowDown } from "lucide-react";
 import confetti from "canvas-confetti";
-import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, dedupe, toCsv, type Account, type ScoredAccount } from "@potluck/core";
+import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, toCsv, validDomain, type Account, type ScoredAccount } from "@potluck/core";
 import { enrich, SOURCES } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { sourceCache } from "@/lib/vault";
@@ -194,11 +194,49 @@ function EnrichModal({ open, onClose }: { open: boolean; onClose: () => void }) 
   );
 }
 
+type SortKey = "group" | "name" | "score";
+const TIER_RANK: Record<string, number> = { A: 0, B: 1, C: 2, ENTERPRISE: 3, OFFSHORE: 4, CHECK: 5, CUSTOMER: 6, EXCLUDED: 7 };
+
+function SortTh({ k, label, sort, onSort, className }: { k: SortKey; label: string; sort: { key: SortKey; dir: 1 | -1 } | null; onSort: (k: SortKey) => void; className?: string }) {
+  const on = sort?.key === k;
+  return (
+    <th scope="col" className={className} aria-sort={on ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+      <button type="button" onClick={() => onSort(k)} className={cn("inline-flex items-center gap-1 hover:text-zinc-100", on && "text-zinc-100")}>
+        {label}{on && (sort.dir === 1 ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />)}
+      </button>
+    </th>
+  );
+}
+
 function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
   const { ws, update, note } = useWs();
   const a = s.account;
   const fields = Object.entries(a.fields).filter(([k, v]) => !k.startsWith("_src_") && v !== "" && v != null);
   const excludedBy = ws.excludes.filter((e) => buildMatcher([e])(a.name, a.domain));
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState({ name: a.name, domain: a.domain ?? "", fields: fields.map(([k, v]) => [k, String(v)] as [string, string]) });
+  const [confirmDel, setConfirmDel] = useState(false);
+  useEffect(() => { if (!confirmDel) return; const t = setTimeout(() => setConfirmDel(false), 4000); return () => clearTimeout(t); }, [confirmDel]);
+  const badDomain = draft.domain.trim() !== "" && !validDomain(draft.domain);
+  const saveEdit = () => {
+    const name = draft.name.trim();
+    if (!name || badDomain) return;
+    const domain = validDomain(draft.domain) || undefined;
+    update((w) => ({ ...w, accounts: w.accounts.map((x) => x.id !== a.id ? x : {
+      ...x, name, domain, updatedAt: new Date().toISOString(),
+      fields: { ...x.fields, ...Object.fromEntries(draft.fields.map(([k, v]) => [k, coerce(v)])) },
+    }) }));
+    note(`Edited ${name}`);
+    setEditing(false);
+    toast("Saved");
+  };
+  const remove = () => {
+    if (!confirmDel) { setConfirmDel(true); return; }
+    update((w) => ({ ...w, accounts: w.accounts.filter((x) => x.id !== a.id) }));
+    note(`Deleted ${a.name}`, "decision");
+    toast(`${a.name} deleted`);
+    onClose();
+  };
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -237,7 +275,20 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
         <H3>Why</H3>
         <ul className="mb-5 space-y-1 text-sm">{s.why.length ? s.why.map((w, i) => <li key={`${i}-${w}`} className={cn(w.startsWith("-") ? "text-flesh-2" : w.startsWith("+") ? "text-rind" : "text-peach")}>{w}</li>) : <li className="text-mute">No rules matched.</li>}</ul>
         {s.lookalikePct !== undefined && <p className="mb-5 text-sm text-zinc-300">Like your customers: <b className="tabular-nums">{s.lookalikePct}th</b> pct</p>}
-        {fields.length > 0 && <>
+        {editing ? (
+          <form className="mb-5 space-y-3" onSubmit={(e) => { e.preventDefault(); saveEdit(); }}>
+            <label className="block text-xs text-mute">Name<Input className="mt-1" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} aria-invalid={!draft.name.trim()} /></label>
+            <label className="block text-xs text-mute">Domain<Input className="mt-1" value={draft.domain} onChange={(e) => setDraft({ ...draft, domain: e.target.value })} aria-invalid={badDomain} /></label>
+            {badDomain && <p role="alert" className="text-xs text-flesh">Not a domain</p>}
+            {draft.fields.map(([k, v], i) => (
+              <label key={k} className="block text-xs text-mute">{k}<Input className="mt-1" value={v} onChange={(e) => setDraft({ ...draft, fields: draft.fields.map((f, j) => j === i ? [k, e.target.value] : f) })} /></label>
+            ))}
+            <div className="flex gap-2">
+              <ShimmerButton type="submit" size="sm" disabled={!draft.name.trim() || badDomain}>Save</ShimmerButton>
+              <ShimmerButton type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>Cancel</ShimmerButton>
+            </div>
+          </form>
+        ) : fields.length > 0 && <>
           <H3>Fields</H3>
           <dl className="mb-5 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
             {fields.map(([k, v]) => <Fragment key={k}><dt className="truncate text-mute">{k}</dt><dd className="min-w-0 truncate" title={String(v)}>{String(v)}{a.fields[`_src_${k}`] ? <span className="ml-1 text-[10px] text-mute">({String(a.fields[`_src_${k}`])})</span> : null}</dd></Fragment>)}
@@ -253,6 +304,8 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
           {excludedBy.length
             ? <ShimmerButton variant="ghost" size="sm" onClick={include}><Undo2 size={14} /> Include</ShimmerButton>
             : <ShimmerButton variant="danger" size="sm" onClick={exclude}><Ban size={14} /> Exclude</ShimmerButton>}
+          {!editing && <ShimmerButton variant="ghost" size="sm" onClick={() => setEditing(true)}><Pencil size={14} /> Edit</ShimmerButton>}
+          <ShimmerButton variant="danger" size="sm" className="ml-auto" onClick={remove} onBlur={() => setConfirmDel(false)}><Trash2 size={14} /> {confirmDel ? "Delete? Click again" : "Delete"}</ShimmerButton>
         </div>
       </motion.aside>
     </>
@@ -270,6 +323,8 @@ export function Accounts() {
   const [sel, setSel] = useState<string | null>(initial.id ?? null);
   const [limit, setLimit] = useState(PAGE);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 } | null>(null);
+  const toggleSort = (key: SortKey) => setSort((cur) => cur?.key !== key ? { key, dir: key === "score" ? -1 : 1 } : cur.dir === (key === "score" ? -1 : 1) ? { key, dir: cur.dir === 1 ? -1 : 1 } : null);
 
   useEffect(() => {
     const i = () => setImp(true), e = () => setEnr(true);
@@ -291,6 +346,15 @@ export function Accounts() {
   const rows = useMemo(() => scored.filter((s) =>
     (tab === "all" || s.tier === tab || (tab === "other" && !["A", "B", "C"].includes(s.tier)))
     && (!needle || `${s.account.name} ${s.account.domain ?? ""}`.toLowerCase().includes(needle))), [scored, tab, needle]);
+  const sorted = useMemo(() => {
+    if (!sort) return rows;
+    const cmp: Record<SortKey, (x: ScoredAccount, y: ScoredAccount) => number> = {
+      group: (x, y) => (TIER_RANK[x.tier] ?? 9) - (TIER_RANK[y.tier] ?? 9),
+      name: (x, y) => x.account.name.localeCompare(y.account.name),
+      score: (x, y) => x.score - y.score,
+    };
+    return [...rows].sort((x, y) => sort.dir * cmp[sort.key](x, y) || x.account.name.localeCompare(y.account.name));
+  }, [rows, sort]);
   const selected = sel ? scored.find((s) => s.account.id === sel) : undefined;
   const has = ws.accounts.length > 0;
 
@@ -349,14 +413,14 @@ export function Accounts() {
             <table className="w-full table-fixed text-sm">
               <thead>
                 <tr className="text-left text-xs font-medium text-mute">
-                  <th scope="col" className="w-16 px-3 py-2.5 sm:w-20 sm:px-4">Group</th>
-                  <th scope="col" className="px-3 sm:px-4">Company</th>
-                  <th scope="col" className="w-24 px-3 sm:w-36 sm:px-4">Score</th>
+                  <SortTh k="group" label="Group" sort={sort} onSort={toggleSort} className="w-16 px-3 py-2.5 sm:w-20 sm:px-4" />
+                  <SortTh k="name" label="Company" sort={sort} onSort={toggleSort} className="px-3 sm:px-4" />
+                  <SortTh k="score" label="Score" sort={sort} onSort={toggleSort} className="w-24 px-3 sm:w-36 sm:px-4" />
                   <th scope="col" className="hidden w-[38%] px-4 md:table-cell">Why</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.slice(0, limit).map((s) => (
+                {sorted.slice(0, limit).map((s) => (
                   <tr key={s.account.id} tabIndex={0} aria-label={`${s.account.name}, group ${s.tier}, score ${s.score}`}
                     onClick={() => open(s.account.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(s.account.id); } }}
                     className={cn("cursor-pointer border-t border-line/60 transition-colors hover:bg-ink-3 focus-visible:bg-ink-3 focus-visible:outline-none", sel === s.account.id && "bg-ink-3")}>
