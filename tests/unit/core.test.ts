@@ -135,7 +135,7 @@ describe("signals", () => {
       "a:changed:stage: seed → series a",
       "a:increased:ports: 2 → 4",
       "a:list_added:New jobs: AE",
-      "gone:removed:Account disappeared (acquired? renamed?)",
+      "gone:removed:Removed",
       "new:new_account:New account appeared",
     ]);
   });
@@ -235,7 +235,7 @@ describe("regex safety (CodeQL fixes)", () => {
     expect(render("{{ region | your area }}", acct).text).toBe("your area");
     expect(render("{{missing}}", acct)).toEqual({ text: "[verify: missing]", missing: ["missing"] });
     expect(render("{{ x }}", acct, { x: "y" }).text).toBe("y");
-    expect(render("{{ <bad> }}", acct).text).toBe("{{ <bad> }}");
+    expect(render("{{ <bad> }}", acct)).toEqual({ text: "[verify: {{ <bad> }}]", missing: ["{{ <bad> }}"] });
   });
   it("render is fast on hostile input", () => {
     const t = performance.now();

@@ -22,10 +22,20 @@ export function shield(input: string, opts: { names?: string[]; companies?: stri
     reverse.set(value, t);
     return t;
   };
+  // Names and company names are matched literally, in any script. A boundary check is only added at an edge that is a
+  // letter or digit of a script written with spaces (against letters of such scripts), so "Acme" doesn't match inside "Acmes", while
+  // "株式会社テスト", "Harbor, Inc." and "🍀 Lucky Co" are still found. Existing tokens are never rewritten.
+  const SPACED = "\\p{Script=Latin}\\p{Script=Greek}\\p{Script=Cyrillic}\\p{Script=Armenian}\\p{Script=Georgian}\\p{Script=Hebrew}\\p{Script=Arabic}\\p{N}_";
+  const spaced = new RegExp(`[${SPACED}]`, "u");
   const literal = (kind: string, list?: string[]) => {
-    for (const v of [...(list ?? [])].filter((x) => x && x.trim().length > 1).sort((a, b) => b.length - a.length)) {
-      const re = new RegExp(`\\b${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi");
-      text = text.replace(re, (m) => tok(kind, m));
+    const vals = [...new Set((list ?? []).map((x) => (x ?? "").replace(/\s+/g, " ").trim()))].filter((x) => x.length > 1 || /[^\x00-\x7f]/.test(x));
+    for (const v of vals.sort((a, b) => b.length - a.length)) {
+      const body = v.split(" ").map((w) => w.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("\\s+");
+      const chars = [...v];
+      const pre = spaced.test(chars[0]!) ? `(?<![${SPACED}\\p{M}])` : "";
+      const post = spaced.test(chars[chars.length - 1]!) ? `(?![${SPACED}\\p{M}])` : "";
+      const re = new RegExp(`${pre}${body}${post}`, "giu");
+      text = text.split(/(⟦[A-Z]+_\d+⟧)/u).map((part, i) => (i % 2 ? part : part.replace(re, (m) => tok(kind, m)))).join("");
     }
   };
   for (const [kind, re] of PATTERNS) text = text.replace(re, (m) => tok(kind, m));

@@ -12,7 +12,14 @@ export function download(name: string, data: string, type = "text/plain") {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export const today = () => new Date().toISOString().slice(0, 10);
+/** Local calendar date (YYYY-MM-DD) for a Date or ISO timestamp. Never the UTC date. */
+export function localDay(d: Date | string = new Date()): string {
+  const x = typeof d === "string" ? new Date(d) : d;
+  if (Number.isNaN(x.getTime())) return typeof d === "string" ? d.slice(0, 10) : "";
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+}
+
+export const today = () => localDay();
 
 export function readFile(f: File): Promise<string> {
   return f.text();
