@@ -104,9 +104,9 @@ test("disable a rule: ranks update at once, persist after reload, history logged
   await expect(page.getByRole("switch", { name: "Target industry on" })).toHaveAttribute("aria-checked", "false");
 });
 
-// BUG: the Ranking screen saves 600 ms after the last change and the timer is cleared on unmount,
+// Was a bug (fixed, now a regression check): the Ranking screen saves 600 ms after the last change and the timer is cleared on unmount,
 // so a change made right before leaving the screen is silently dropped.
-bug("change a weight then leave the screen at once: change is kept", async ({ page }) => {
+test("change a weight then leave the screen at once: change is kept", async ({ page }) => {
   await setup(page, basic);
   await nav(page, "scoring");
   const slider = page.getByRole("slider", { name: "Target industry points" });
@@ -136,8 +136,8 @@ test("rule on a field no company has: marked (no data), 0 hits", async ({ page }
   await expect(page.getByText("0 hits")).toBeVisible();
 });
 
-// BUG: decimals produce float noise in the score.
-bug("decimal points: 0.1 + 0.2 shows 0.3", async ({ page }) => {
+// Was a bug (fixed, now a regression check): decimals produce float noise in the score.
+test("decimal points: 0.1 + 0.2 shows 0.3", async ({ page }) => {
   await setup(page, basic);
   await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("a", "employees", "exists", null, 0.1), rule("b", "employees", "exists", null, 0.2)], overrides: [] });
   await page.waitForTimeout(1200);
@@ -146,8 +146,8 @@ bug("decimal points: 0.1 + 0.2 shows 0.3", async ({ page }) => {
   expect(t["Acme Widgets"]!.score).toBe("0.3");
 });
 
-// BUG: two very large weights overflow to Infinity and the score-spread chart throws.
-bug("very large weights: Ranking screen does not crash", async ({ page, baseURL }) => {
+// Was a bug (fixed, now a regression check): two very large weights overflow to Infinity and the score-spread chart throws.
+test("very large weights: Ranking screen does not crash", async ({ page, baseURL }) => {
   const g = guard(page, new URL(baseURL!).origin);
   await setup(page, basic);
   await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("a", "employees", "exists", null, 1e308), rule("b", "employees", "exists", null, 1e308)], overrides: [] }, false);
@@ -157,8 +157,8 @@ bug("very large weights: Ranking screen does not crash", async ({ page, baseURL 
   await expect(page.getByRole("heading", { name: "Ranking" })).toBeVisible();
 });
 
-// BUG: an override without a rule passes import validation and crashes the app.
-bug("import: override without a rule is rejected, not a crash", async ({ page, baseURL }) => {
+// Was a bug (fixed, now a regression check): an override without a rule passes import validation and crashes the app.
+test("import: override without a rule is rejected, not a crash", async ({ page, baseURL }) => {
   const g = guard(page, new URL(baseURL!).origin);
   await setup(page, basic);
   await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [], overrides: [{ tier: "A" }] }, false);
@@ -168,8 +168,8 @@ bug("import: override without a rule is rejected, not a crash", async ({ page, b
   await expect(page.getByText(/Not valid/)).toBeVisible();
 });
 
-// BUG: import accepts B cutoff above A, which makes tier B unreachable.
-bug("import: B cutoff above A is rejected or swapped", async ({ page }) => {
+// Was a bug (fixed, now a regression check): import accepts B cutoff above A, which makes tier B unreachable.
+test("import: B cutoff above A is rejected or swapped", async ({ page }) => {
   await setup(page, basic);
   await importRules(page, { name: "t", tiers: { A: 10, B: 50 }, rules: [rule("x", "employees", "gte", 100, 30)], overrides: [] });
   await page.waitForTimeout(1200);
@@ -178,8 +178,8 @@ bug("import: B cutoff above A is rejected or swapped", async ({ page }) => {
   expect(t["Acme Widgets"]!.tier).not.toBe("A");
 });
 
-// BUG: an Infinity cutoff (1e999 in JSON) is saved as null and after reload every company is A.
-bug("import: absurd cutoff survives reload without flipping everyone to A", async ({ page }) => {
+// Was a bug (fixed, now a regression check): an Infinity cutoff (1e999 in JSON) is saved as null and after reload every company is A.
+test("import: absurd cutoff survives reload without flipping everyone to A", async ({ page }) => {
   await setup(page, basic);
   await importRules(page, '{"name":"t","tiers":{"A":1e999,"B":40},"rules":[{"id":"x","label":"x","field":"employees","op":"exists","points":5}],"overrides":[]}');
   await page.waitForTimeout(1500);
@@ -192,16 +192,16 @@ bug("import: absurd cutoff survives reload without flipping everyone to A", asyn
   expect(t["Delta Orchard"]!.tier).toBe("C");
 });
 
-// BUG: between with min > max silently matches nothing.
-bug("between with min > max still matches the range", async ({ page }) => {
+// Was a bug (fixed, now a regression check): between with min > max silently matches nothing.
+test("between with min > max still matches the range", async ({ page }) => {
   await setup(page, basic);
   await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("rev", "employees", "between", [1000, 50], 10)], overrides: [] });
   await page.screenshot({ path: OUT + "between-reversed.png" });
   await expect(page.getByText("2 hits")).toBeVisible({ timeout: 3000 }); // Acme 250, Ember 600
 });
 
-// BUG: switching a "between 50, 1000" rule to "≥" keeps the text "50, 1000", which is read as ≥ 501000.
-bug("switch between → ≥ keeps a sensible threshold", async ({ page }) => {
+// Was a bug (fixed, now a regression check): switching a "between 50, 1000" rule to "≥" keeps the text "50, 1000", which is read as ≥ 501000.
+test("switch between → ≥ keeps a sensible threshold", async ({ page }) => {
   await setup(page, basic);
   await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("size", "employees", "between", [50, 1000], 10)], overrides: [] });
   await expect(page.getByText("2 hits")).toBeVisible(); // Acme 250, Ember 600
@@ -240,8 +240,8 @@ test("listCount and override tiers, reasons match points", async ({ page }) => {
   await expect(why.getByText("-15 neg")).toBeVisible();
 });
 
-// BUG: a rule worth 0 points still shows up as a "+0" reason.
-bug("Why list: a 0-point rule is not shown as a reason", async ({ page }) => {
+// Was a bug (fixed, now a regression check): a rule worth 0 points still shows up as a "+0" reason.
+test("Why list: a 0-point rule is not shown as a reason", async ({ page }) => {
   await setup(page, basic);
   await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("zero", "industry", "eq", "retail", 0)], overrides: [] });
   await page.waitForTimeout(1200);
@@ -281,13 +281,13 @@ test("Similar: 1 company, button disabled with count", async ({ page }) => {
   await setup(page, "company,domain,industry\nSolo Pine,solopine.example,retail\n");
   await nav(page, "lookalike");
   await expect(page.getByRole("button", { name: /Find similar/ })).toBeDisabled();
-  await expect(page.getByText("Need 2+ customers (0)")).toBeVisible();
+  await expect(page.getByText("Customers 0/2")).toBeVisible();
 });
 
 const identical = ["company,domain,industry,country", ...Array.from({ length: 8 }, (_, i) => `Twin ${i},twin${i}.example,software,us`)].join("\n");
 
-// BUG: when every company is identical, all get 0% and lose 20 points (blend) instead of a neutral 50%.
-bug("Similar: identical companies get a neutral 50%", async ({ page }) => {
+// Was a bug (fixed, now a regression check): when every company is identical, all get 0% and lose 20 points (blend) instead of a neutral 50%.
+test("Similar: identical companies get a neutral 50%", async ({ page }) => {
   await setup(page, identical);
   await nav(page, "lookalike");
   await page.getByLabel("Customer domains").fill("twin0.example\ntwin1.example\ntwin2.example");
@@ -316,7 +316,7 @@ async function runSimilar(page: Page) {
   await nav(page, "lookalike");
   await page.getByLabel("Customer domains").fill("acme-widgets.example\nfableforge.example\nemberfreight.example");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText("Need 2+ customers")).toHaveCount(0);
+  await expect(page.getByText(/^Customers \d\/2$/)).toHaveCount(0);
   await page.getByRole("button", { name: /Find similar/ }).click();
   await page.waitForTimeout(800);
 }
@@ -363,9 +363,9 @@ test("crash configs are not persisted: reload + unlock gives a working app", asy
   expect(g.errors).toEqual([]);
 });
 
-// BUG: a trait that EVERY customer has (and every other company too) is listed as "Rare in customers"
+// Was a bug (fixed, now a regression check): a trait that EVERY customer has (and every other company too) is listed as "Rare in customers"
 // because the smoothed lift goes negative when there are fewer customers than others.
-bug("Similar: a trait all customers share is not listed as rare", async ({ page }) => {
+test("Similar: a trait all customers share is not listed as rare", async ({ page }) => {
   await setup(page, identical);
   await nav(page, "lookalike");
   await page.getByLabel("Customer domains").fill("twin0.example\ntwin1.example\ntwin2.example");
@@ -373,7 +373,7 @@ bug("Similar: a trait all customers share is not listed as rare", async ({ page 
   await page.getByRole("button", { name: /Find similar/ }).click();
   await page.waitForTimeout(800);
   await page.screenshot({ path: OUT + "similar-rare-but-shared.png", fullPage: true });
-  await expect(page.getByText(/Rare in customers/)).toHaveCount(0);
+  await expect(page.getByText(/^Rare:/)).toHaveCount(0);
 });
 
 const sizes = (withText: boolean) => ["company,domain,employees",
@@ -400,17 +400,17 @@ test("Similar: numeric trait is grouped into ranges (control, all numbers)", asy
   await expect(page.getByText(/^employees \d/).first()).toBeVisible();
 });
 
-// BUG: one text cell ("about 200") in a number column turns off range grouping for the whole column,
+// Was a bug (fixed, now a regression check): one text cell ("about 200") in a number column turns off range grouping for the whole column,
 // so no size pattern is found at all.
-bug("Similar: one text cell does not stop numeric grouping", async ({ page }) => {
+test("Similar: one text cell does not stop numeric grouping", async ({ page }) => {
   await sizeLookalike(page, true);
   await page.screenshot({ path: OUT + "similar-text-breaks-buckets.png", fullPage: true });
   await expect(page.getByText(/^employees \d/).first()).toBeVisible();
 });
 
-// BUG: the points slider is -50..50 in steps of 5, so imported weights like 37 or 200 are shown wrong
+// Was a bug (fixed, now a regression check): the points slider is -50..50 in steps of 5, so imported weights like 37 or 200 are shown wrong
 // and nudging the slider silently snaps them.
-bug("points slider shows an imported off-grid / out-of-range weight", async ({ page }) => {
+test("points slider shows an imported off-grid / out-of-range weight", async ({ page }) => {
   await setup(page, basic);
   await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("odd", "employees", "exists", null, 37), rule("big", "domain", "exists", null, 200)], overrides: [] });
   const odd = page.getByRole("slider", { name: "odd points" });

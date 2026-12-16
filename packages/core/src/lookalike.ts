@@ -36,7 +36,10 @@ export function features(a: Account, defs: FeatureDef[]): string[] {
 
 export interface Lift { feature: string; customers: number; others: number; lift: number }
 
-/** Smoothed log-lift: how much more common a feature is among customers than among everyone else. */
+/**
+ * Smoothed log-lift: how much more common a feature is among customers than among everyone else.
+ * Both rates are shrunk toward the overall rate, so a trait every company has gets lift 0.
+ */
 export function computeLift(customers: Account[], others: Account[], defs: FeatureDef[]): Lift[] {
   const count = (list: Account[]) => {
     const m = new Map<string, number>();
@@ -50,22 +53,32 @@ export function computeLift(customers: Account[], others: Account[], defs: Featu
   for (const k of keys) {
     const cc = c.get(k) ?? 0, oc = o.get(k) ?? 0;
     if (cc + oc < MIN_SUPPORT || k.endsWith("=?")) continue;
-    const lift = Math.log(((cc + 1) / (nc + 2)) / ((oc + 1) / (no + 2)));
-    out.push({ feature: k, customers: cc, others: oc, lift: Math.round(lift * 1000) / 1000 });
+    const p0 = (cc + oc) / (nc + no), K = 2;
+    const lift = Math.log(((cc + p0 * K) / (nc + K)) / ((oc + p0 * K) / (no + K)));
+    out.push({ feature: k, customers: cc, others: oc, lift: Math.round(lift * 1000) / 1000 || 0 });
   }
   return out.sort((a, b) => b.lift - a.lift || a.feature.localeCompare(b.feature));
 }
 
-/** Adds lookalikePct (0-100 percentile of summed lift) and blend = score + round((pct-50)*0.4). */
+/**
+ * Adds lookalikePct and blend = score + round((pct-50)*weight).
+ * pct = share of the companies that differ from this one that score lower. Ties get equal values;
+ * all-identical gives 50.
+ */
 export function applyLookalike(scored: ScoredAccount[], lifts: Lift[], defs: FeatureDef[], weight = 0.4): ScoredAccount[] {
   const map = new Map(lifts.map((l) => [l.feature, l.lift]));
   const raw = scored.map((s) => features(s.account, defs).reduce((sum, f) => sum + (map.get(f) ?? 0), 0));
-  const sorted = [...raw].sort((a, b) => a - b);
+  const key = (n: number) => Math.round(n * 1e6) / 1e6; // ignore float noise when comparing
+  const sorted = raw.map(key).sort((a, b) => a - b);
+  const lowerBound = (v: number, strict: boolean) => {
+    let lo = 0, hi = sorted.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (strict ? sorted[m]! < v : sorted[m]! <= v) lo = m + 1; else hi = m; }
+    return lo;
+  };
   return scored.map((s, i) => {
-    const r = raw[i]!;
-    let below = 0;
-    while (below < sorted.length && sorted[below]! < r) below++;
-    const pct = sorted.length > 1 ? Math.round((below / (sorted.length - 1)) * 100) : 50;
+    const r = key(raw[i]!);
+    const below = lowerBound(r, true), above = sorted.length - lowerBound(r, false);
+    const pct = below + above > 0 ? Math.round((below / (below + above)) * 100) : 50;
     return { ...s, lookalikePct: pct, blend: s.score + Math.round((pct - 50) * weight) };
   });
 }
