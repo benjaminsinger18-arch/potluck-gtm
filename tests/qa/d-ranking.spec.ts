@@ -22,7 +22,7 @@ async function setup(page: Page, csv: string | null) {
   if (csv === null) return;
   await page.getByRole("button", { name: "Add companies" }).click();
   await page.getByLabel("CSV text").fill(csv);
-  await page.getByRole("button", { name: /^Add \d+/ }).click();
+  await page.getByRole("button", { name: /^(Add|Update) \d+/ }).click();
   await expect(page.getByLabel("CSV text")).toHaveCount(0);
 }
 

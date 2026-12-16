@@ -27,7 +27,7 @@ async function openImport(page: Page) {
 async function paste(page: Page, text: string) {
   await dlg(page).getByLabel(/CSV text|Domains/).fill(text);
 }
-async function addBtn(page: Page) { return dlg(page).getByRole("button", { name: /^Add( \d+)?$/ }); }
+async function addBtn(page: Page) { return dlg(page).getByRole("button", { name: /^(Add|Update)( \d+)?$/ }); }
 async function importText(page: Page, text: string) {
   await openImport(page);
   await paste(page, text);

@@ -49,7 +49,7 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
     catch (e) { const m = (e as Error).message; return /company name or domain/i.test(m) ? "Need a company or domain column." : m; }
   }, [text, mode]);
   // How many are actually new after merging duplicates with what's already here.
-  const fresh = Array.isArray(preview) ? dedupe(ws.accounts, preview).length - ws.accounts.length : 0;
+  const fresh = Array.isArray(preview) ? Math.max(0, dedupe(ws.accounts, preview).length - ws.accounts.length) : 0;
 
   const close = () => { setText(""); setFile(""); if (fileRef.current) fileRef.current.value = ""; onClose(); };
 
@@ -85,7 +85,7 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           </p>
           <div className="ml-auto flex gap-2">
             <ShimmerButton variant="ghost" onClick={close}>Cancel</ShimmerButton>
-            <ShimmerButton onClick={doImport} disabled={!Array.isArray(preview) || !preview.length}>{Array.isArray(preview) && fresh > 0 ? `Add ${fresh}` : "Add"}</ShimmerButton>
+            <ShimmerButton onClick={doImport} disabled={!Array.isArray(preview) || !preview.length}>{!Array.isArray(preview) || !preview.length ? "Add" : fresh > 0 ? `Add ${fresh}` : `Update ${preview.length}`}</ShimmerButton>
           </div>
         </div>
       </div>

@@ -21,7 +21,7 @@ async function importCsv(page: Page, csv: string) {
   await nav(page, "accounts");
   await page.getByRole("button", { name: /^(Add companies|Add)$/ }).first().click();
   await page.getByLabel("CSV text").fill(csv);
-  await page.getByRole("button", { name: /^Add \d+/ }).click();
+  await page.getByRole("button", { name: /^(Add|Update) \d+/ }).click();
   await expect(page.getByLabel("CSV text")).toHaveCount(0);
 }
 
