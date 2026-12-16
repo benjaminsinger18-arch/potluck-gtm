@@ -24,16 +24,68 @@ async function* sse(res: Response): AsyncGenerator<string> {
   }
 }
 
+/** Short name for errors: "Ollama (local)" -> "Ollama", "Anthropic Claude" -> "Anthropic". */
+function shortName(label: string) {
+  return label.replace(/\s*\(.*\)$/, "").replace(/^Any OpenAI-compatible URL$/, "Server").replace(/ Claude$/, "");
+}
+
+const KEY_WORDS = /api[ _-]?key|x-api-key|unauthori[sz]ed|authenticat|invalid[_ ]?key|permission denied/i;
+
+/** One short, plain line for an HTTP error. No JSON, no request ids. */
+export function httpErrorMessage(status: number, body: unknown, label: string): string {
+  const name = shortName(label);
+  const b = (body ?? {}) as Record<string, unknown>;
+  const err = b.error as Record<string, unknown> | string | undefined;
+  const raw = [typeof err === "string" ? err : err?.message, b.message, b.detail].find((x): x is string => typeof x === "string") ?? "";
+  if (status === 401 || status === 403 || (status === 400 && KEY_WORDS.test(raw))) return "Invalid key";
+  if (status === 429) return "Rate limited";
+  if (status === 402) return "Out of credit";
+  if (status === 404) return `${name}: not found`;
+  if (status >= 500) return `${name} is down (${status})`;
+  const clean = raw.replace(/\s*\(request_id[^)]*\)/g, "").replace(/\s+/g, " ").trim();
+  return clean && !/[{}[\]<>]/.test(clean) && clean.length <= 120 ? `${name}: ${clean}` : `${name} error ${status}`;
+}
+
 async function failed(res: Response, label: string): Promise<never> {
-  let msg = `${label} returned ${res.status}`;
-  try { const j = await res.json(); msg += `: ${j.error?.message ?? j.message ?? JSON.stringify(j).slice(0, 200)}`; } catch { /* ignore */ }
-  throw new ProviderError(msg, res.status);
+  let body: unknown;
+  try { body = await res.json(); } catch { /* not JSON */ }
+  throw new ProviderError(httpErrorMessage(res.status, body, label), res.status);
+}
+
+/** Null if `url` is a usable http(s) base URL, else the error to show. */
+export function checkBaseUrl(url: string | undefined): string | null {
+  if (!url?.trim()) return "Invalid URL";
+  try {
+    const u = new URL(url.trim());
+    return u.protocol === "http:" || u.protocol === "https:" ? null : "Invalid URL";
+  } catch { return "Invalid URL"; }
+}
+
+/** Turn a network failure into one short line: "Blocked", "Ollama not running", "Can't reach host". */
+export function networkErrorMessage(e: unknown, label: string, local: boolean, host?: string): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  const cause = e instanceof Error && e.cause instanceof Error ? e.cause.message : "";
+  if (/^Blocked\b/.test(msg) || /^Blocked\b/.test(cause)) return host ? `Blocked: ${host}` : "Blocked";
+  if (local) return `${shortName(label)} not running`;
+  return host ? `Can't reach ${host}` : `Can't reach ${shortName(label)}`;
+}
+
+/** fetch, with network failures turned into a ProviderError. Aborts pass through. */
+async function call(url: string, init: RequestInit, label: string, local: boolean): Promise<Response> {
+  try { return await fetch(url, init); }
+  catch (e) {
+    if ((e as Error)?.name === "AbortError") throw e;
+    let host: string | undefined;
+    try { host = new URL(url).host; } catch { /* keep undefined */ }
+    throw new ProviderError(networkErrorMessage(e, label, local, host));
+  }
 }
 
 /** OpenAI, OpenRouter, Groq, Mistral, Ollama, LM Studio and any OpenAI-compatible gateway. */
 export function openAICompatible(cfg: ProviderConfig): Provider {
   const p = presetFor(cfg.kind);
-  const base = (cfg.baseUrl || p.baseUrl || "").replace(/\/$/, "");
+  const base = (cfg.baseUrl || p.baseUrl || "").trim().replace(/\/$/, "");
+  const bad = checkBaseUrl(base);
   const headers = (): Record<string, string> => ({
     "content-type": "application/json",
     ...(cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {}),
@@ -42,19 +94,26 @@ export function openAICompatible(cfg: ProviderConfig): Provider {
   return {
     id: cfg.kind, label: p.label, local: p.local,
     async models() {
-      const res = await fetch(`${base}/models`, { headers: headers() });
+      if (bad) throw new ProviderError(bad);
+      // OpenRouter's model list is public, so check the key on an endpoint that needs it.
+      if (cfg.kind === "openrouter") {
+        const k = await call(`${base}/key`, { headers: headers() }, p.label, p.local);
+        if (!k.ok) await failed(k, p.label);
+      }
+      const res = await call(`${base}/models`, { headers: headers() }, p.label, p.local);
       if (!res.ok) await failed(res, p.label);
       const j = await res.json();
       return (j.data ?? j.models ?? []).map((m: { id?: string; name?: string }) => m.id ?? m.name).filter(Boolean).sort();
     },
     async complete(req: CompleteRequest) {
       const model = req.model || cfg.model || p.defaultModel;
+      if (bad) throw new ProviderError(bad);
       if (!model) throw new ProviderError("Pick a model first");
       const messages = [...(req.system ? [{ role: "system", content: req.system }] : []), ...req.messages];
-      const res = await fetch(`${base}/chat/completions`, {
+      const res = await call(`${base}/chat/completions`, {
         method: "POST", headers: headers(), signal: req.signal,
         body: JSON.stringify({ model, messages, max_tokens: req.maxTokens ?? 4000, stream: true }),
-      });
+      }, p.label, p.local);
       if (!res.ok) await failed(res, p.label);
       let out = "";
       for await (const data of sse(res)) {
@@ -76,7 +135,7 @@ export function gemini(cfg: ProviderConfig): Provider {
   return {
     id: "gemini", label: p.label, local: false,
     async models() {
-      const res = await fetch(`${base}/models?pageSize=200`, { headers });
+      const res = await call(`${base}/models?pageSize=200`, { headers }, p.label, false);
       if (!res.ok) await failed(res, p.label);
       const j = await res.json();
       return (j.models ?? [])
@@ -86,14 +145,14 @@ export function gemini(cfg: ProviderConfig): Provider {
     async complete(req) {
       const model = req.model || cfg.model;
       if (!model) throw new ProviderError("Pick a model first");
-      const res = await fetch(`${base}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+      const res = await call(`${base}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
         method: "POST", headers, signal: req.signal,
         body: JSON.stringify({
           ...(req.system ? { systemInstruction: { parts: [{ text: req.system }] } } : {}),
           contents: req.messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
           generationConfig: { maxOutputTokens: req.maxTokens ?? 4000 },
         }),
-      });
+      }, p.label, false);
       if (!res.ok) await failed(res, p.label);
       let out = "";
       for await (const data of sse(res)) {
@@ -110,15 +169,29 @@ export function gemini(cfg: ProviderConfig): Provider {
 /** Models where the API can re-run a refused request on a fallback model. */
 const FALLBACK_MODELS = new Set(["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);
 
+/** Map an Anthropic SDK error to the same short lines the other providers use. */
+export function anthropicError(e: unknown): unknown {
+  if (e instanceof ProviderError) return e;
+  if (e instanceof Anthropic.APIUserAbortError) return e;
+  if (e instanceof Anthropic.APIConnectionError) return new ProviderError(networkErrorMessage(e, "Anthropic", false, "api.anthropic.com"));
+  if (e instanceof Anthropic.APIError && typeof e.status === "number") {
+    const err = (e.error as { error?: { message?: string } } | undefined)?.error;
+    return new ProviderError(httpErrorMessage(e.status, { error: { message: err?.message ?? "" } }, "Anthropic"), e.status);
+  }
+  return e;
+}
+
 /** Anthropic, via the official SDK. Browser calls go straight to api.anthropic.com with the user's own key. */
 export function anthropic(cfg: ProviderConfig): Provider {
   const client = new Anthropic({ apiKey: cfg.apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
   return {
     id: "anthropic", label: "Anthropic Claude", local: false,
     async models() {
-      const out: string[] = [];
-      for await (const m of client.models.list()) out.push(m.id);
-      return out;
+      try {
+        const out: string[] = [];
+        for await (const m of client.models.list({}, { maxRetries: 0 })) out.push(m.id);
+        return out;
+      } catch (e) { throw anthropicError(e); }
     },
     async complete(req) {
       const model = req.model || cfg.model || "claude-opus-5-5";
@@ -146,13 +219,7 @@ export function anthropic(cfg: ProviderConfig): Provider {
         }
         if (stop === "refusal") throw new ProviderError("The model declined this request. Try rewording it.");
         return text;
-      } catch (e) {
-        if (e instanceof ProviderError) throw e;
-        if (e instanceof Anthropic.AuthenticationError) throw new ProviderError("Anthropic rejected the API key", 401);
-        if (e instanceof Anthropic.RateLimitError) throw new ProviderError("Anthropic rate limit hit. Wait a moment and retry.", 429);
-        if (e instanceof Anthropic.APIError) throw new ProviderError(`Anthropic error ${e.status}: ${e.message}`, e.status);
-        throw e;
-      }
+      } catch (e) { throw anthropicError(e); }
     },
   };
 }

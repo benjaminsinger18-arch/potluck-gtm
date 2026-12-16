@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { useState } from "react";
 import { Eye, EyeOff, Gift, ShieldCheck, Cpu, ListOrdered, Radar, PenLine, Info } from "lucide-react";
 import { FaGithub as Github } from "react-icons/fa";
-import { strength } from "@potluck/core";
+import { passwordOk, strength } from "@potluck/core";
 import * as vault from "@/lib/vault";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { Input, Modal } from "@/components/ui";
@@ -23,7 +23,7 @@ const FACTS = [
 ];
 const STRENGTH = ["bg-flesh", "bg-[#f5933a]", "bg-[#f6c443]", "bg-rind"];
 
-export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen: () => void; onNuked: () => void }) {
+export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locked"; onOpen: () => Promise<void> | void; onNuked: () => void; onExists?: () => void }) {
   const [pass, setPass] = useState("");
   const [pass2, setPass2] = useState("");
   const [show, setShow] = useState(false);
@@ -31,6 +31,9 @@ export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen
   const [err, setErr] = useState("");
   const [shake, setShake] = useState(0);
   const [nukeOpen, setNukeOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const typedOk = typed.trim().toLowerCase() === "delete";
+  const closeNuke = () => { setNukeOpen(false); setTyped(""); };
   const [nuking, setNuking] = useState(false);
   const isNew = mode === "new";
   const s = strength(pass);
@@ -41,22 +44,23 @@ export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen
     if (busy) return;
     setErr("");
     if (isNew) {
-      if (pass.length < 8) return fail("8+ characters");
+      if (!passwordOk(pass)) return fail("8+ characters");
       if (pass !== pass2) return fail("Passwords don't match");
     }
     setBusy(true);
     try {
-      if (isNew) { await vault.createVault(pass); onOpen(); }
-      else if (await vault.unlock(pass)) onOpen();
+      if (isNew) { await vault.createVault(pass); await onOpen(); }
+      else if (await vault.unlock(pass)) await onOpen();
       else { fail("Wrong password"); setPass(""); }
-    } catch {
+    } catch (e) {
+      if (e instanceof vault.VaultExists) { setPass(""); setPass2(""); onExists?.(); return; }
       fail("Couldn't open. Try again.");
     } finally { setBusy(false); }
   };
 
   const nuke = async () => {
     setNuking(true);
-    try { await vault.nuke(); setNukeOpen(false); setPass(""); setPass2(""); setErr(""); toast("Wiped"); onNuked(); }
+    try { await vault.nuke(); location.hash = ""; setNukeOpen(false); setTyped(""); setPass(""); setPass2(""); setErr(""); toast("Wiped"); onNuked(); }
     catch { toast("Couldn't wipe. Try again.", "err"); }
     finally { setNuking(false); }
   };
@@ -117,12 +121,15 @@ export function Gate({ mode, onOpen, onNuked }: { mode: "new" | "locked"; onOpen
         </motion.div>
       </div>
 
-      <Modal open={nukeOpen} onClose={() => setNukeOpen(false)} title="Start over?">
-        <p className="mb-5 text-sm text-zinc-400">No reset. This deletes everything.</p>
-        <div className="flex justify-end gap-2">
-          <ShimmerButton variant="ghost" onClick={() => setNukeOpen(false)}>Cancel</ShimmerButton>
-          <ShimmerButton variant="danger" disabled={nuking} onClick={() => void nuke()}>Delete everything</ShimmerButton>
-        </div>
+      <Modal open={nukeOpen} onClose={closeNuke} title="Start over?">
+        <p className="mb-3 text-sm text-zinc-400">No reset. Type <b>delete</b> to confirm.</p>
+        <form onSubmit={(e) => { e.preventDefault(); if (typedOk && !nuking) void nuke(); }}>
+          <Input autoFocus aria-label="Type delete to confirm" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="delete" />
+          <div className="mt-4 flex justify-end gap-2">
+            <ShimmerButton type="button" variant="ghost" onClick={closeNuke}>Cancel</ShimmerButton>
+            <ShimmerButton type="submit" variant="danger" disabled={!typedOk || nuking}>Delete everything</ShimmerButton>
+          </div>
+        </form>
       </Modal>
     </div>
   );

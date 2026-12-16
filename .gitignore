@@ -8,3 +8,4 @@ playwright-report
 .vercel
 agensi/*.zip
 .stitch
+qa-out

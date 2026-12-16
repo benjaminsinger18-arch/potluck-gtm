@@ -1,5 +1,5 @@
 import { animate, AnimatePresence, motion, useInView, useMotionValue, useTransform } from "motion/react";
-import { useEffect, useId, useRef, useState, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes, type ButtonHTMLAttributes, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes, type ButtonHTMLAttributes, type RefObject } from "react";
 import { Info, X } from "lucide-react";
 import { docUrl, type DocId } from "@/lib/meta";
 import { cn } from "@/lib/utils";
@@ -165,6 +165,25 @@ export function Segmented<T extends string>({ options, value, onChange, label, c
   );
 }
 
+/**
+ * Arrow keys for a role="radiogroup": Left/Up and Right/Down move focus between its radios, Home/End jump to the ends.
+ * Selection stays on Space/Enter, so browsing never re-applies a choice. Pair with `radioTabIndex` for one tab stop.
+ */
+export function onRadioKeys(e: ReactKeyboardEvent<HTMLElement>) {
+  const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+  if (!step && e.key !== "Home" && e.key !== "End") return;
+  const radios = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]:not([disabled])')];
+  if (!radios.length) return;
+  const at = radios.indexOf(document.activeElement as HTMLElement);
+  const to = e.key === "Home" ? 0 : e.key === "End" ? radios.length - 1 : (Math.max(at, 0) + step + radios.length) % radios.length;
+  e.preventDefault();
+  for (const [i, r] of radios.entries()) r.tabIndex = i === to ? 0 : -1;
+  radios[to]!.focus();
+}
+
+/** Roving tabindex: the checked radio (or the first, when none is) is the group's one tab stop. */
+export const radioTabIndex = (on: boolean, index: number, anyOn: boolean) => (on || (!anyOn && index === 0) ? 0 : -1);
+
 /** Square icon-only button. `label` is required for screen readers and the tooltip. */
 export function IconButton({ label, className, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
@@ -181,9 +200,14 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 export function useFocusTrap(open: boolean, box: RefObject<HTMLElement | null>, onEscape?: () => void) {
   const esc = useRef(onEscape);
   esc.current = onEscape;
+  // Remember the opener during render: by the time effects run, an autoFocus field inside may already hold focus.
+  const opener = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current && typeof document !== "undefined") opener.current = document.activeElement as HTMLElement | null;
+  wasOpen.current = open;
   useEffect(() => {
     if (!open) return;
-    const prev = document.activeElement as HTMLElement | null;
+    const prev = opener.current;
     const t = setTimeout(() => {
       const el = box.current;
       if (el && !el.contains(document.activeElement)) (el.querySelector<HTMLElement>("[autofocus]") ?? el.querySelector<HTMLElement>(FOCUSABLE) ?? el).focus();
@@ -200,7 +224,7 @@ export function useFocusTrap(open: boolean, box: RefObject<HTMLElement | null>, 
     window.addEventListener("keydown", k);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { clearTimeout(t); window.removeEventListener("keydown", k); document.body.style.overflow = overflow; prev?.focus?.(); };
+    return () => { clearTimeout(t); window.removeEventListener("keydown", k); document.body.style.overflow = overflow; if (prev?.isConnected) prev.focus(); };
   }, [open, box]);
 }
 

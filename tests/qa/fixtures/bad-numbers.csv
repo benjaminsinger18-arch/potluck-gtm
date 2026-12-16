@@ -1,0 +1,8 @@
+company,domain,employees,industry,country,jobs,tech
+Lark,lark.example,-50,software,us,,
+Moss,moss.example,999999999999999,software,us,,
+Nimbus,nimbus.example,about 200,software,us,,
+Orbit,orbit.example,1e5,software,us,,
+Pine,pine.example,0,software,us,,
+Quill,quill.example,12.5,software,us,,
+Rook,rook.example,,software,us,,

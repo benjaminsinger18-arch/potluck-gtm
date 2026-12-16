@@ -1,0 +1,421 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { FIX, freshVault, guard } from "./helpers";
+import { TEST_PASSPHRASE } from "../e2e/fixtures";
+
+const OUT = "qa-out/d/";
+/** Known bug: expected to fail. SHOW_BUGS=1 runs it as a normal test to see the real failure. */
+const bug = process.env.SHOW_BUGS ? test : test.fail;
+
+async function nav(page: Page, route: string) {
+  await page.evaluate((r) => { location.hash = `/${r}`; }, route);
+}
+
+/** Fresh vault, demo accounts removed, given CSV text imported. */
+async function setup(page: Page, csv: string | null) {
+  await freshVault(page);
+  await nav(page, "accounts");
+  const clear = page.getByRole("button", { name: /^Remove all/ });
+  await clear.click();
+  await page.getByRole("button", { name: /Click again/ }).click();
+  await expect(page.getByRole("button", { name: "Add companies" })).toBeVisible();
+  if (csv === null) return;
+  await page.getByRole("button", { name: "Add companies" }).click();
+  await page.getByLabel("CSV text").fill(csv);
+  await page.getByRole("button", { name: /^(Add|Update) \d+/ }).click();
+  await expect(page.getByLabel("CSV text")).toHaveCount(0);
+}
+
+/** name → {tier, score} read from the Companies table row labels. */
+async function table(page: Page) {
+  await nav(page, "accounts");
+  await expect(page.locator("tbody tr").first()).toBeVisible();
+  const labels = await page.locator("tbody tr").evaluateAll((rows) => rows.map((r) => r.getAttribute("aria-label") ?? ""));
+  const out: Record<string, { tier: string; score: string }> = {};
+  for (const l of labels) { const m = l.match(/^(.*), group (\S+), score (.*)$/); if (m) out[m[1]!] = { tier: m[2]!, score: m[3]! }; }
+  return out;
+}
+
+async function importRules(page: Page, cfg: unknown, waitRules = true) {
+  await nav(page, "scoring");
+  await page.getByRole("button", { name: /Import \/ export/ }).click();
+  await page.getByLabel("Ranking rules JSON").fill(typeof cfg === "string" ? cfg : JSON.stringify(cfg));
+  await page.getByRole("button", { name: "Load", exact: true }).click();
+  // wait for the old rule cards to finish their exit animation
+  const n = typeof cfg === "string" ? null : (cfg as { rules?: unknown[] }).rules?.length;
+  if (waitRules && n != null) await expect(page.getByLabel("Rule name")).toHaveCount(n);
+}
+
+async function unlockAfterReload(page: Page) {
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
+  await page.getByRole("button", { name: "Unlock" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toHaveCount(0);
+}
+
+const basic = readFileSync(FIX + "basic.csv", "utf8");
+const bad = readFileSync(FIX + "bad-numbers.csv", "utf8");
+const rule = (id: string, field: string, op: string, value: unknown, points: number, extra = {}) => ({ id, label: id, field, op, value, points, ...extra });
+
+test("basic.csv: UI scores match hand-computed generic-b2b scores", async ({ page, baseURL }) => {
+  const g = guard(page, new URL(baseURL!).origin);
+  await setup(page, basic);
+  const t = await table(page);
+  expect(t["Acme Widgets"]).toEqual({ tier: "A", score: "75" });
+  expect(t["Blue Fern Labs"]).toEqual({ tier: "C", score: "15" });
+  expect(t["Copper Kettle Co"]).toEqual({ tier: "B", score: "50" });
+  expect(t["Delta Orchard"]).toEqual({ tier: "C", score: "5" });
+  expect(t["Ember Freight"]).toEqual({ tier: "A", score: "75" });
+  await nav(page, "scoring");
+  await expect(page.getByRole("heading", { name: "Ranking" })).toBeVisible();
+  await page.screenshot({ path: OUT + "ranking-basic.png", fullPage: true });
+  expect(g.errors).toEqual([]);
+  expect(g.outside).toEqual([]);
+});
+
+test("bad-numbers.csv: UI scores match hand-computed", async ({ page, baseURL }) => {
+  const g = guard(page, new URL(baseURL!).origin);
+  await setup(page, bad);
+  const t = await table(page);
+  expect(t["Lark"]).toEqual({ tier: "C", score: "35" });
+  expect(t["Moss"]).toEqual({ tier: "ENTERPRISE", score: "35" });
+  expect(t["Nimbus"]).toEqual({ tier: "C", score: "35" });
+  expect(t["Orbit"]).toEqual({ tier: "ENTERPRISE", score: "35" });
+  expect(t["Pine"]).toEqual({ tier: "C", score: "35" });
+  expect(t["Quill"]).toEqual({ tier: "B", score: "45" });
+  expect(t["Rook"]).toEqual({ tier: "C", score: "35" });
+  expect(g.errors).toEqual([]);
+});
+
+test("disable a rule: ranks update at once, persist after reload, history logged", async ({ page }) => {
+  await setup(page, basic);
+  await nav(page, "scoring");
+  // turn off "Target industry" (+20): Acme 75→55 (B), Copper 50→30 (C), Ember 75→55 (B)
+  await page.getByRole("switch", { name: "Target industry on" }).click();
+  await page.waitForTimeout(1500);
+  let t = await table(page);
+  expect(t["Acme Widgets"]).toEqual({ tier: "B", score: "55" });
+  expect(t["Copper Kettle Co"]).toEqual({ tier: "C", score: "30" });
+  await unlockAfterReload(page);
+  t = await table(page);
+  expect(t["Acme Widgets"]).toEqual({ tier: "B", score: "55" });
+  await nav(page, "scoring");
+  await expect(page.getByRole("switch", { name: "Target industry on" })).toHaveAttribute("aria-checked", "false");
+});
+
+// Was a bug (fixed, now a regression check): the Ranking screen saves 600 ms after the last change and the timer is cleared on unmount,
+// so a change made right before leaving the screen is silently dropped.
+test("change a weight then leave the screen at once: change is kept", async ({ page }) => {
+  await setup(page, basic);
+  await nav(page, "scoring");
+  const slider = page.getByRole("slider", { name: "Target industry points" });
+  await slider.focus();
+  await page.keyboard.press("ArrowLeft"); // 20 → 15
+  await nav(page, "accounts");
+  await page.waitForTimeout(1500);
+  const t = await table(page);
+  await page.screenshot({ path: OUT + "weight-lost-on-leave.png" });
+  expect(t["Acme Widgets"]!.score).toBe("70");
+});
+
+test("all rules disabled: no crash, everyone 0 / C", async ({ page, baseURL }) => {
+  const g = guard(page, new URL(baseURL!).origin);
+  await setup(page, basic);
+  await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("off", "employees", "exists", null, 10, { enabled: false })], overrides: [] });
+  await page.waitForTimeout(1200);
+  const t = await table(page);
+  for (const v of Object.values(t)) expect(v).toEqual({ tier: "C", score: "0" });
+  expect(g.errors).toEqual([]);
+});
+
+test("rule on a field no company has: marked (no data), 0 hits", async ({ page }) => {
+  await setup(page, basic);
+  await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("ghost", "revenue", "gte", 5, 10)], overrides: [] });
+  await expect(page.getByText("revenue ≥ 5 (no data)")).toBeVisible();
+  await expect(page.getByText("0 hits")).toBeVisible();
+});
+
+// Was a bug (fixed, now a regression check): decimals produce float noise in the score.
+test("decimal points: 0.1 + 0.2 shows 0.3", async ({ page }) => {
+  await setup(page, basic);
+  await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("a", "employees", "exists", null, 0.1), rule("b", "employees", "exists", null, 0.2)], overrides: [] });
+  await page.waitForTimeout(1200);
+  const t = await table(page);
+  await page.screenshot({ path: OUT + "decimal-float-noise.png" });
+  expect(t["Acme Widgets"]!.score).toBe("0.3");
+});
+
+// Was a bug (fixed, now a regression check): two very large weights overflow to Infinity and the score-spread chart throws.
+test("very large weights: Ranking screen does not crash", async ({ page, baseURL }) => {
+  const g = guard(page, new URL(baseURL!).origin);
+  await setup(page, basic);
+  await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("a", "employees", "exists", null, 1e308), rule("b", "employees", "exists", null, 1e308)], overrides: [] }, false);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: OUT + "huge-weights-crash.png", fullPage: true });
+  expect.soft(g.errors).toEqual([]);
+  await expect(page.getByRole("heading", { name: "Ranking" })).toBeVisible();
+});
+
+// Was a bug (fixed, now a regression check): an override without a rule passes import validation and crashes the app.
+test("import: override without a rule is rejected, not a crash", async ({ page, baseURL }) => {
+  const g = guard(page, new URL(baseURL!).origin);
+  await setup(page, basic);
+  await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [], overrides: [{ tier: "A" }] }, false);
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: OUT + "override-no-rule-crash.png", fullPage: true });
+  expect.soft(g.errors).toEqual([]);
+  await expect(page.getByText(/Not valid/)).toBeVisible();
+});
+
+// Was a bug (fixed, now a regression check): import accepts B cutoff above A, which makes tier B unreachable.
+test("import: B cutoff above A is rejected or swapped", async ({ page }) => {
+  await setup(page, basic);
+  await importRules(page, { name: "t", tiers: { A: 10, B: 50 }, rules: [rule("x", "employees", "gte", 100, 30)], overrides: [] });
+  await page.waitForTimeout(1200);
+  const t = await table(page);
+  // Acme (250) scores 30: between 10 and 50 it should not be A
+  expect(t["Acme Widgets"]!.tier).not.toBe("A");
+});
+
+// Was a bug (fixed, now a regression check): an Infinity cutoff (1e999 in JSON) is saved as null and after reload every company is A.
+test("import: absurd cutoff survives reload without flipping everyone to A", async ({ page }) => {
+  await setup(page, basic);
+  await importRules(page, '{"name":"t","tiers":{"A":1e999,"B":40},"rules":[{"id":"x","label":"x","field":"employees","op":"exists","points":5}],"overrides":[]}');
+  await page.waitForTimeout(1500);
+  let t = await table(page);
+  const before = t["Delta Orchard"]!.tier;
+  await unlockAfterReload(page);
+  t = await table(page);
+  await page.screenshot({ path: OUT + "infinite-cutoff-after-reload.png" });
+  expect(before).toBe("C");
+  expect(t["Delta Orchard"]!.tier).toBe("C");
+});
+
+// Was a bug (fixed, now a regression check): between with min > max silently matches nothing.
+test("between with min > max still matches the range", async ({ page }) => {
+  await setup(page, basic);
+  await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("rev", "employees", "between", [1000, 50], 10)], overrides: [] });
+  await page.screenshot({ path: OUT + "between-reversed.png" });
+  await expect(page.getByText("2 hits")).toBeVisible({ timeout: 3000 }); // Acme 250, Ember 600
+});
+
+// Was a bug (fixed, now a regression check): switching a "between 50, 1000" rule to "≥" keeps the text "50, 1000", which is read as ≥ 501000.
+test("switch between → ≥ keeps a sensible threshold", async ({ page }) => {
+  await setup(page, basic);
+  await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("size", "employees", "between", [50, 1000], 10)], overrides: [] });
+  await expect(page.getByText("2 hits")).toBeVisible(); // Acme 250, Ember 600
+  await page.getByRole("button", { name: /employees between/ }).click();
+  await page.getByLabel("Test").selectOption("gte");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: OUT + "between-to-gte.png", fullPage: true });
+  // every company with ≥ 50 employees (Acme 250, Copper 1200, Ember 600) should hit
+  await expect(page.getByText("3 hits")).toBeVisible({ timeout: 3000 });
+});
+
+test("text in number value: 'about 200' matches nobody, '1e5' works", async ({ page }) => {
+  await setup(page, bad);
+  await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("txt", "employees", "gte", "about 200", 10), rule("sci", "employees", "gte", "1e5", 10)], overrides: [] });
+  const rows = page.locator(".glass.rounded-2xl.px-4.py-3").filter({ has: page.getByLabel("Rule name") });
+  await expect(rows.nth(0).getByText("0 hits")).toBeVisible();
+  await expect(rows.nth(1).getByText("2 hits")).toBeVisible(); // Moss 999999999999999, Orbit "1e5"
+});
+
+test("listCount and override tiers, reasons match points", async ({ page }) => {
+  await setup(page, basic);
+  await importRules(page, {
+    name: "t", tiers: { A: 30, B: 10 },
+    rules: [rule("jobs2", "jobs", "listCount", 2, 20), rule("neg", "country", "eq", "ca", -15), rule("zero", "industry", "eq", "retail", 0)],
+    overrides: [{ tier: "OFFSHORE", label: "Germany", rule: { field: "country", op: "eq", value: "de" } }],
+  });
+  await page.waitForTimeout(1200);
+  const t = await table(page);
+  expect(t["Acme Widgets"]).toEqual({ tier: "B", score: "20" }); // 2 jobs
+  expect(t["Ember Freight"]).toEqual({ tier: "B", score: "20" }); // 3 jobs
+  expect(t["Copper Kettle Co"]).toEqual({ tier: "C", score: "0" }); // 1 job
+  expect(t["Delta Orchard"]).toEqual({ tier: "C", score: "-15" });
+  expect(t["Blue Fern Labs"]!.tier).toBe("OFFSHORE");
+  await page.getByRole("row", { name: /^Delta Orchard/ }).click();
+  const why = page.getByRole("dialog", { name: "Delta Orchard" });
+  await expect(why.getByText("-15 neg")).toBeVisible();
+});
+
+// Was a bug (fixed, now a regression check): a rule worth 0 points still shows up as a "+0" reason.
+test("Why list: a 0-point rule is not shown as a reason", async ({ page }) => {
+  await setup(page, basic);
+  await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("zero", "industry", "eq", "retail", 0)], overrides: [] });
+  await page.waitForTimeout(1200);
+  await nav(page, "accounts");
+  await page.getByRole("row", { name: /^Delta Orchard/ }).click();
+  const why = page.getByRole("dialog", { name: "Delta Orchard" });
+  await expect(why).toBeVisible();
+  await page.screenshot({ path: OUT + "why-zero-points.png" });
+  await expect(why.getByText("+0 zero")).toHaveCount(0);
+});
+
+test("cutoff sliders keep A ≥ B and persist", async ({ page }) => {
+  await setup(page, basic);
+  await nav(page, "scoring");
+  const a = page.getByRole("slider", { name: "Tier A cutoff" });
+  await a.focus();
+  for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowLeft"); // 60 → 10
+  await expect(page.getByText("≥ 10").first()).toBeVisible();
+  const bVal = await page.getByRole("slider", { name: "Tier B cutoff" }).inputValue();
+  expect(Number(bVal)).toBeLessThanOrEqual(10);
+  await page.waitForTimeout(1500);
+  const t = await table(page);
+  expect(t["Blue Fern Labs"]!.tier).toBe("A"); // 15 ≥ 10
+});
+
+test("Similar: 0 companies shows empty state, no errors", async ({ page, baseURL }) => {
+  const g = guard(page, new URL(baseURL!).origin);
+  await setup(page, null);
+  await nav(page, "lookalike");
+  await expect(page.getByText("No companies yet")).toBeVisible();
+  await nav(page, "scoring");
+  await expect(page.getByText("No companies yet")).toBeVisible();
+  expect(g.errors).toEqual([]);
+});
+
+test("Similar: 1 company, button disabled with count", async ({ page }) => {
+  await setup(page, "company,domain,industry\nSolo Pine,solopine.example,retail\n");
+  await nav(page, "lookalike");
+  await expect(page.getByRole("button", { name: /Find similar/ })).toBeDisabled();
+  await expect(page.getByText("Customers 0/2")).toBeVisible();
+});
+
+const identical = ["company,domain,industry,country", ...Array.from({ length: 8 }, (_, i) => `Twin ${i},twin${i}.example,software,us`)].join("\n");
+
+// Was a bug (fixed, now a regression check): when every company is identical, all get 0% and lose 20 points (blend) instead of a neutral 50%.
+test("Similar: identical companies get a neutral 50%", async ({ page }) => {
+  await setup(page, identical);
+  await nav(page, "lookalike");
+  await page.getByLabel("Customer domains").fill("twin0.example\ntwin1.example\ntwin2.example");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  for (const trait of ["industry", "country"]) {
+    const b = page.getByRole("button", { name: trait, exact: true });
+    if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
+  }
+  await page.getByRole("button", { name: /Find similar/ }).click();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: OUT + "similar-identical.png", fullPage: true });
+  const pcts = await page.locator("ol li span.font-mono").allInnerTexts();
+  expect(pcts.length).toBeGreaterThan(0);
+  for (const p of pcts) expect(p).toBe("50%");
+});
+
+const similarData = basic.trim() + "\n" + [
+  "Fable Forge,fableforge.example,300,software,us,,react|aws|gcp",
+  "Gale Gears,galegears.example,280,software,us,,react",
+  "Hollow Pine,hollowpine.example,20,retail,ca,,",
+  "Ivy Ink,ivyink.example,15,retail,ca,,",
+].join("\n");
+
+async function runSimilar(page: Page) {
+  await setup(page, similarData);
+  await nav(page, "lookalike");
+  await page.getByLabel("Customer domains").fill("acme-widgets.example\nfableforge.example\nemberfreight.example");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText(/^Customers \d\/2$/)).toHaveCount(0);
+  await page.getByRole("button", { name: /Find similar/ }).click();
+  await page.waitForTimeout(800);
+}
+
+test("Similar: percentages 0-100 and ranked desc, customers kept out of matches", async ({ page, baseURL }) => {
+  const g = guard(page, new URL(baseURL!).origin);
+  await runSimilar(page);
+  await page.screenshot({ path: OUT + "similar-results.png", fullPage: true });
+  const names = await page.locator("ol li span.truncate").allInnerTexts();
+  expect(names).not.toContain("Acme Widgets");
+  const pcts = (await page.locator("ol li span.font-mono").allInnerTexts()).map((x) => Number(x.replace("%", "")));
+  expect(pcts.length).toBeGreaterThan(0);
+  for (const p of pcts) { expect(p).toBeGreaterThanOrEqual(0); expect(p).toBeLessThanOrEqual(100); }
+  expect([...pcts].sort((a, b) => b - a)).toEqual(pcts);
+  expect(g.errors).toEqual([]);
+  expect(g.outside).toEqual([]);
+});
+
+// BUG: with lookalike on, the Companies panel shows the blend as "pts" while the Why list adds up to the rule score.
+test("Similar on: shown pts equals the sum of the Why reasons", async ({ page }) => {
+  await runSimilar(page);
+  await nav(page, "accounts");
+  await page.getByRole("row", { name: /^Gale Gears/ }).click();
+  const dlg = page.getByRole("dialog", { name: "Gale Gears" });
+  const pts = Number((await dlg.getByText(/ pts$/).innerText()).replace(" pts", ""));
+  const reasons = await dlg.locator("ul li").allInnerTexts();
+  const sum = reasons.reduce((t, w) => t + (Number(w.split(" ")[0]) || 0), 0);
+  await page.screenshot({ path: OUT + "pts-vs-why.png" });
+  expect(pts).toBe(sum);
+});
+
+// After the two crashes above: is the bad config saved, so the vault stays broken after reload?
+test("crash configs are not persisted: reload + unlock gives a working app", async ({ page, baseURL }) => {
+  await setup(page, basic);
+  await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("a", "employees", "exists", null, 1e308), rule("b", "employees", "exists", null, 1e308)], overrides: [] }, false);
+  await page.waitForTimeout(2000);
+  await unlockAfterReload(page);
+  const g = guard(page, new URL(baseURL!).origin);
+  await nav(page, "accounts");
+  await page.waitForTimeout(500);
+  await nav(page, "scoring");
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: OUT + "after-crash-reload.png", fullPage: true });
+  expect(g.errors).toEqual([]);
+});
+
+// Was a bug (fixed, now a regression check): a trait that EVERY customer has (and every other company too) is listed as "Rare in customers"
+// because the smoothed lift goes negative when there are fewer customers than others.
+test("Similar: a trait all customers share is not listed as rare", async ({ page }) => {
+  await setup(page, identical);
+  await nav(page, "lookalike");
+  await page.getByLabel("Customer domains").fill("twin0.example\ntwin1.example\ntwin2.example");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: /Find similar/ }).click();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: OUT + "similar-rare-but-shared.png", fullPage: true });
+  await expect(page.getByText(/^Rare:/)).toHaveCount(0);
+});
+
+const sizes = (withText: boolean) => ["company,domain,employees",
+  ...[101, 102, 103, 104].map((n, i) => `Cust ${i},cust${i}.example,${n}`),
+  ...[1, 2, 3, 4, 5000, 6000].map((n, i) => `Other ${i},other${i}.example,${n}`),
+  ...(withText ? ["Fuzzy Fen,fuzzyfen.example,about 200"] : [])].join("\n");
+
+async function sizeLookalike(page: Page, withText: boolean) {
+  await setup(page, sizes(withText));
+  await nav(page, "lookalike");
+  await page.getByLabel("Customer domains").fill("cust0.example\ncust1.example\ncust2.example\ncust3.example");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const chip = page.getByRole("button", { name: "employees", exact: true });
+  // re-pick the trait so the screen's own auto-grouping is used (pack defaults use fixed buckets)
+  if ((await chip.getAttribute("aria-pressed")) === "true") await chip.click();
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /Find similar/ }).click();
+  await page.waitForTimeout(800);
+}
+
+test("Similar: numeric trait is grouped into ranges (control, all numbers)", async ({ page }) => {
+  await sizeLookalike(page, false);
+  await expect(page.getByText(/^employees \d/).first()).toBeVisible();
+});
+
+// Was a bug (fixed, now a regression check): one text cell ("about 200") in a number column turns off range grouping for the whole column,
+// so no size pattern is found at all.
+test("Similar: one text cell does not stop numeric grouping", async ({ page }) => {
+  await sizeLookalike(page, true);
+  await page.screenshot({ path: OUT + "similar-text-breaks-buckets.png", fullPage: true });
+  await expect(page.getByText(/^employees \d/).first()).toBeVisible();
+});
+
+// Was a bug (fixed, now a regression check): the points slider is -50..50 in steps of 5, so imported weights like 37 or 200 are shown wrong
+// and nudging the slider silently snaps them.
+test("points slider shows an imported off-grid / out-of-range weight", async ({ page }) => {
+  await setup(page, basic);
+  await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("odd", "employees", "exists", null, 37), rule("big", "domain", "exists", null, 200)], overrides: [] });
+  const odd = page.getByRole("slider", { name: "odd points" });
+  const big = page.getByRole("slider", { name: "big points" });
+  await page.screenshot({ path: OUT + "slider-offgrid.png" });
+  expect.soft(await odd.inputValue()).toBe("37");
+  expect(await big.inputValue()).toBe("200");
+});

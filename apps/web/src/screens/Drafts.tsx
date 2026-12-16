@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PenLine, Download, Copy, Wand2, Trash2, Mail, AlertTriangle, ClipboardPaste, Eye, Check, Pencil } from "lucide-react";
 import confetti from "canvas-confetti";
-import { draftFor, nextBatch, sequenceFor, shield, toCsv, toEml, unshield, type Draft } from "@potluck/core";
+import { contextFrom, draftFor, nextBatch, sequenceFor, shield, toCsv, toEml, unshield, type Draft } from "@potluck/core";
 import { asPlainPrompt, rewriteDraftPrompt } from "@potluck/ai";
 import { useWs } from "@/lib/store";
 import { runPrompt, previewPrompt, splitSubject } from "@/lib/ai";
@@ -20,13 +20,15 @@ const FLAG_TEXT: Record<string, string> = {
   "eu-check-lawful-basis": "EU/UK: check lawful basis",
   "only-technical-or-role-contacts": "Only role inboxes",
   "ai-rewritten": "AI rewritten",
+  "missing-subject": "No subject",
 };
 const LIST_MAX = 200;
 
 const LABELS: Record<string, string> = { product: "your product", valueProp: "what it does", company: "your company", sender: "your name", first_name: "their first name" };
 const label = (k: string) => LABELS[k] ?? k.replace(/_/g, " ");
 const keyOf = (x: Draft) => `${x.accountId}#${x.step}`;
-const countMarks = (d: Draft) => (`${d.subject}\n${d.body}`.match(MARK) ?? []).length;
+const countMarks = (d: Draft) => (`${d.subject}\n${d.body}`.match(MARK) ?? []).length + (d.subject.trim() ? 0 : 1);
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function marked(text: string) {
   const out: ReactNode[] = [];
@@ -89,7 +91,7 @@ function DraftLetter({ d }: { d: Draft }) {
   };
 
   const checks = countMarks(d);
-  const flags = d.flags.filter((f) => !f.startsWith("verify:"));
+  const flags = d.flags.filter((f) => !f.startsWith("verify:") && !(f === "missing-subject" && d.subject.trim()));
   const icon = "inline-flex h-9 w-9 items-center justify-center rounded-lg text-mute transition hover:bg-ink-3 hover:text-zinc-100 disabled:opacity-40";
 
   return (
@@ -164,20 +166,21 @@ export function Drafts() {
   const current = ws.drafts.find((d) => keyOf(d) === sel) ?? ws.drafts[0];
   const drafted = new Set(ws.drafts.map((d) => d.accountId));
   const batch = nextBatch(scored, drafted, ws.batchCap);
-  const missing = [!ws.profile.product && "product", !ws.profile.postalAddress && "postal address"].filter(Boolean) as string[];
+  const missing = [!ws.profile.product?.trim() && "product", !ws.profile.postalAddress?.trim() && "postal address"].filter(Boolean) as string[];
   const toCheck = ws.drafts.filter((d) => countMarks(d) > 0).length;
 
   const make = () => {
-    const out = batch.flatMap((s) => (seq ? sequenceFor(s, ws.sequence, ws.profile) : [draftFor(s, ws.templates, ws.profile)]));
+    const ctx = contextFrom(ws.icp);
+    const out = batch.flatMap((s) => (seq ? sequenceFor(s, ws.sequence, ws.profile, ctx) : [draftFor(s, ws.templates, ws.profile, 1, ctx)]));
     if (!out.length) return;
     update((w) => ({ ...w, drafts: [...out, ...w.drafts] }));
     setSel(keyOf(out[0]!)); setTab("drafts");
-    note(`Drafted ${batch.length} accounts${seq ? " (5-step sequences)" : ""}`);
+    note(`Drafted ${plural(batch.length, "account")}${seq ? " (5-step sequences)" : ""}`);
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
       confetti({ particleCount: 120, spread: 80, origin: { y: 0.4 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"] });
-    toast(`${out.length} drafts. Nothing sent.`);
+    toast(`${plural(out.length, "draft")}. Nothing sent.`);
   };
-  const exportCsv = () => download(`potluck-drafts-${today()}.csv`, toCsv([["account", "step", "template", "subject", "body", "flags"], ...ws.drafts.map((d) => [d.accountName, d.step, d.templateId, d.subject, d.body, d.flags.join(" ")])]), "text/csv");
+  const exportCsv = () => download(`potluck-drafts-${today()}.csv`, "\uFEFF" + toCsv([["account", "step", "template", "subject", "body", "flags"], ...ws.drafts.map((d) => [d.accountName, d.step, d.templateId, d.subject, d.body, d.flags.join(" ")])]), "text/csv");
 
   return (
     <div>
@@ -214,7 +217,7 @@ export function Drafts() {
           <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
             <div className="glass min-w-0 rounded-2xl p-1.5">
               <div className="flex items-center justify-between px-3 pt-1.5 pb-2 text-xs text-mute">
-                <span>{ws.drafts.length} drafts</span>
+                <span>{plural(ws.drafts.length, "draft")}</span>
                 <span>{toCheck ? <span className="mark">{toCheck} to check</span> : "All ready"}</span>
               </div>
               <ul className="max-h-[40vh] overflow-y-auto lg:max-h-[68vh]" aria-label="Drafts">

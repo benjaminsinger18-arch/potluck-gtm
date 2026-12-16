@@ -4,6 +4,7 @@ import { ArrowRight, Check, Radar, PenLine, Upload, SlidersHorizontal, Lock, Cpu
 import { useWs } from "@/lib/store";
 import { go, type Route } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { openOnCompanies } from "@/lib/openOn";
 import { Card, CountUp, ScoreBar, SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { PotOfGold } from "./PotOfGold";
@@ -13,8 +14,8 @@ const TIER_COLORS: Record<string, string> = { A: "#0b7d47", B: "#f6c443", C: "#9
 const TIER_ORDER = ["A", "B", "C", "ENTERPRISE", "CHECK", "CUSTOMER", "OFFSHORE", "EXCLUDED"];
 const HOT_KINDS = ["increased", "list_added", "changed"];
 
-/** Go to Companies and open a modal there (same pattern as the command palette). */
-const openOn = (ev: "potluck:import" | "potluck:enrich") => { go("accounts"); setTimeout(() => window.dispatchEvent(new Event(ev)), 50); };
+/** Go to Companies and open a modal there (same as the command palette). */
+const openOn = openOnCompanies;
 
 function H2({ children, to, label = "All" }: { children: ReactNode; to?: () => void; label?: string }) {
   return (

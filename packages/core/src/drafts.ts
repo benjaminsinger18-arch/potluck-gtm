@@ -34,13 +34,27 @@ export interface SenderProfile {
 const MERGE = /\{\{([^{}|]*)(?:\|([^{}]*))?\}\}/g;
 const MERGE_KEY = /^[\w .:-]+$/;
 
-/** Render {{field}} or {{field | fallback}}. Missing values with no fallback become [verify: field]. */
-export function render(tpl: string, a: Account, extra: Record<string, string> = {}): { text: string; missing: string[] } {
+const STRAY = /\{\{|\}\}/g;
+/** Text inside a [verify: …] mark must not close the mark early. */
+const markSafe = (t: string) => t.replace(/\]/g, ")").replace(/\s+/g, " ").trim().slice(0, 60);
+
+/**
+ * Render {{field}} or {{field | fallback}}. Missing values with no fallback become [verify: field].
+ * Broken merge syntax in the template ({{}}, {{name!}}, a lone {{ or }}) becomes a [verify: …] mark,
+ * so it can never pass as a finished email. `defaults` fill fields the account itself lacks.
+ */
+export function render(tpl: string, a: Account, extra: Record<string, string> = {}, defaults: Record<string, string> = {}): { text: string; missing: string[] } {
   const missing: string[] = [];
-  const text = tpl.replace(MERGE, (whole: string, rawKey: string, fallback?: string) => {
+  const flagStray = (lit: string) => lit.replace(STRAY, (b) => { missing.push(b); return `[verify: ${b}]`; });
+  const one = (whole: string, rawKey: string, fallback?: string): string => {
     const key = rawKey.trim();
-    if (!MERGE_KEY.test(key)) return whole;
-    if (extra[key]) return extra[key]!;
+    if (!MERGE_KEY.test(key)) {
+      const shown = markSafe(whole);
+      missing.push(shown);
+      return `[verify: ${shown}]`;
+    }
+    const ev = extra[key]?.trim();
+    if (ev) return ev;
     if (key in extra) {
       if (fallback !== undefined) return fallback.trim();
       missing.push(key);
@@ -51,12 +65,21 @@ export function render(tpl: string, a: Account, extra: Record<string, string> = 
       if (l.length) return l.slice(0, 3).join(", ");
     } else {
       const v = getField(a, key);
-      if (v !== undefined && v !== null && v !== "") return String(v);
+      if (v !== undefined && v !== null && !(typeof v === "string" && !v.trim())) return String(v);
     }
+    const dv = defaults[key]?.trim();
+    if (dv) return dv;
     if (fallback !== undefined) return fallback.trim();
     missing.push(key);
     return `[verify: ${key}]`;
-  });
+  };
+  let text = "";
+  let last = 0;
+  for (const m of tpl.matchAll(MERGE)) {
+    text += flagStray(tpl.slice(last, m.index)) + one(m[0], m[1]!, m[2]);
+    last = m.index! + m[0].length;
+  }
+  text += flagStray(tpl.slice(last));
   return { text, missing };
 }
 
@@ -74,8 +97,16 @@ export function pickTemplate(a: Account, templates: Template[]): Template {
 }
 
 export function footer(p: SenderProfile): string {
-  const sig = [p.senderName, p.company].filter((x) => x?.trim()).join(", ");
-  return ["", "", ...(sig ? [sig] : ["[verify: your name]"]), p.postalAddress || "[verify: postal address]", p.optOutLine || "Not relevant? Reply 'no' and I won't follow up."].join("\n");
+  const sig = [p.senderName, p.company].map((x) => x?.trim()).filter(Boolean).join(", ");
+  return ["", "", ...(sig ? [sig] : ["[verify: your name]"]), p.postalAddress?.trim() || "[verify: postal address]", p.optOutLine?.trim() || "Not relevant? Reply 'no' and I won't follow up."].join("\n");
+}
+
+/** Seller context from setup (problem it solves, buyer, triggers) that templates can use as {{pain}}, {{buyer}}, {{triggers}}. */
+export const CONTEXT_KEYS = ["pain", "buyer", "triggers"] as const;
+export function contextFrom(icp: Record<string, string | undefined> = {}): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of CONTEXT_KEYS) { const v = icp[k]?.trim(); if (v) out[k] = v; }
+  return out;
 }
 
 /** Turn score reasons into a flagged "why now" line a human rewrites, never raw points. */
@@ -85,13 +116,17 @@ export function whyNow(why: string[]): string {
   return `[hypothesis: why now${top.length ? `, ${top.join(", ")}` : ""}]`;
 }
 
-export function draftFor(s: ScoredAccount, templates: Template[], p: SenderProfile, step = 1): Draft {
+export function draftFor(s: ScoredAccount, templates: Template[], p: SenderProfile, step = 1, context: Record<string, string> = {}): Draft {
   const t = pickTemplate(s.account, templates);
-  const extra = { product: p.product, company: p.company, valueProp: p.valueProp, sender: p.senderName, why: whyNow(s.why) };
-  const subj = render(t.subject, s.account, extra);
-  const body = render(t.body, s.account, extra);
+  const tr = (x?: string) => x?.trim() ?? "";
+  const extra = { product: tr(p.product), company: tr(p.company), valueProp: tr(p.valueProp), sender: tr(p.senderName), why: whyNow(s.why) };
+  const defaults = contextFrom(context);
+  const subj = render(t.subject, s.account, extra, defaults);
+  const body = render(t.body, s.account, extra, defaults);
+  if (!body.text.trim()) { body.text = "[verify: body]"; body.missing.push("body"); }
   const flags = [...new Set([...subj.missing, ...body.missing])].map((m) => `verify:${m}`);
-  if (!p.postalAddress) flags.push("missing-postal-address");
+  if (!subj.text.trim()) flags.push("missing-subject");
+  if (!p.postalAddress?.trim()) flags.push("missing-postal-address");
   if (p.euWarning) flags.push("eu-check-lawful-basis");
   const cleanContacts = (s.account.contacts ?? []).filter((c) => c.kind !== "technical" && c.kind !== "role");
   if ((s.account.contacts?.length ?? 0) > 0 && cleanContacts.length === 0) flags.push("only-technical-or-role-contacts: do not market to them");
@@ -107,8 +142,8 @@ export const SEQUENCE_STEPS = [
   { day: 20, angle: "breakup", note: "Polite close" },
 ] as const;
 
-export function sequenceFor(s: ScoredAccount, steps: Template[], p: SenderProfile): Draft[] {
-  return steps.slice(0, 5).map((t, i) => draftFor(s, [t], p, i + 1));
+export function sequenceFor(s: ScoredAccount, steps: Template[], p: SenderProfile, context: Record<string, string> = {}): Draft[] {
+  return steps.slice(0, 5).map((t, i) => draftFor(s, [t], p, i + 1, context));
 }
 
 /** Next batch: tiers A then B, not yet drafted, one per root domain, capped. */
@@ -126,16 +161,53 @@ export function nextBatch(scored: ScoredAccount[], drafted: Set<string>, cap = 2
   return out;
 }
 
+/** Quoted-printable (RFC 2045): CRLF line ends, no line over 76 chars, any UTF-8 text survives any mail client. */
+export function quotedPrintable(text: string): string {
+  const bytes = (line: string) => new TextEncoder().encode(line);
+  const hex = (b: number) => `=${b.toString(16).toUpperCase().padStart(2, "0")}`;
+  return text.replace(/\r\n?/g, "\n").split("\n").map((line) => {
+    const bs = bytes(line);
+    const parts: string[] = [];
+    for (let i = 0; i < bs.length; i++) {
+      const b = bs[i]!;
+      const lastByte = i === bs.length - 1;
+      if ((b >= 33 && b <= 126 && b !== 61) || ((b === 32 || b === 9) && !lastByte)) parts.push(String.fromCharCode(b));
+      else parts.push(hex(b));
+    }
+    const out: string[] = [];
+    let cur = "";
+    for (const p of parts) {
+      if (cur.length + p.length > 75) { out.push(`${cur}=`); cur = ""; }
+      cur += p;
+    }
+    out.push(cur);
+    return out.join("\r\n");
+  }).join("\r\n");
+}
+
+/** RFC 2047 header value: plain if short printable ASCII, else UTF-8 base64 words of <= 75 chars, folded onto new lines. */
+export function encodeHeader(s: string): string {
+  if (/^[\x20-\x7e]*$/.test(s) && s.length <= 900) return s;
+  const b64 = (t: string) => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+  const words: string[] = [];
+  let cur = "";
+  for (const ch of s) {
+    if (new TextEncoder().encode(cur + ch).length > 39) { words.push(cur); cur = ""; }
+    cur += ch;
+  }
+  words.push(cur);
+  return words.map((w) => `=?UTF-8?B?${b64(w)}?=`).join("\r\n ");
+}
+
 export function toEml(d: Draft, to = ""): string {
-  const enc = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${btoa(unescape(encodeURIComponent(s)))}?=`);
   return [
     "X-Unsent: 1",
-    `To: ${to}`,
-    `Subject: ${enc(d.subject)}`,
+    `To: ${encodeHeader(to)}`,
+    `Subject: ${encodeHeader(d.subject)}`,
     "MIME-Version: 1.0",
     "Content-Type: text/plain; charset=UTF-8",
-    "Content-Transfer-Encoding: 8bit",
+    "Content-Transfer-Encoding: quoted-printable",
     "",
-    d.body,
+    quotedPrintable(d.body),
   ].join("\r\n");
 }

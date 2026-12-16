@@ -33,10 +33,12 @@ export function Lookalike() {
     for (const k of [...keys].sort()) {
       const vals = ws.accounts.map((a) => a.fields[k]).filter((v) => v !== "" && v != null);
       if (!vals.length) continue;
-      const numeric = vals.every((v) => typeof v === "number");
+      // Mostly numbers: group into ranges, ignoring the odd text cell.
+      const nums = vals.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+      const numeric = nums.length >= 2 && nums.length >= vals.length * 0.8;
       const distinct = new Set(vals.map(String)).size;
       if (numeric) {
-        const sorted = (vals as number[]).sort((a, b) => a - b);
+        const sorted = nums.sort((a, b) => a - b);
         const q = (p: number) => sorted[Math.floor(p * (sorted.length - 1))]!;
         out.push({ field: k, buckets: [...new Set([q(0.25), q(0.5), q(0.75)].map((x) => Math.max(1, Math.round(x))))] });
       } else if (distinct <= 40) out.push({ field: k });
@@ -59,10 +61,10 @@ export function Lookalike() {
     update((w) => {
       const seen = new Set(w.customers.map((c) => (c.domain || c.name).toLowerCase()));
       const fresh = list.filter((a) => !seen.has((a.domain || a.name).toLowerCase()));
-      return { ...w, accounts: dedupe([...w.accounts, ...list]), customers: [...w.customers, ...fresh.map((a) => ({ name: a.name, domain: a.domain }))] };
+      return { ...w, accounts: dedupe(w.accounts, list), customers: [...w.customers, ...fresh.map((a) => ({ name: a.name, domain: a.domain }))] };
     });
     note(`Added ${list.length} won customers for lookalike scoring`);
-    toast(`${list.length} added. Kept out of outreach.`);
+    toast(`${list.length} added`);
     setText("");
   };
 
@@ -70,7 +72,7 @@ export function Lookalike() {
     const lifts = computeLift(customers, others, ws.lookalike.defs);
     update((w) => ({ ...w, lookalike: { ...w.lookalike, lifts } }));
     note(`Lookalike rebuilt from ${customers.length} customers: top feature ${lifts[0]?.feature ?? "none"}`);
-    toast(lifts.length ? `${lifts.length} patterns found` : "Not enough overlap yet. Add more customers or traits.", lifts.length ? "ok" : "info");
+    toast(`${lifts.length} patterns`, lifts.length ? "ok" : "info");
   };
 
   const lifts = ws.lookalike.lifts;
@@ -79,7 +81,7 @@ export function Lookalike() {
   const maxLift = common[0]?.lift || 1;
   const matches = useMemo(() => scored.filter((s) => s.lookalikePct != null && ["A", "B", "C"].includes(s.tier))
     .sort((a, b) => (b.lookalikePct ?? 0) - (a.lookalikePct ?? 0)).slice(0, 10), [scored]);
-  const why = customers.length < 2 ? `Need 2+ customers (${customers.length})` : !ws.lookalike.defs.length ? "Pick a trait" : "";
+  const why = customers.length < 2 ? `Customers ${customers.length}/2` : !ws.lookalike.defs.length ? "Traits 0" : "";
 
   if (!ws.accounts.length) {
     return (
@@ -105,7 +107,7 @@ export function Lookalike() {
 
           <div>
             <h2 className="mb-2 font-display font-bold">Match on</h2>
-            {candidates.length === 0 ? <p className="text-sm text-mute">No traits in your data yet</p> : (
+            {candidates.length === 0 ? <p className="text-sm text-mute">No traits</p> : (
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Traits">
                 {candidates.map((d) => {
                   const active = on(d.field);
@@ -166,10 +168,10 @@ export function Lookalike() {
                     </div>
                   </li>
                 ))}
-                {!common.length && <li className="text-sm text-mute">Nothing stands out yet</li>}
+                {!common.length && <li className="text-sm text-mute">None</li>}
               </ul>
               {!!rare.length && (
-                <p className="mt-4 text-xs text-mute">Rare in customers: {rare.map((l) => nice(l.feature)).join(", ")}</p>
+                <p className="mt-4 text-xs text-mute">Rare: {rare.map((l) => nice(l.feature)).join(", ")}</p>
               )}
             </Card>
           )}

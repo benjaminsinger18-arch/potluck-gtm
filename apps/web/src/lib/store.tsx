@@ -5,6 +5,7 @@ import { SOURCES } from "@potluck/sources";
 import { freshWorkspace, type Workspace } from "./workspace";
 import * as vault from "./vault";
 import { setAllowedHosts } from "./egress";
+import { tabs } from "./tabs";
 import { BRIDGE } from "./bridge";
 import { today } from "./utils";
 
@@ -34,34 +35,70 @@ export function allowedHosts(ws: Workspace): string[] {
   return [...hosts].filter((h) => !h.startsWith("("));
 }
 
-export function WorkspaceProvider({ initial, children, onLock }: { initial: Workspace; children: ReactNode; onLock: () => void }) {
+export function WorkspaceProvider({ initial, children, onLock, onElsewhere }: { initial: Workspace; children: ReactNode; onLock: () => void; onElsewhere?: () => void }) {
   const [ws, setWs] = useState<Workspace>(() => ({ ...freshWorkspace(), ...initial }));
   const [saving, setSaving] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const latest = useRef(ws);
+  const dirty = useRef(false);
+  const chain = useRef<Promise<void>>(Promise.resolve());
 
   const update = useCallback((fn: (w: Workspace) => Workspace) => setWs((w) => fn(w)), []);
 
-  // Debounced encrypted save.
+  /** Save now if anything changed. Saves run one after another, so an older copy never lands after a newer one. */
+  const flush = useCallback(() => {
+    window.clearTimeout(timer.current);
+    chain.current = chain.current.then(async () => {
+      if (!dirty.current || !vault.isUnlocked()) return;
+      dirty.current = false;
+      try {
+        await vault.save("workspace", latest.current);
+        await vault.sourceCache.flush();
+      } catch { /* locked or vault deleted elsewhere: nothing to save into */ }
+      if (!dirty.current) setSaving(false);
+    });
+    return chain.current;
+  }, []);
+
+  // Encrypted save, started almost at once: a save that waits risks being cut off by a fast reload or close.
+  // Saves are chained and skip when nothing changed, so bursts of edits collapse into a few writes.
   useEffect(() => {
     latest.current = ws;
     setAllowedHosts(allowedHosts(ws));
-    window.clearTimeout(timer.current);
+    dirty.current = true;
     setSaving(true);
-    timer.current = window.setTimeout(async () => {
-      await vault.save("workspace", latest.current);
-      await vault.sourceCache.flush();
-      setSaving(false);
-    }, 400);
-  }, [ws]);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void flush(), 50);
+  }, [ws, flush]);
+
+  // Save before the page goes away or into the background, so a reload or close right after an edit keeps it.
+  useEffect(() => {
+    const now = () => void flush();
+    const vis = () => { if (document.visibilityState === "hidden") now(); };
+    window.addEventListener("pagehide", now);
+    window.addEventListener("beforeunload", now);
+    document.addEventListener("visibilitychange", vis);
+    return () => {
+      window.removeEventListener("pagehide", now);
+      window.removeEventListener("beforeunload", now);
+      document.removeEventListener("visibilitychange", vis);
+      window.clearTimeout(timer.current);
+    };
+  }, [flush]);
 
   const lockNow = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    await vault.save("workspace", latest.current);
-    await vault.sourceCache.flush();
+    await flush();
     vault.lock();
     onLock();
-  }, [onLock]);
+  }, [flush, onLock]);
+
+  // Another tab opened the vault: save, lock here, hand over.
+  useEffect(() => tabs.on(async (m) => {
+    if (m.t !== "claim" || !vault.isUnlocked()) return;
+    await flush();
+    vault.lock();
+    (onElsewhere ?? onLock)();
+  }), [flush, onLock, onElsewhere]);
 
   // Auto-lock after inactivity.
   useEffect(() => {

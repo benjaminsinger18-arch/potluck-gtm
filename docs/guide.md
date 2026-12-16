@@ -83,8 +83,9 @@ The first screen asks you to set a password. It creates an encrypted vault in th
 - **Encryption:** AES-GCM-256. The key comes from your password through PBKDF2 with 600,000 rounds. The key stays in memory only while the vault is unlocked.
 - **The password can't be recovered.** No one can reset it, because no one else ever has it. Write it down.
 - **Auto-lock:** the vault locks itself after a set number of idle minutes (Settings → Privacy). Press **Lock** in the top bar to lock it now.
-- **Start over:** on the lock screen, "Forgot it?" then **Delete everything** deletes the vault from this browser. Nothing can bring it back.
-- **Saving:** every change is encrypted and saved as you go. There is no save button.
+- **Start over:** on the lock screen, "Forgot it?", type `delete`, then **Delete everything** deletes the vault from this browser. Nothing can bring it back.
+- **One tab at a time:** opening the vault in a new tab closes it in the old one ("Open in another tab"). **Use here** takes it back after your password.
+- **Saving:** every change is encrypted and saved within a moment, and again when you close or hide the tab. There is no save button.
 
 What leaves your device:
 - **Nothing,** until you turn on a data source or pick a cloud AI provider.
@@ -92,14 +93,14 @@ What leaves your device:
 
 ## Setup wizard and packs
 
-The setup wizard runs after you create a vault. You can run it again from the command palette (**⌘K / Ctrl+K → Redo setup**). It has five steps.
+The setup wizard runs after you create a vault. You can run it again from the command palette (**⌘K / Ctrl+K → Redo setup**). It has five steps. Use the arrow keys to move between choices, Space or Enter to pick. If you reload in the middle, setup picks up at the same step.
 
 ![Setup: pick your field](img/setup.png)
 
 1. **Field:** pick a pack. Packs come in two groups:
    - *Who are you?*: Startup or B2B company, Engineering or dev tools, College club or student org, Small or local business, Government or public-sector team, Nonprofit raising support.
    - *Industry you sell to*: Telecom/ISPs/data centers, Manufacturing, Healthcare providers, Life sciences, Banks/credit unions/insurers, Construction and real estate, Logistics, Retail and e-commerce, Education, Energy and utilities, Professional services, Hospitality, Nonprofits.
-2. **Product:** your company, your product, and the one-line value you give. These fill the drafts.
+2. **Product:** your company, your product, and **What it does**. These fill the drafts. Drafts say "{product} {what it does}.", so write it as a verb phrase that finishes that sentence, for example "closes month-end in 3 days, not 10".
 3. **Buyer:** the role you reach out to and the trigger that makes them ready.
 4. **AI:** pick an AI provider, or none. You can change this any time in Settings.
 5. **You:** your name, your postal address (required by CAN-SPAM in the US), the opt-out line, and whether you email people in the EU or UK (adds a lawful-basis check to every draft).
@@ -120,7 +121,7 @@ After setup, a short tour points at each screen:
 - **Email templates** and a 5-step sequence.
 - **How deals happen** in that world: channels that work, the buyers to reach, rules to follow, and the free data sources worth turning on. All of this is on the **Playbook** screen.
 
-Switching packs later replaces the scoring rules and templates; your accounts stay.
+Switching packs later replaces the scoring rules and templates; your accounts stay. Each pack also turns on its own free data sources (the default pack too). If you changed the data sources by hand, a pack switch leaves them as you set them.
 
 ## Companies
 
@@ -129,11 +130,13 @@ Switching packs later replaces the scoring rules and templates; your accounts st
 **Add** (Companies → **Add**, or ⌘K → Add companies):
 - **CSV** from any CRM or spreadsheet. Potluck looks for a name column (`name`, `company`, `account`...) and a domain column (`domain`, `website`, `url`...). Every other column becomes a field you can score on.
 - **A list of domains**, one per line.
-- Duplicates are merged by domain.
+- Duplicates are merged by domain, or by name when one copy has no domain. Importing a company again updates it with the newer values.
 
 **Special columns.** These are read as lists, split on `;` or `|`: `jobs`, `tech`, `mentions`, `repos`, `subdomains`, `notes`. Example: `tech` = `HubSpot;Slack;AWS`.
 
-**The table** shows each account's tier, score and the top reasons. Click a row to see every rule that matched, with its points, and the lookalike percentile if you've used [Similar](#similar).
+**The table** shows each account's tier, score and the top reasons. Click **Group**, **Company** or **Score** to sort; click again to reverse, a third time to go back to the default order. Click a row to see every rule that matched, with its points, and the lookalike percentile if you've used [Similar](#similar).
+
+**Edit or delete one company:** open it, then **Edit** (name, domain and fields; Save) or **Delete** (click twice). **Exclude** keeps it but never drafts it.
 
 ![One company opened](img/company.png)
 
@@ -298,11 +301,16 @@ AI is optional. With **No AI**, drafts still work: you edit them by hand.
 
 **Set up** in Settings → AI:
 1. Pick the provider.
-2. Paste the key (the "Get a key" link opens the provider's key page). The key is tested right away.
+2. Paste the key (the "Get a free key" link, or "Get a key" for paid-only providers, opens the provider's key page). The key is tested right away. For OpenRouter the key itself is checked, not just the public model list.
    ![Settings: AI with Gemini picked](img/settings-ai-gemini.png)
 
-3. On success: "Connected and saved", and the model is filled in. You can pick another model from the list.
-4. On failure: the provider's error is shown (for example "API key not valid").
+3. On success: the status shows **Connected**, a **Saved** notice pops up, and the model is filled in. You can pick another model from the list.
+4. On failure: the status shows **Not connected** with a short reason:
+   - **Invalid key**: the provider rejected the key.
+   - **Ollama not running** / **LM Studio not running**: start the app, then press Test & save.
+   - **Invalid URL**: the Base URL must start with `http://` or `https://`. Nothing is sent.
+   - **Blocked: host**: the app's security policy doesn't allow that host. Custom hosts need the local app started with `serve --allow host`. The Activity log shows these as Blocked.
+   - **Can't reach host**, **Rate limited**, **Out of credit**: network or account problems on the provider's side.
 
 Keys are stored only in your encrypted vault and sent only to that provider, straight from your browser.
 
@@ -330,6 +338,7 @@ On the command line, keys go in your OS keychain instead: see [`key`](#key).
 
 - **Backup & data:**
   - **Backup:** export the whole workspace as one encrypted file. The backup password needs 8+ characters and you need it to restore. To share with a teammate, send the file and tell them the password another way.
+  - **Restore:** press Restore, then **Replace all data**, and pick the file. It replaces everything in this vault. The file is checked first: a wrong password, or a file that isn't a complete Potluck backup, changes nothing.
   - **Emails per batch**, and buttons to clear saved lookups, drafts, or customers and excludes.
 ![Settings: Backup & data](img/settings-backup-data.png)
 
