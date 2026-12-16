@@ -9,8 +9,23 @@ export interface SignalEvent {
   detail: string;
 }
 
+/** The user's local calendar date (YYYY-MM-DD), not the UTC one. */
+export function localDate(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** A real number: a number, or a string written the way that number prints ("250", "-3.5"), so "05" stays text. */
+function asNumber(v: unknown): number | undefined {
+  if (typeof v === "number") return Number.isFinite(v) ? v : undefined;
+  if (typeof v !== "string") return undefined;
+  const t = v.trim();
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return undefined;
+  const n = Number(t);
+  return String(n) === t ? n : undefined;
+}
+
 /** Compare two snapshots and emit dated events. Ported from the snapshot diff engine. */
-export function diffSnapshots(prev: Account[], next: Account[], at = new Date().toISOString().slice(0, 10), watch?: string[]): SignalEvent[] {
+export function diffSnapshots(prev: Account[], next: Account[], at = localDate(), watch?: string[]): SignalEvent[] {
   const before = new Map(prev.map((a) => [a.id, a]));
   const after = new Map(next.map((a) => [a.id, a]));
   const out: SignalEvent[] = [];
@@ -22,8 +37,8 @@ export function diffSnapshots(prev: Account[], next: Account[], at = new Date().
       if (!keep(f)) continue;
       const x = p.fields[f], y = a.fields[f];
       if (x === y || (x == null && y == null)) continue;
-      const nx = Number(x), ny = Number(y);
-      if (x !== "" && y !== "" && x != null && y != null && Number.isFinite(nx) && Number.isFinite(ny)) {
+      const nx = asNumber(x), ny = asNumber(y);
+      if (nx !== undefined && ny !== undefined) {
         if (nx === ny) continue;
         out.push({ at, accountId: a.id, accountName: a.name, kind: ny > nx ? "increased" : "decreased", field: f, detail: `${f}: ${nx} → ${ny}` });
       } else out.push({ at, accountId: a.id, accountName: a.name, kind: "changed", field: f, detail: `${f}: ${x ?? "—"} → ${y ?? "—"}` });
@@ -37,6 +52,6 @@ export function diffSnapshots(prev: Account[], next: Account[], at = new Date().
       if (removed.length) out.push({ at, accountId: a.id, accountName: a.name, kind: "list_removed", field: f, detail: `Gone ${f}: ${removed.slice(0, 5).join(", ")}` });
     }
   }
-  for (const p of prev) if (!after.has(p.id)) out.push({ at, accountId: p.id, accountName: p.name, kind: "removed", detail: "Account disappeared (acquired? renamed?)" });
+  for (const p of prev) if (!after.has(p.id)) out.push({ at, accountId: p.id, accountName: p.name, kind: "removed", detail: "Removed" });
   return out.sort((a, b) => a.accountName.localeCompare(b.accountName) || a.kind.localeCompare(b.kind) || (a.field ?? "").localeCompare(b.field ?? ""));
 }

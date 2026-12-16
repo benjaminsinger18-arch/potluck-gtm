@@ -4,7 +4,7 @@ import { Camera, GitCompare, Radar, PenLine, TrendingUp, TrendingDown, Plus, Min
 import { diffSnapshots, type SignalEvent } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
-import { cn, today } from "@/lib/utils";
+import { cn, localDay, today } from "@/lib/utils";
 import { Chip, Empty, SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
@@ -31,7 +31,7 @@ export function Signals() {
     const seen = new Set(ws.events.map(keyOf));
     const fresh = ev.filter((e) => !seen.has(keyOf(e)));
     update((w) => ({ ...w, events: [...fresh, ...w.events].slice(0, 1000) }));
-    note(`Compared with snapshot from ${last.at.slice(0, 10)}: ${fresh.length} changes`);
+    note(`Compared with snapshot from ${localDay(last.at)}: ${fresh.length} changes`);
     toast(fresh.length ? `${fresh.length} new changes` : "No new changes", fresh.length ? "ok" : "info");
   };
   const clear = () => { update((w) => ({ ...w, events: [] })); toast("Cleared", "info"); };
@@ -62,7 +62,7 @@ export function Signals() {
           <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-sm font-bold", last ? "bg-rind/15 text-rind" : "bg-rind text-white")}>1</span>
           <div className="min-w-0 flex-1">
             <div className="font-semibold">Save</div>
-            <div className="truncate text-xs text-mute">{last ? `Last ${last.at.slice(0, 10)}` : "Never"}</div>
+            <div className="truncate text-xs text-mute">{last ? `Last ${localDay(last.at)}` : "Never"}</div>
           </div>
           <ShimmerButton size="sm" variant={last ? "ghost" : "melon"} onClick={snapshot}><Camera size={14} /> Save today</ShimmerButton>
         </div>
@@ -90,7 +90,7 @@ export function Signals() {
               <motion.div key={`${keyOf(e)}-${i}`} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(i, 20) * 0.02 }}
                 className="glass flex items-center gap-3 rounded-xl px-4 py-3">
                 <Icon size={18} className={cn("shrink-0", COLOR[e.kind])} aria-hidden />
-                <TierBadge tier={tierOf.get(e.accountId) ?? "C"} />
+                {e.kind !== "removed" && tierOf.has(e.accountId) ? <TierBadge tier={tierOf.get(e.accountId)!} /> : <span className="w-6 shrink-0" aria-hidden />}
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{e.accountName}</div>
                   <div className="truncate text-sm text-zinc-400" title={e.detail}>{e.detail}</div>

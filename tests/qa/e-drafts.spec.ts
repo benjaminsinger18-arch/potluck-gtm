@@ -127,9 +127,9 @@ test("malformed merge fields: well-formed ones render, unknown ones are flagged"
   await expect(page.locator("article footer")).toContainText(/to check/);
 });
 
-// BUG: a malformed merge field ({{}}, {{name!}}, a lone {{) is left verbatim in the draft, not flagged,
+// Fixed (was a bug): a malformed merge field ({{}}, {{name!}}, a lone {{) is left verbatim in the draft, not flagged,
 // and the draft says "Ready to copy". Cause: drafts.ts render() returns `whole` when MERGE_KEY fails.
-test.fail("broken merge syntax never reaches a 'Ready to copy' draft", async ({ page }) => {
+test("broken merge syntax never reaches a 'Ready to copy' draft", async ({ page }) => {
   await cleanStart(page);
   await setProfile(page, { Product: "Fakeflow", "What it does": "cuts close time", "Your name": "Pat Tester", Company: "Testco", "Postal address": "1 Fake St" });
   await importCsv(page, `${HEAD}\nNimbus Test Co,nimbus.example,300,software,us,,`);
@@ -158,8 +158,8 @@ test("{{{{x}}}} nested braces: inner field flagged", async ({ page }) => {
   await expect(page.locator("article footer")).toContainText(/to check/);
 });
 
-// BUG: an empty template subject gives a draft with a blank subject marked "Ready to copy".
-test.fail("blank template subject is flagged, not 'Ready to copy'", async ({ page }) => {
+// Fixed (was a bug): an empty template subject gives a draft with a blank subject marked "Ready to copy".
+test("blank template subject is flagged, not 'Ready to copy'", async ({ page }) => {
   await cleanStart(page);
   await setProfile(page, { Product: "Fakeflow", "What it does": "cuts close time", "Your name": "Pat Tester", Company: "Testco", "Postal address": "1 Fake St" });
   await importCsv(page, `${HEAD}\nNimbus Test Co,nimbus.example,300,software,us,,`);
@@ -174,8 +174,8 @@ test.fail("blank template subject is flagged, not 'Ready to copy'", async ({ pag
   await expect(page.locator("article footer")).not.toContainText("Ready to copy", { timeout: 2000 });
 });
 
-// BUG: whitespace-only Product/Your name pass as filled: no "Missing" banner, no [verify], blank gap in the email.
-test.fail("whitespace-only profile values count as missing", async ({ page }) => {
+// Fixed (was a bug): whitespace-only Product/Your name pass as filled: no "Missing" banner, no [verify], blank gap in the email.
+test("whitespace-only profile values count as missing", async ({ page }) => {
   await cleanStart(page);
   await setProfile(page, { Product: "   ", "What it does": "   ", "Postal address": "1 Fake St" });
   await importCsv(page, `${HEAD}\nNimbus Test Co,nimbus.example,300,software,us,,`);
@@ -243,7 +243,7 @@ test("CSV export: header, UTF-8 names, formula cells neutralised, newlines quote
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export CSV" }).click()]);
   expect(dl.suggestedFilename()).toMatch(/^potluck-drafts-\d{4}-\d{2}-\d{2}\.csv$/);
   const raw = readFileSync((await dl.path())!);
-  const text = raw.toString("utf8");
+  const text = raw.toString("utf8").replace(/^\uFEFF/, "");
   expect(text.split("\n")[0]).toBe("account,step,template,subject,body,flags");
   expect(text).toContain("株式会社テスト");
   expect(text).not.toMatch(/(^|,)"?=HYPERLINK/m);
@@ -251,8 +251,8 @@ test("CSV export: header, UTF-8 names, formula cells neutralised, newlines quote
   expect(text).toContain('"Juniper\nTwo Lines"');
 });
 
-// Bad design: the drafts CSV has no UTF-8 BOM, so Excel (Windows/Mac) opens non-Latin names as mojibake.
-test.fail("CSV export starts with a UTF-8 BOM for Excel", async ({ page }) => {
+// Fixed (was bad design): the drafts CSV has no UTF-8 BOM, so Excel (Windows/Mac) opens non-Latin names as mojibake.
+test("CSV export starts with a UTF-8 BOM for Excel", async ({ page }) => {
   await cleanStart(page);
   await importCsv(page, `${HEAD}\n株式会社テスト,jp.example,300,software,us,,`);
   await makeDrafts(page);
@@ -271,19 +271,20 @@ test(".eml export: headers safe from newline injection, non-Latin subject encode
     expect(dl.suggestedFilename()).toMatch(/\.eml$/);
     const eml = readFileSync((await dl.path())!, "utf8");
     const [head] = eml.split("\r\n\r\n");
-    const lines = head!.split("\r\n");
+    const lines = head!.replace(/\r\n[ \t]/g, " ").split("\r\n"); // unfold folded header lines (RFC 5322)
     for (const l of lines) expect(l).toMatch(/^(X-Unsent|To|Subject|MIME-Version|Content-Type|Content-Transfer-Encoding):/);
     expect(head).not.toMatch(/Bcc/i);
+    for (const l of head!.split("\r\n")) expect(l.length).toBeLessThanOrEqual(78);
     const subj = lines.find((l) => l.startsWith("Subject:"))!;
-    expect(subj).toMatch(/^Subject: =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/);
-    const decoded = Buffer.from(subj.match(/B\?(.+)\?=/)![1]!, "base64").toString("utf8");
+    expect(subj).toMatch(/^Subject: =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=( =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=)*$/);
+    const decoded = Buffer.concat([...subj.matchAll(/B\?([A-Za-z0-9+/=]+)\?=/g)].map((m) => Buffer.from(m[1]!, "base64"))).toString("utf8");
     expect(decoded).toContain(file === "ang" ? "Ångström Lab" : "Juniper");
   }
 });
 
-// Bad design: .eml body uses bare LF line ends (RFC 5322 needs CRLF) and has no line-length limit,
+// Fixed (was bad design): .eml body uses bare LF line ends (RFC 5322 needs CRLF) and has no line-length limit,
 // so a long company name yields a >998-char line under Content-Transfer-Encoding: 8bit.
-test.fail(".eml body is RFC 5322 clean (CRLF, lines <= 998)", async ({ page }) => {
+test(".eml body is RFC 5322 clean (CRLF, lines <= 998)", async ({ page }) => {
   await cleanStart(page);
   const long = "Verylongname".repeat(250);
   await importCsv(page, `${HEAD}\n${long},long.example,300,software,us,,`);
@@ -295,9 +296,9 @@ test.fail(".eml body is RFC 5322 clean (CRLF, lines <= 998)", async ({ page }) =
   for (const l of eml.split("\r\n")) expect(l.length).toBeLessThanOrEqual(998);
 });
 
-// BUG: privacy shield misses company names that start/end with non-word chars (CJK, emoji, "Inc."),
+// Fixed (was a bug): privacy shield misses company names that start/end with non-word chars (CJK, emoji, "Inc."),
 // so "What the AI sees" (and the copy-paste prompt) contains the real company name. Cause: pii.ts literal() wraps in \b.
-test.fail("privacy shield hides odd company names in the AI prompt", async ({ page }) => {
+test("privacy shield hides odd company names in the AI prompt", async ({ page }) => {
   await cleanStart(page);
   await importCsv(page, `${HEAD}\n株式会社テスト,jp.example,300,software,us,,\n"Harbor, Inc.",harbor.example,300,software,us,,\n🍀 Lucky Co,lucky.example,300,software,us,,\nNimbus Test Co,nimbus.example,300,software,us,,`);
   await makeDrafts(page);
@@ -315,8 +316,8 @@ test.fail("privacy shield hides odd company names in the AI prompt", async ({ pa
   expect(leaks).toEqual([]);
 });
 
-// Bad design: singular count reads "1 drafts" (list header and toast "1 drafts. Nothing sent."). Cause: Drafts.tsx:200, :156.
-test.fail("one draft reads '1 draft', not '1 drafts'", async ({ page }) => {
+// Fixed (was bad design): singular count reads "1 drafts" (list header and toast "1 drafts. Nothing sent."). Cause: Drafts.tsx:200, :156.
+test("one draft reads '1 draft', not '1 drafts'", async ({ page }) => {
   await cleanStart(page);
   await importCsv(page, `${HEAD}\nNimbus Test Co,nimbus.example,300,software,us,,`);
   await makeDrafts(page);
@@ -398,9 +399,9 @@ test("removed companies show as removed with plain wording and no fake tier", as
   await expect(eventRows(page)).toHaveCount(4);
 });
 
-// Bad design: removed rows read "Account disappeared (acquired? renamed?)" (extra words; rule: labels only)
+// Fixed (was bad design): removed rows read "Account disappeared (acquired? renamed?)" (extra words; rule: labels only)
 // and show a "C" tier badge for a company that no longer exists. Cause: diff.ts:39, Signals.tsx:90 (tierOf ?? "C").
-test.fail("removed row: short label, no tier badge", async ({ page }) => {
+test("removed row: short label, no tier badge", async ({ page }) => {
   await cleanStart(page);
   await importCsv(page, `${HEAD}\nNimbus Test Co,nimbus.example,300,software,us,,\nOrbit Test Co,orbit.example,300,software,us,,`);
   await saveToday(page);
@@ -415,11 +416,11 @@ test.fail("removed row: short label, no tier badge", async ({ page }) => {
   await expect(row.getByText(/^C$/)).toHaveCount(0, { timeout: 2000 });
 });
 
-// BUG: dates are UTC, not local. In Auckland at 08:00 on 15 Dec the save shows "Last 2026-12-14" and events are
+// Fixed (was a bug): dates are UTC, not local. In Auckland at 08:00 on 15 Dec the save shows "Last 2026-12-14" and events are
 // dated the 14th. Cause: Signals.tsx:59 last.at.slice(0,10) and lib/utils.ts:15 today() use toISOString().
 test.describe("timezone", () => {
   test.use({ timezoneId: "Pacific/Auckland" });
-  test.fail("Save today / Compare use the local date", async ({ page }) => {
+  test("Save today / Compare use the local date", async ({ page }) => {
     await page.clock.setFixedTime(new Date("2026-12-15T08:00:00+13:00"));
     await cleanStart(page);
     await importCsv(page, readFileSync(FIX + "basic.csv", "utf8"));

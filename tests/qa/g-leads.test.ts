@@ -15,8 +15,12 @@ describe("Gemini leads, confirmed in core", () => {
 
 describe("Changes: values that differ only in form", () => {
   const acc = (v: unknown) => [{ id: "fake.example", name: "Fake", domain: "fake.example", fields: { flag: v as never } }];
-  it.fails("reports true → false as changed, not 'decreased'", () => {
+  it("reports true → false as changed, not 'decreased'", () => {
     const ev = diffSnapshots(acc(true), acc(false), "2026-12-15");
     expect(JSON.stringify(ev)).not.toMatch(/decreas/i);
+    expect(ev.map((e) => e.kind)).toEqual(["changed"]);
+  });
+  it("does not hide '05' → '5'", () => {
+    expect(diffSnapshots(acc("05"), acc("5"), "2026-12-15").map((e) => e.kind)).toEqual(["changed"]);
   });
 });

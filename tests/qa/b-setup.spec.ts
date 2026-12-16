@@ -332,9 +332,9 @@ test.describe("Settings → Profile", () => {
     expect(text).not.toMatch(/Fakeflow [A-Z]/);
   });
 
-  // BUG: setup's "Problem it solves" (icp.pain) is never passed to draftFor, so the hiring template still shows
+  // Fixed (was a bug): setup's "Problem it solves" (icp.pain) is never passed to draftFor, so the hiring template still shows
   // the [hypothesis: the pain this role exists to fix] placeholder even when the user filled it in.
-  test.fail("setup's 'Problem it solves' fills {{pain}} in drafts", async ({ page }) => {
+  test("setup's 'Problem it solves' fills {{pain}} in drafts", async ({ page }) => {
     await newVault(page);
     await next(page);
     await page.getByLabel("Product").fill("Fakeflow");

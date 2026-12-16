@@ -93,6 +93,33 @@ describe("draft --ai", () => {
   });
 });
 
+describe("draft --ai: odd company names", () => {
+  for (const name of ["株式会社テスト", "Harbor, Inc.", "🍀 Lucky Co", "شركة الاختبار"]) {
+    it(`never sends ${name}`, async () => {
+      let seen = "";
+      const srv = createServer((req, res) => {
+        let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => {
+          seen = b;
+          const company = (b.match(/⟦COMPANY_\d+⟧/) ?? ["?"])[0];
+          res.writeHead(200, { "content-type": "text/event-stream" });
+          res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: `Subject: Hi ${company}\n\nNote.` } }] })}\n\ndata: [DONE]\n\n`);
+        });
+      });
+      await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+      const port = (srv.address() as AddressInfo).port;
+      try {
+        const { accounts } = accountsFromCsv(`name,domain,employees\n"${name}",odd.example,240\n`);
+        const scored = scoreAll(accounts, getPack("generic-b2b").scoring);
+        const profile = { company: "Acme", product: "Flow", valueProp: "faster close", senderName: "Sam Rivera", postalAddress: "1 Main St", optOutLine: "", euWarning: false };
+        const d = draftFor(scored[0]!, getPack("generic-b2b").templates, profile);
+        const r = await rewriteDrafts([d], scored, profile, { kind: "custom", baseUrl: `http://127.0.0.1:${port}/v1`, model: "m", shield: true, store: memStore() }, () => {});
+        expect(JSON.parse(seen).messages.map((m: { content: string }) => m.content).join("\n")).not.toContain(name);
+        expect(r.drafts[0]!.subject).toBe(`Hi ${name}`);
+      } finally { srv.close(); }
+    });
+  }
+});
+
 describe("weekly", () => {
   it("snapshots, compares with last week and drafts changed companies first", async () => {
     const dir = await mkdtemp(join(tmpdir(), "potluck-weekly-"));
