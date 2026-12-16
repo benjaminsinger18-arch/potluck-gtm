@@ -5,7 +5,7 @@ import { dirname, join, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   PACKS, getPack, accountsFromCsv, accountsFromDomains, scoreAll, dedupe, toCsv, draftFor, sequenceFor, nextBatch, toEml,
-  diffSnapshots, computeLift, applyLookalike, type Account, type ScoringConfig, type SenderProfile, type MatchEntry,
+  diffSnapshots, localDate, computeLift, applyLookalike, type Account, type ScoringConfig, type SenderProfile, type MatchEntry,
   type Draft, type ScoredAccount, type SignalEvent,
 } from "@potluck/core";
 import { serve } from "./serve";
@@ -173,7 +173,7 @@ export async function main(argv = process.argv.slice(2), deps: Deps = {}) {
     }
     case "weekly": {
       if (!files[0]) throw new Error("Give this week's accounts file: potluck weekly accounts.csv");
-      const today = deps.today ?? new Date().toISOString().slice(0, 10);
+      const today = deps.today ?? localDate();
       const root = v.dir ?? "weekly";
       const day = join(root, today);
       const last = v.last ?? await lastSnapshot(root, today);

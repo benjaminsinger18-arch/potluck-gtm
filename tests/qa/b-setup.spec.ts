@@ -85,9 +85,8 @@ test.describe("setup wizard", () => {
     await expect(page.getByLabel("Company")).toHaveValue("Reloadco Fake");
   });
 
-  // BUG: the save is debounced 400 ms and nothing flushes it on pagehide/beforeunload,
-  // so typing then closing or reloading the tab right away loses the last edit.
-  test.fail("reload right after typing keeps the edit (no debounce data loss)", async ({ page }) => {
+  // Fixed (was a bug): the debounced save now flushes on pagehide/beforeunload.
+  test("reload right after typing keeps the edit (no debounce data loss)", async ({ page }) => {
     await newVault(page);
     await next(page);
     await page.getByLabel("Company").fill("Quickco Fake");
