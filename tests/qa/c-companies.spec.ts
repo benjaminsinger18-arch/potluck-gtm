@@ -84,18 +84,18 @@ for (const f of FIXTURES) {
 
 // ---------- clear messages ----------
 test("empty file via file input says the file is empty (not 'needs a column')", async ({ page, baseURL }) => {
-  test.fail(); // BUG: empty file shows the idle hint "Needs a company or domain column." — preview is null when text is blank (Accounts.tsx:47, :84)
   const g = await setup(page, baseURL);
   await openImport(page);
   await dlg(page).locator("input[type=file]").setInputFiles(FIX + "empty.csv");
   await page.screenshot({ path: SHOT + "empty-file.png" });
-  await expect(status(page)).toHaveText(/empty|no rows/i);
+  await expect(status(page)).toHaveText("Empty file");
   clean(g);
 });
 
 test("headers-only and missing columns: clear message, Add disabled", async ({ page, baseURL }) => {
   const g = await setup(page, baseURL);
   await openImport(page);
+  await expect(status(page)).toHaveText(""); // no idle explanation
   await paste(page, fx("headers-only.csv"));
   await expect(status(page)).toHaveText("No rows.");
   await expect(await addBtn(page)).toBeDisabled();
@@ -106,7 +106,6 @@ test("headers-only and missing columns: clear message, Add disabled", async ({ p
 });
 
 test("Add button count matches what will actually be added (duplicates)", async ({ page, baseURL }) => {
-  test.fail(); // DESIGN: duplicates.csv previews "5 found, 2 new" but the button says "Add 5" (Accounts.tsx:88 uses preview.length, not fresh)
   await setup(page, baseURL);
   await openImport(page);
   await paste(page, fx("duplicates.csv"));
@@ -140,7 +139,6 @@ test("same name with and without a domain merges into one company", async ({ pag
 
 // ---------- non-Latin names / ids ----------
 test("non-Latin names without domain get distinct ids: clicking each opens itself", async ({ page, baseURL }) => {
-  test.fail(); // BUG: slug() strips non a-z0-9 so 漢字公司 and 한국회사 both get id "n-x" (csv.ts:64,85) -> clicking 한국회사 opens 漢字公司
   const g = await setup(page, baseURL);
   await importText(page, fx("unicode-injection.csv"));
   await expect(rows(page)).toHaveCount(10);
@@ -173,7 +171,6 @@ test("unicode/script names render as text, no XSS, no dialogs", async ({ page, b
 
 // ---------- numbers ----------
 test("semicolon CSV with BOM: '1.200' (European thousands) reads as 1200", async ({ page, baseURL }) => {
-  test.fail(); // LOGIC: coerce() treats '.' as decimal always, so "1.200" -> 1.2 even in a ';'-delimited file (csv.ts:57-60)
   await setup(page, baseURL);
   await importText(page, fx("bom-semicolon.csv"));
   await rows(page).filter({ hasText: "Gale & Sons" }).click();
@@ -242,7 +239,6 @@ test("10k-char field and 3k-char name don't widen the page", async ({ page, base
 });
 
 test("3,000-char name in the detail panel doesn't push the content off-screen", async ({ page, baseURL }) => {
-  test.fail(); // DESIGN: the 3k-char name is a break-words h2 that fills ~4 screens; Why/Fields/Exclude are far below (Accounts.tsx:232)
   await setup(page, baseURL);
   await importText(page, fx("huge-field.csv"));
   await rows(page).filter({ hasText: "YYYYYYYY" }).click();
@@ -254,7 +250,6 @@ test("3,000-char name in the detail panel doesn't push the content off-screen", 
 
 // ---------- weird domains ----------
 test("weird domains: invalid ones are not stored as domains", async ({ page, baseURL }) => {
-  test.fail(); // LOGIC: rootDomain() keeps 'not a domain', 'localhost', '1.1' (from 192.168.1.1), 'mailto', 'example' (match.ts:20-28; csv.ts:74 doesn't validate like accountsFromDomains does)
   await setup(page, baseURL);
   await importText(page, fx("weird-domains.csv"));
   await page.screenshot({ path: SHOT + "weird-domains.png" });
@@ -413,7 +408,6 @@ test("export escapes formula cells and quotes commas/newlines", async ({ page, b
 });
 
 test("export -> re-import into a fresh vault gives the same companies and fields", async ({ page, baseURL }) => {
-  test.fail(); // LOGIC: export drops list columns (jobs, tech) and adds tier/score/blend/why, which re-import as plain fields (Accounts.tsx:298-299)
   await setup(page, baseURL);
   await importText(page, fx("basic.csv"));
   await rows(page).filter({ hasText: "Ember Freight" }).click();
@@ -443,7 +437,6 @@ test("export -> re-import keeps formula-looking names identical (with domain)", 
 });
 
 test("export -> re-import keeps formula-looking names identical (no domain)", async ({ page, baseURL }) => {
-  test.fail(); // LOGIC: the "'" escape is not undone on import, so a domain-less "=SUM(1) Co" comes back as "'=SUM(1) Co", a second company (csv.ts:33-35 vs accountsFromCsv)
   await setup(page, baseURL);
   await importText(page, "company,employees\n=SUM(1) Co,5\n-Minus Co,6\n");
   const csv = await exportCsv(page);

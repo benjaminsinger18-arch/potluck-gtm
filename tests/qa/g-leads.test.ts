@@ -3,13 +3,14 @@ import { accountsFromCsv } from "../../packages/core/src/csv";
 import { diffSnapshots } from "../../packages/core/src/diff";
 
 describe("Gemini leads, confirmed in core", () => {
-  it.fails("keeps leading zeros in ZIP-like codes", () => {
-    const { accounts } = accountsFromCsv("company,zip\nFake Zip Co,02138\n");
-    expect(accounts[0]!.fields.zip).toBe("02138");
+  it("keeps leading zeros in ZIP-like codes", () => {
+    const { accounts } = accountsFromCsv("company,zip,code,n,half\nFake Zip Co,02138,007,0,0.5\n");
+    expect(accounts[0]!.fields).toEqual({ zip: "02138", code: "007", n: 0, half: 0.5 });
   });
-  it.fails("does not take a person's 'First Name' column as the company", () => {
+  it("does not take a person's 'First Name' column as the company", () => {
     const { columns } = accountsFromCsv("First Name,Company Website\nAva,fakeco.example\n");
     expect(columns.name).toBe(-1);
+    expect(accountsFromCsv("Contact name,Last Name,Company,Website\nAva,Doe,Fake Co,fakeco.example\n").columns).toEqual({ name: 2, domain: 3 });
   });
 });
 
