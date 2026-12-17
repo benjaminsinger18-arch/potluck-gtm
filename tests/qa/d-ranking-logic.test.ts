@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 /**
  * QA worker D: pure logic checks for ranking + lookalike.
  * Run: npx vitest run --root tests/qa d-ranking-logic
@@ -14,7 +15,7 @@ import { PACKS, getPack } from "../../packages/core/src/packs";
 import { maxScore, tiersFor } from "../../packages/core/src/industry-packs";
 import type { Account, Rule, ScoringConfig } from "../../packages/core/src/types";
 
-const FIX = new URL("./fixtures/", import.meta.url).pathname;
+const FIX = fileURLToPath(new URL("./fixtures/", import.meta.url));
 const load = (f: string) => accountsFromCsv(readFileSync(FIX + f, "utf8")).accounts;
 const generic = () => structuredClone(getPack("generic-b2b").scoring);
 const byName = (cfg: ScoringConfig, accts: Account[]) => Object.fromEntries(scoreAll(accts, cfg).map((s) => [s.account.name, s]));
