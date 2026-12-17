@@ -54,7 +54,8 @@ export function Dashboard() {
   // The one thing to do now.
   const next: { title: string; sub: string; cta: string; icon: LucideIcon; run: () => void } =
     ws.accounts.length === 0 ? { title: "Add companies", sub: "Spreadsheet or a list of domains.", cta: "Add companies", icon: Upload, run: () => openOn("potluck:import") }
-    : !enriched ? { title: "Find info", sub: `${withDomain} with a domain. Free sources.`, cta: "Find info", icon: Radar, run: () => openOn("potluck:enrich") }
+    // Find info only while it's the real next step: there are domains to look up and drafting hasn't started.
+    : !enriched && withDomain > 0 && ws.drafts.length === 0 ? { title: "Find info", sub: `${withDomain} with a domain. Free sources.`, cta: "Find info", icon: Radar, run: () => openOn("potluck:enrich") }
     : hot > 0 ? { title: `${hot} hot change${hot === 1 ? "" : "s"}`, sub: "A/B companies, no draft yet.", cta: "See changes", icon: Radar, run: () => go("signals") }
     : undrafted > 0 ? { title: `Draft ${Math.min(undrafted, ws.batchCap || undrafted)} emails`, sub: `${undrafted} A/B companies not drafted.`, cta: "Draft", icon: PenLine, run: () => go("drafts") }
     : ab.length === 0 ? { title: "No A or B yet", sub: "Tune ranking or add more companies.", cta: "Tune ranking", icon: SlidersHorizontal, run: () => go("scoring") }

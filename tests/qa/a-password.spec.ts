@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type BrowserContext } from "@playwright/test";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { webcrypto } from "node:crypto";
@@ -6,7 +7,7 @@ import { TEST_PASSPHRASE } from "../e2e/fixtures";
 
 /** QA worker A: password gate and data safety. Fake data only. */
 
-const OUT = new URL("../../qa-out/a/", import.meta.url).pathname;
+const OUT = fileURLToPath(new URL("../../qa-out/a/", import.meta.url));
 mkdirSync(OUT, { recursive: true });
 const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}${name}.png`, fullPage: true });
 const BACKUP_PASS = "backup-fake-pass-2026";
@@ -174,13 +175,13 @@ test.describe("gate: unlock", () => {
   test("reload after setup asks for the password and keeps data", async ({ page }) => {
     await freshVault(page);
     await openSettings(page, "Profile");
-    await page.getByPlaceholder("Acme Inc.").fill("Zebracorn Fake Ltd");
+    await page.getByLabel("Company", { exact: true }).fill("Zebracorn Fake Ltd");
     await page.waitForTimeout(800); // debounced save is 400ms
     await page.reload();
     await unlock(page, TEST_PASSPHRASE);
     await appOpen(page);
     await openSettings(page, "Profile");
-    await expect(page.getByPlaceholder("Acme Inc.")).toHaveValue("Zebracorn Fake Ltd");
+    await expect(page.getByLabel("Company", { exact: true })).toHaveValue("Zebracorn Fake Ltd");
   });
 
   // Fixed (A5): pending saves flush on pagehide / beforeunload / visibilitychange.
@@ -188,12 +189,12 @@ test.describe("gate: unlock", () => {
     await freshVault(page);
     await openSettings(page, "Profile");
     await page.waitForTimeout(800);
-    await page.getByPlaceholder("Acme Inc.").fill("Quickquit Fake Co");
+    await page.getByLabel("Company", { exact: true }).fill("Quickquit Fake Co");
     await page.reload();
     await unlock(page, TEST_PASSPHRASE);
     await appOpen(page);
     await openSettings(page, "Profile");
-    await expect(page.getByPlaceholder("Acme Inc.")).toHaveValue("Quickquit Fake Co");
+    await expect(page.getByLabel("Company", { exact: true })).toHaveValue("Quickquit Fake Co");
   });
 
   test("reload mid-onboarding returns to setup after unlock", async ({ page }) => {
@@ -208,7 +209,7 @@ test.describe("gate: unlock", () => {
     const g = guard(page, new URL(baseURL!).origin);
     await freshVault(page);
     await openSettings(page, "Profile");
-    await page.getByPlaceholder("Acme Inc.").fill("Oldvault Fake Inc");
+    await page.getByLabel("Company", { exact: true }).fill("Oldvault Fake Inc");
     await page.waitForTimeout(800);
     await page.evaluate(() => { location.hash = "/dashboard"; });
     await page.getByRole("button", { name: "Lock" }).first().click();
@@ -224,7 +225,7 @@ test.describe("gate: unlock", () => {
     await expect(page.getByRole("heading", { name: "Set a password" })).toBeVisible();
     await freshVaultNoGoto(page, "new-fake-pass-2026");
     await openSettings(page, "Profile");
-    await expect(page.getByPlaceholder("Acme Inc.")).toHaveValue("");
+    await expect(page.getByLabel("Company", { exact: true })).toHaveValue("");
     await page.waitForTimeout(800);
     await page.reload();
     await unlock(page, "new-fake-pass-2026");
@@ -338,14 +339,14 @@ test.describe("two tabs", () => {
     const a = await context.newPage();
     await freshVault(a);
     await openSettings(a, "Profile");
-    await a.getByPlaceholder("Acme Inc.").fill("Two Tab Fake A");
+    await a.getByLabel("Company", { exact: true }).fill("Two Tab Fake A");
     const b = await context.newPage();
     await b.goto("/");
     await unlock(b, TEST_PASSPHRASE); await appOpen(b); // A's pending edit is saved before B loads
     await otherTab(a);
     await expect(a.getByRole("button", { name: "Use here" })).toBeVisible();
     await openSettings(b, "Profile");
-    await expect(b.getByPlaceholder("Acme Inc.")).toHaveValue("Two Tab Fake A");
+    await expect(b.getByLabel("Company", { exact: true })).toHaveValue("Two Tab Fake A");
     await b.getByPlaceholder("Sam Rivera").fill("Fake Sender B");
     // back to A: B saves and steps aside, A sees B's edit
     await a.getByRole("button", { name: "Use here" }).click();
@@ -354,7 +355,7 @@ test.describe("two tabs", () => {
     await shot(b, "two-tabs-tab-b-handed-over");
     await openSettings(a, "Profile");
     await expect(a.getByPlaceholder("Sam Rivera")).toHaveValue("Fake Sender B");
-    await expect(a.getByPlaceholder("Acme Inc.")).toHaveValue("Two Tab Fake A");
+    await expect(a.getByLabel("Company", { exact: true })).toHaveValue("Two Tab Fake A");
     const ws = await readWs(a, TEST_PASSPHRASE);
     expect(ws.profile.senderName).toBe("Fake Sender B");
     expect(ws.profile.company).toBe("Two Tab Fake A");
@@ -368,7 +369,7 @@ test.describe("two tabs", () => {
     await b.goto("/"); await unlock(b, TEST_PASSPHRASE); await appOpen(b);
     await otherTab(a);
     await openSettings(b, "Profile");
-    await b.getByPlaceholder("Acme Inc.").fill("Ghost Fake Data");
+    await b.getByLabel("Company", { exact: true }).fill("Ghost Fake Data");
     await openSettings(b, "Danger zone");
     await b.getByRole("button", { name: "Delete everything" }).click();
     await b.getByLabel("Type delete to confirm").fill("delete");
@@ -403,7 +404,7 @@ test.describe("backup", () => {
     const g = guard(page, new URL(baseURL!).origin);
     await freshVault(page);
     await openSettings(page, "Profile");
-    await page.getByPlaceholder("Acme Inc.").fill("Roundtrip Fake Ltd ✓ «ünï» 🍉");
+    await page.getByLabel("Company", { exact: true }).fill("Roundtrip Fake Ltd ✓ «ünï» 🍉");
     await page.getByPlaceholder("Sam Rivera").fill("Fake Person O'Brien \"Q\"");
     await page.getByPlaceholder("123 Main St, Austin, TX 78701").fill("1 Fake Way\nLine 2, Nowhere 00000");
     await page.waitForTimeout(800);
@@ -446,7 +447,7 @@ test.describe("backup", () => {
     // survives reload
     await page.reload(); await unlock(page, "after-wipe-fake-2026"); await appOpen(page);
     await openSettings(page, "Profile");
-    await expect(page.getByPlaceholder("Acme Inc.")).toHaveValue("Roundtrip Fake Ltd ✓ «ünï» 🍉");
+    await expect(page.getByLabel("Company", { exact: true })).toHaveValue("Roundtrip Fake Ltd ✓ «ünï» 🍉");
     expect(g.errors).toEqual([]); expect(g.outside).toEqual([]);
   });
 
@@ -454,7 +455,7 @@ test.describe("backup", () => {
     const g = guard(page, new URL(baseURL!).origin);
     await freshVault(page);
     await openSettings(page, "Profile");
-    await page.getByPlaceholder("Acme Inc.").fill("Keepme Fake Co");
+    await page.getByLabel("Company", { exact: true }).fill("Keepme Fake Co");
     await page.waitForTimeout(800);
     const before = await readWs(page, TEST_PASSPHRASE);
     const good = JSON.stringify(await makeBackup(BACKUP_PASS, { ...before, profile: { ...before.profile, company: "Intruder Fake" } }));
@@ -598,7 +599,7 @@ test("nothing readable at rest: no company, profile text or password in IndexedD
   const PASS = "plaintext-probe-fake-2026";
   await freshVault(page, PASS);
   await openSettings(page, "Profile");
-  await page.getByPlaceholder("Acme Inc.").fill("Snorkelwave Fake Profile Co");
+  await page.getByLabel("Company", { exact: true }).fill("Snorkelwave Fake Profile Co");
   await page.getByPlaceholder("Sam Rivera").fill("Fakey McSenderface");
   await importFake(page);
   await page.getByRole("button", { name: "Lock" }).first().click(); // forces a save
