@@ -29,7 +29,7 @@ export function Lookalike() {
 
   const candidates = useMemo(() => {
     const out: FeatureDef[] = [];
-    const keys = new Set(ws.accounts.flatMap((a) => Object.keys(a.fields)).filter((k) => !k.startsWith("_src_")));
+    const keys = new Set(ws.accounts.flatMap((a) => Object.keys(a.fields)).filter((k) => !k.startsWith("_src_") && !["place_id", "phone", "address"].includes(k)));
     for (const k of [...keys].sort()) {
       const vals = ws.accounts.map((a) => a.fields[k]).filter((v) => v !== "" && v != null);
       if (!vals.length) continue;

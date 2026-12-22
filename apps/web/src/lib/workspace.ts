@@ -3,6 +3,10 @@ import {
   type ScoringConfig, type SenderProfile, type SignalEvent, type Template,
 } from "@potluck/core";
 import type { ProviderConfig } from "@potluck/ai";
+import { DEFAULT_FIT, type FitWeights, type Place } from "@potluck/sources";
+
+/** A saved Find search. `seen` holds the place ids already shown, so a rerun can mark what is new. */
+export interface SavedSearch { id: string; what: string; place: Place; miles: number; at: string; seen: string[] }
 
 export interface Workspace {
   v: 1;
@@ -23,6 +27,10 @@ export interface Workspace {
   events: SignalEvent[];
   ai: ProviderConfig;
   sources: string[];
+  /** Find sources turned on (finder ids), plus "market" for the Market screen. */
+  finders: string[];
+  searches: SavedSearch[];
+  fit: FitWeights;
   piiShield: boolean;
   autoLockMin: number;
   batchCap: number;
@@ -49,6 +57,9 @@ export function freshWorkspace(packId = "generic-b2b"): Workspace {
     events: [],
     ai: { kind: "none" },
     sources: [],
+    finders: [],
+    searches: [],
+    fit: { ...DEFAULT_FIT },
     piiShield: true,
     autoLockMin: 15,
     batchCap: 25,

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dedupe, getCategory } from "@potluck/core";
 import { DEFAULT_FIT, DISCOVERERS, cleanPhone, cleanSite, discover, findPlaces, findersFor, fitOf, independents, mergeTargets, milesBetween, niceName, splitCircle, targetToAccount, type FindQuery, type Place, type SourceContext, type Target } from "@potluck/sources";
+import { phoneFrom, robotsBlocks, websiteSource } from "../../packages/sources/src/bridge";
 
 const PVD: Place = { label: "Providence, RI", lat: 41.824, lon: -71.4128, city: "Providence", state: "RI", country: "US", big: false };
 const q = (cat: string, miles = 25, place = PVD): FindQuery => ({ category: getCategory(cat)!, place, miles });
@@ -179,5 +180,28 @@ describe("merging", () => {
     expect(["+1 401-555-0123; +1 401-555-9999", "4015550123", "+44 20 7946 0958", "x", "555"].map((x) => cleanPhone(x))).toEqual(["(401) 555-0123", "(401) 555-0123", "+44 20 7946 0958", undefined, undefined]);
     expect(["http://www.Acme.com/a?b", "facebook.com/acme", "not a site", "acme.co.uk"].map((x) => cleanSite(x))).toEqual(["acme.com", undefined, undefined, "acme.co.uk"]);
     expect(niceName("SMITH & SONS, LLC")).toBe("Smith & Sons, LLC"); expect(niceName("eBay Motors")).toBe("eBay Motors");
+  });
+});
+
+describe("website scan", () => {
+  it("reads robots.txt: longest rule wins, our own group beats *", () => {
+    expect(robotsBlocks("User-agent: *\nDisallow: /", "/about")).toBe(true);
+    expect(robotsBlocks("User-agent: *\nDisallow: /admin", "/about")).toBe(false);
+    expect(robotsBlocks("User-agent: *\nDisallow: /\nAllow: /about", "/about")).toBe(false);
+    expect(robotsBlocks("User-agent: googlebot\nDisallow: /", "/")).toBe(false);
+    expect(robotsBlocks("User-agent: potluck-gtm\nDisallow:\n\nUser-agent: *\nDisallow: /", "/")).toBe(false);
+    expect(robotsBlocks("User-agent: *\nDisallow: /*.pdf$", "/")).toBe(false);
+    expect(robotsBlocks("", "/")).toBe(false);
+  });
+  it("finds the published phone, and keeps role inboxes and hiring", async () => {
+    const html = `<a href="tel:+1%20401-555-0123">Call</a> <a href="mailto:info@acme.com">x</a> We're hiring`;
+    const urls: string[] = [];
+    const f = (async (u: string) => { urls.push(u); return u.endsWith("robots.txt") ? new Response("User-agent: *\nDisallow: /careers") : new Response(html); }) as typeof fetch;
+    const r = await websiteSource.run({ id: "a", name: "Acme", domain: "acme.com", fields: {} }, { fetch: f });
+    expect(r.fields).toMatchObject({ phone: "(401) 555-0123", site_hiring: true });
+    expect(r.lists!.role_emails).toEqual(["info@acme.com"]);
+    expect(urls).not.toContain("https://acme.com/careers");
+    expect(phoneFrom(`{"telephone": "401.555.0199"}`)).toBe("(401) 555-0199");
+    expect(phoneFrom("Call 401-555-0100 today")).toBeUndefined();
   });
 });

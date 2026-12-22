@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { applyLookalike, diffConfig, scoreAll, type ScoredAccount, type ScoringConfig } from "@potluck/core";
 import { presetFor } from "@potluck/ai";
-import { SOURCES } from "@potluck/sources";
+import { DISCOVERERS, MARKET_HOSTS, PLACE_HOSTS, SOURCES } from "@potluck/sources";
 import { freshWorkspace, type Workspace } from "./workspace";
 import * as vault from "./vault";
 import { setAllowedHosts } from "./egress";
 import { tabs } from "./tabs";
 import { BRIDGE } from "./bridge";
 import { today } from "./utils";
+import { clearSession } from "./session";
 
 interface Ctx {
   ws: Workspace;
@@ -32,6 +33,14 @@ export function allowedHosts(ws: Workspace): string[] {
     if (s?.browser) s.hosts.forEach((h) => hosts.add(h));
     else hosts.add(new URL(BRIDGE).host);
   }
+  for (const id of ws.finders) {
+    if (id === "market") { MARKET_HOSTS.forEach((h) => hosts.add(h)); continue; }
+    const d = DISCOVERERS.find((x) => x.id === id);
+    if (!d) continue;
+    PLACE_HOSTS.forEach((h) => hosts.add(h));
+    if (d.browser) d.hosts.forEach((h) => hosts.add(h));
+    else hosts.add(new URL(BRIDGE).host);
+  }
   return [...hosts].filter((h) => !h.startsWith("("));
 }
 
@@ -44,6 +53,9 @@ export function WorkspaceProvider({ initial, children, onLock, onElsewhere }: { 
   const chain = useRef<Promise<void>>(Promise.resolve());
 
   const update = useCallback((fn: (w: Workspace) => Workspace) => setWs((w) => fn(w)), []);
+
+  // Unsaved results hold business names, so they go when the vault locks.
+  useEffect(() => clearSession, []);
 
   /** Save now if anything changed. Saves run one after another, so an older copy never lands after a newer one. */
   const flush = useCallback(() => {

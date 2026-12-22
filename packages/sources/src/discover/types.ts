@@ -1,4 +1,4 @@
-import type { Category } from "@potluck/core";
+import type { Category, FieldValue } from "@potluck/core";
 import type { SourceContext } from "../types";
 
 /** A business Find came across. */
@@ -16,6 +16,8 @@ export interface Target {
   miles?: number;
   /** Chain name, from OpenStreetMap. */
   brand?: string;
+  /** Found by reading the website. */
+  extra?: { fields: Record<string, FieldValue>; lists: Record<string, string[]> };
   /** Ids of the sources that list it. */
   sources: string[];
 }

@@ -69,13 +69,16 @@ export function fitOf(t: Target, w: FitWeights, miles: number, independent: bool
 
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 
+export const placeId = (t: Target) => `${slug(t.name)}@${slug(t.zip ?? t.city ?? (t.lat !== undefined ? `${t.lat.toFixed(2)},${t.lon!.toFixed(2)}` : t.id))}`;
+
 /** Row for Companies. `place_id` keeps same-named businesses in different places apart there. */
 export function targetToAccount(t: Target, category: string): Account {
-  const where = t.zip ?? t.city ?? (t.lat !== undefined ? `${t.lat.toFixed(2)},${t.lon!.toFixed(2)}` : t.id);
-  const place_id = `${slug(t.name)}@${slug(where)}`;
+  const place_id = placeId(t);
   const fields: Account["fields"] = { industry: category.toLowerCase(), place_id };
   const put = (k: string, v: string | number | undefined) => { if (v !== undefined && v !== "") fields[k] = v; };
   put("phone", t.phone); put("address", t.address); put("city", t.city); put("state", t.state); put("zip", t.zip); put("distance_mi", t.miles);
   put("found_in", t.sources.join(", "));
-  return { id: t.website ?? place_id, name: t.name, ...(t.website ? { domain: t.website } : {}), fields, updatedAt: new Date().toISOString() };
+  Object.assign(fields, t.extra?.fields);
+  const lists = Object.fromEntries(Object.entries(t.extra?.lists ?? {}).filter(([, v]) => v.length));
+  return { id: t.website ?? place_id, name: t.name, ...(t.website ? { domain: t.website } : {}), fields, ...(Object.keys(lists).length ? { lists } : {}), updatedAt: new Date().toISOString() };
 }

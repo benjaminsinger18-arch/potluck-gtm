@@ -7,7 +7,7 @@ import {
 import { applyTheme, isDark } from "@/lib/theme";
 import { exportVault, importVault, passwordOk, type SenderProfile, type Vault } from "@potluck/core";
 import { createProvider, PRESETS, presetFor, ProviderError } from "@potluck/ai";
-import { SOURCES } from "@potluck/sources";
+import { DISCOVERERS, SOURCES } from "@potluck/sources";
 import { useWs, allowedHosts } from "@/lib/store";
 import { onEgress, clearEgress, withFeature, type EgressEvent } from "@/lib/egress";
 import { bridgeAlive, bridgeToken } from "@/lib/bridge";
@@ -215,7 +215,7 @@ function SourcesSection() {
   };
   return (
     <Panel title="Data sources" doc="sources" icon={<Database size={18} className="text-rind" />}
-      right={<span className="text-xs text-mute">{ws.sources.length} on</span>}>
+      right={<span className="text-xs text-mute">{ws.sources.length + ws.finders.length} on</span>}>
       <Row title={<span className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", bridge ? "bg-rind" : bridge === null ? "bg-zinc-500 animate-pulse" : "bg-zinc-500")} />Helper app</span>}
         hint={bridge ? "Connected" : bridge === null ? "Checking" : "Not running"}>
         {bridge === false && <HelperCommand className="max-w-full overflow-x-auto" />}
@@ -234,6 +234,18 @@ function SourcesSection() {
           </div>
         );
       })}
+      <h3 className="pt-5 pb-1 font-display text-sm font-bold">Find and Market</h3>
+      {[...DISCOVERERS, { id: "market", label: "Market size", browser: true }].map((d) => (
+        <div key={d.id} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-semibold">{d.label}
+            {d.browser ? <Chip className="border-rind/30 text-rind">Browser</Chip> : <Chip className="border-peach/30 text-peach">Helper</Chip>}
+          </div>
+          <Switch on={ws.finders.includes(d.id)} label={d.label} onChange={(on) => {
+            update((w) => ({ ...w, finders: on ? [...new Set([...w.finders, d.id])] : w.finders.filter((x) => x !== d.id) }));
+            note(`${d.label} turned ${on ? "on" : "off"}`, "decision");
+          }} />
+        </div>
+      ))}
     </Panel>
   );
 }

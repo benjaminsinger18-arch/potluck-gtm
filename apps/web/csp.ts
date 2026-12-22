@@ -6,6 +6,9 @@ export const CONNECT_HOSTS = [
   "http://127.0.0.1:4777", "http://localhost:4777",
   "https://cloudflare-dns.com", "https://boards-api.greenhouse.io", "https://api.lever.co", "https://api.ashbyhq.com",
   "https://api.github.com", "https://hn.algolia.com", "https://query.wikidata.org", "https://www.peeringdb.com", "https://crt.sh",
+  // Find and Market
+  "https://photon.komoot.io", "https://nominatim.openstreetmap.org", "https://overpass-api.de", "https://api.openbrewerydb.org", "https://api.fdic.gov",
+  "https://api.data.gov", "https://api.usaspending.gov", "https://api.datausa.io", "https://wikimedia.org", "https://api.worldbank.org",
 ];
 
 export function cspFor(extra: string[] = []): string {

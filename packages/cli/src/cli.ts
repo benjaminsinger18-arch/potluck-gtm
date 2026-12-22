@@ -8,6 +8,8 @@ import {
   diffSnapshots, localDate, computeLift, applyLookalike, type Account, type ScoringConfig, type SenderProfile, type MatchEntry,
   type Draft, type ScoredAccount, type SignalEvent,
 } from "@potluck/core";
+import { channelsFor, matchCategory, parseMarket, roundCount, shareFor, sizeMarket } from "@potluck/core";
+import { DEFAULT_FIT, DISCOVERERS, discover, fetchBase, findPlaces, findersFor, fitOf, independents, type SourceContext } from "@potluck/sources";
 import { serve } from "./serve";
 import { osStore, findKey, readSecret, checkKey, checkProvider, envName, type KeyStore } from "./keys";
 import { AI_KINDS, providerFor, rewriteDrafts } from "./ai";
@@ -19,6 +21,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const HELP = `potluck ${VERSION}
 
   serve                  run the app here, with the helper for more sources
+  find <type>            find local businesses     --near town [--miles 25] [-o out.csv]
+  market <who, where>    market size and channels
   packs                  list packs
   score <file>           rank companies             [--pack id] [-o out.csv]
   draft <file>           draft emails, never sent   [--ai provider] [--eml dir]
@@ -70,7 +74,7 @@ async function webDir() {
   throw new Error("Web build not found. Run: npm run build");
 }
 
-export interface Deps { store?: KeyStore; today?: string; log?: (l: string) => void }
+export interface Deps { fetch?: typeof fetch; store?: KeyStore; today?: string; log?: (l: string) => void }
 
 function profileFrom(text?: string): SenderProfile {
   return { company: "", product: "", valueProp: "", senderName: "", postalAddress: "", optOutLine: "", euWarning: false, ...(text ? JSON.parse(text) : {}) };
@@ -131,7 +135,7 @@ export async function main(argv = process.argv.slice(2), deps: Deps = {}) {
       out: { type: "string", short: "o" }, port: { type: "string" }, allow: { type: "string", multiple: true },
       origin: { type: "string", multiple: true }, "no-open": { type: "boolean" }, ua: { type: "string" },
       ai: { type: "string" }, model: { type: "string" }, "base-url": { type: "string" }, "no-shield": { type: "boolean" },
-      dir: { type: "string" }, last: { type: "string" },
+      dir: { type: "string" }, last: { type: "string" }, near: { type: "string" }, miles: { type: "string" },
     },
   });
   const store = deps.store ?? osStore();
@@ -141,7 +145,45 @@ export async function main(argv = process.argv.slice(2), deps: Deps = {}) {
   if (v.version) return void process.stdout.write(`${VERSION}\n`);
   if (v.help || !cmd) return void process.stdout.write(HELP);
 
+  // Free public sources only. The name tells each service which app is asking.
+  const web: SourceContext = { fetch: ((u: string, i?: RequestInit) => (deps.fetch ?? fetch)(u, { ...i, headers: { ...(i?.headers as Record<string, string>), "user-agent": v.ua ?? `potluck-gtm/${VERSION}` } })) as typeof fetch };
+
   switch (cmd) {
+    case "find": {
+      const what = files.join(" ");
+      if (!what || !v.near) throw new Error('Usage: potluck find dentists --near "Dayton, OH"');
+      const miles = Number(v.miles ?? 25);
+      if (!(miles >= 1 && miles <= 50)) throw new Error("--miles must be 1 to 50");
+      const m = matchCategory(what);
+      if (!m.hit) throw new Error(m.close.length ? `Did you mean: ${m.close.map((c) => c.label).join(", ")}?` : `Unknown business type "${what}"`);
+      const place = (await findPlaces(v.near, web))[0];
+      if (!place) throw new Error(`Place not found: ${v.near}`);
+      if (place.big) throw new Error("Add a town or ZIP");
+      log(`${m.hit.label} within ${miles} miles of ${place.label}`);
+      const r = await discover({ category: m.hit, place, miles }, findersFor(m.hit), () => web);
+      log(r.status.map((s) => `${s.label}: ${s.state === "ok" ? s.count : "busy"}`).join(", "));
+      if (r.status.every((s) => s.state !== "ok")) throw new Error("No source answered. Try again later");
+      const indep = independents(r.targets);
+      const rows = r.targets.map((t) => ({ t, fit: fitOf(t, DEFAULT_FIT, miles, indep.has(t.id)) })).sort((a, b) => b.fit.score - a.fit.score || a.t.name.localeCompare(b.t.name));
+      return out(toCsv([["name", "domain", "phone", "address", "city", "state", "zip", "miles", "independent", "fit", "sources"],
+        ...rows.map(({ t, fit }) => [t.name, t.website ?? "", t.phone ?? "", t.address ?? "", t.city ?? "", t.state ?? "", t.zip ?? "", t.miles ?? "", indep.has(t.id) ? "yes" : "no", fit.score, t.sources.map((id) => DISCOVERERS.find((d) => d.id === id)?.label ?? id).join("; ")])]), v.out);
+    }
+    case "market": {
+      const text = files.join(" ");
+      if (!text) throw new Error('Usage: potluck market "pet owners in New England"');
+      const q = parseMarket(text), base = await fetchBase(q, web), share = shareFor(q);
+      const total = base.rows.reduce((n, r) => n + r.value, 0);
+      const unit = q.country ? "people" : q.category ? q.category.label.toLowerCase() : q.segment?.unit ?? "households";
+      const size = share && sizeMarket(base.rows, share);
+      return out([
+        size ? `${roundCount(size.low)}${roundCount(size.low) === roundCount(size.high) ? "" : ` to ${roundCount(size.high)}`} ${unit} in ${base.area ?? q.label}` : `No published share for this group. Base: ${roundCount(total)} ${unit} in ${base.area ?? q.label}`,
+        `  Base: ${total.toLocaleString("en-US")} (${base.source}, ${base.year})`,
+        ...(share && q.segment?.share ? [`  Share: ${Math.round(share.low * 1000) / 10}% to ${Math.round(share.high * 1000) / 10}% (${q.segment.share.sources.map((s) => `${s.label} ${s.year}`).join("; ")})`] : []),
+        ...(base.assumed ? ["  Estimate: filters were combined as if unrelated"] : []),
+        ...base.ignored.map((k) => `  Not counted: ${k}`),
+        "", "Reach them", ...channelsFor(q).map((c, i) => `  ${i + 1}. ${c.name}: ${c.first}`), "",
+      ].join("\n"), v.out);
+    }
     case "packs": {
       for (const g of ["you", "sell"] as const) {
         process.stdout.write(g === "you" ? "Who you are\n" : "\nIndustry you sell to\n");

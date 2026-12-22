@@ -211,7 +211,7 @@ function SortTh({ k, label, sort, onSort, className }: { k: SortKey; label: stri
 function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
   const { ws, update, note } = useWs();
   const a = s.account;
-  const fields = Object.entries(a.fields).filter(([k, v]) => !k.startsWith("_src_") && v !== "" && v != null);
+  const fields = Object.entries(a.fields).filter(([k, v]) => !k.startsWith("_src_") && k !== "place_id" && v !== "" && v != null);
   const excludedBy = ws.excludes.filter((e) => buildMatcher([e])(a.name, a.domain));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ name: a.name, domain: a.domain ?? "", fields: fields.map(([k, v]) => [k, String(v)] as [string, string]) });

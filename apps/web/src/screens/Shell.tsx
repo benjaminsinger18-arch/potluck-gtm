@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Building2, SlidersHorizontal, Sparkles, Radar, PenLine, BookOpen, Settings, Lock, Search,
-  ShieldCheck, Wand2, Download, Menu, X, Compass, FileText,
+  ShieldCheck, Wand2, Download, Menu, X, Compass, FileText, PieChart, MapPin,
 } from "lucide-react";
 import { FaGithub as Github } from "react-icons/fa";
 import { useWs } from "@/lib/store";
@@ -16,6 +16,8 @@ import { CommandPalette, type CommandItem } from "@/components/watermelon/comman
 import { IconButton, Kbd, modKey, useFocusTrap } from "@/components/ui";
 import { PotOfGold } from "./PotOfGold";
 import { Dashboard } from "./Dashboard";
+import { Market } from "./Market";
+import { Find } from "./Find";
 import { Accounts } from "./Accounts";
 import { Scoring } from "./Scoring";
 import { Lookalike } from "./Lookalike";
@@ -29,6 +31,8 @@ type NavItem = { id: Route; label: string; icon: typeof LayoutDashboard };
 const GROUPS: { label: string; items: NavItem[] }[] = [
   { label: "Work", items: [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "market", label: "Market", icon: PieChart },
+    { id: "find", label: "Find", icon: MapPin },
     { id: "accounts", label: "Companies", icon: Building2 },
     { id: "drafts", label: "Drafts", icon: PenLine },
   ] },
@@ -45,7 +49,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
 const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
 
 const SCREENS: Record<Route, () => ReactNode> = {
-  dashboard: () => <Dashboard />, accounts: () => <Accounts />, scoring: () => <Scoring />, lookalike: () => <Lookalike />,
+  dashboard: () => <Dashboard />, market: () => <Market />, find: () => <Find />, accounts: () => <Accounts />, scoring: () => <Scoring />, lookalike: () => <Lookalike />,
   signals: () => <Signals />, drafts: () => <Drafts />, playbook: () => <Playbook />, settings: () => <SettingsScreen />, onboarding: () => <Onboarding />,
 };
 
