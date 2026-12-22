@@ -120,3 +120,12 @@ Each source shows a count or a short state: "busy", "helper needed", "off". Retr
 
 ## Left to the builder
 Layout details within the current look, exact Fit weights, the segment list (aim for about 25), and wording within the minimal-words rule.
+
+## Changes while building (2026-12-22)
+
+- GLEIF dropped: it rejected the filters needed. "Busiest month" dropped: Wikipedia's peak month moves every year, so it would mislead.
+- Towns are sized by county; when the county can't be matched (all of Connecticut), by state. The screen shows which.
+- FDIC ranges ignore decimals, so the app asks for a wider box and cuts by distance.
+- Federal contractors, Health providers and Nonprofits search by town, not by distance.
+- Incomes above $200,000 share one Census group; the screen says so.
+- Saved searches remember which sources had answered, so a source that was busy last time doesn't make old businesses look new.

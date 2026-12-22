@@ -88,3 +88,7 @@ Files: create `apps/web/src/screens/Market.tsx`; test `tests/e2e/market.spec.ts`
 Files: modify `packages/sources/src/bridge.ts` (phone from `tel:` links and JSON-LD; robots.txt), `packages/cli/src/cli.ts`, `docs/guide.md`, `README.md`, `tests/docs/shots.spec.ts`.
 - [ ] Failing tests: phone read from `tel:` and JSON-LD; a disallowed path is not fetched; `potluck find dentists --near "Providence, RI"` writes CSV; `potluck market "pet owners in New England"` prints range and sources.
 - [ ] Implement, docs and screenshots, full checks, swarm code review, fix, commit.
+
+## Status (2026-12-22)
+
+All seven tasks built on branch `find-market`. See "Changes while building" in the design for differences from this plan.
