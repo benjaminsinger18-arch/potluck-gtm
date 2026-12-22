@@ -263,7 +263,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
       <motion.div className="fixed inset-0 z-40 bg-seed/20" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} aria-hidden />
       <motion.aside role="dialog" aria-modal aria-label={a.name}
         initial={{ x: 420, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 420, opacity: 0 }} transition={{ type: "spring", stiffness: 300, damping: 32 }}
-        className="glass-pop fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto border-l p-6 shadow-2xl">
+        className="glass-pop fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto rounded-l-3xl p-6 outline-none">
         <div className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2"><TierBadge tier={s.tier} /><span className="font-mono text-sm text-mute tabular-nums">{s.score} pts</span>{s.blend !== undefined && <span className="font-mono text-sm text-mute tabular-nums">Blend {s.blend}</span>}</div>
