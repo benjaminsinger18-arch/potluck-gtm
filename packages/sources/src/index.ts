@@ -50,3 +50,6 @@ export async function enrich(
   await Promise.all(Array.from({ length: Math.min(concurrency, out.length) }, worker));
   return { accounts: out, errors };
 }
+
+export * from "./discover";
+export * from "./market-data";

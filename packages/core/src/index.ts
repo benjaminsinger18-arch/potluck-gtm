@@ -11,3 +11,8 @@ export * from "./pii";
 export * from "./packs";
 export * from "./playbook";
 export * from "./industry-packs";
+export * from "./categories";
+export * from "./regions";
+export * from "./segments";
+export * from "./market";
+export * from "./channels";
