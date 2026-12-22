@@ -67,7 +67,7 @@ export function Market() {
       await answerMarket(t, ready ? marketAi(ws, ctl.signal) : null, ctx, (a) => {
         if (ctl.signal.aborted) return;
         setBusy(false);
-        if (a.issue) setError(`AI: ${a.issue}`);
+        if (a.issue) setError(a.issue.startsWith("Free AI") ? a.issue : `AI: ${a.issue}`);
         const origin = a.from === "web" ? "ai" as const : a.from === "guess" ? "ai" as const : a.from;
         setM((x) => {
           const mine = x?.base === a.base && x.origin === "you"; // a number typed while waiting wins
@@ -79,7 +79,7 @@ export function Market() {
     } catch (e) {
       if (ctl.signal.aborted) return;
       const msg = (e as Error).message;
-      setM(null); setError(/^(Place not found|No data|Who are|Rate limited|Invalid key|Blocked)/.test(msg) ? msg : "No answer. Try again");
+      setM(null); setError(/^(Place not found|No data|Who are|Rate limited|Free AI|Invalid key|Blocked)/.test(msg) ? msg : "No answer. Try again");
     } finally { if (run.current === ctl) { run.current = null; setBusy(false); } }
   }, [ws, ready]);
 

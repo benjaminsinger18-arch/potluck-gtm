@@ -18,6 +18,12 @@ const PROVIDERS = [
   { label: "Google Gemini", host: "generativelanguage.googleapis.com" },
   { label: "Groq", host: "api.groq.com" },
   { label: "Mistral", host: "api.mistral.ai" },
+  { label: "Grok (xAI)", host: "api.x.ai" },
+  { label: "DeepSeek", host: "api.deepseek.com" },
+  { label: "Cerebras", host: "api.cerebras.ai" },
+  { label: "Together AI", host: "api.together.xyz" },
+  { label: "Cohere", host: "api.cohere.ai" },
+  { label: "Kimi (Moonshot)", host: "api.moonshot.ai" },
   { label: "OpenRouter", host: "openrouter.ai" },
 ];
 
@@ -201,16 +207,16 @@ test("AI custom: host outside CSP is reported as blocked", async ({ page, baseUR
   await expect(log).not.toContainText("Error");
 });
 
-// Fixed: "Get a free key" only for providers with a free tier (guide: Anthropic/OpenAI/Mistral are "Paid per use").
+// Fixed: "Get a free key" only for providers with a free tier (see the guide, AI providers).
 test("AI: paid providers don't promise a free key", async ({ page }) => {
   await freshVault(page);
   await settings(page, "AI");
-  for (const l of ["Anthropic Claude", "OpenAI", "Mistral"]) {
+  for (const l of ["Anthropic Claude", "OpenAI", "Grok (xAI)", "Cerebras"]) {
     await pickProvider(page, l);
     await expect(page.getByRole("link", { name: /free key/i })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Get a key" })).toBeVisible();
   }
-  for (const l of ["Google Gemini", "Groq", "OpenRouter"]) {
+  for (const l of ["Google Gemini", "Groq", "OpenRouter", "Mistral"]) {
     await pickProvider(page, l);
     await expect(page.getByRole("link", { name: "Get a free key" })).toBeVisible();
   }

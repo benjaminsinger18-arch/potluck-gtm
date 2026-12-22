@@ -2,7 +2,7 @@ import { createProvider, presetFor, rewriteDraftPrompt, type ProviderKind } from
 import { shield, unshield, type Draft, type ScoredAccount, type SenderProfile } from "@potluck/core";
 import { findKey, type KeyStore } from "./keys";
 
-export const AI_KINDS = ["anthropic", "openai", "gemini", "openrouter", "groq", "mistral", "ollama", "lmstudio", "custom", "mock"] as const;
+export const AI_KINDS = ["anthropic", "openai", "gemini", "openrouter", "groq", "mistral", "xai", "deepseek", "cerebras", "together", "cohere", "moonshot", "ollama", "lmstudio", "custom", "mock"] as const;
 
 export interface AiOptions { kind: string; model?: string; baseUrl?: string; shield: boolean; store?: KeyStore }
 

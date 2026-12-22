@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkBaseUrl, createProvider, httpErrorMessage, networkErrorMessage, ProviderError } from "@potluck/ai";
+import { checkBaseUrl, createProvider, httpErrorMessage, networkErrorMessage, PRESETS, ProviderError } from "@potluck/ai";
 import { cspAllows } from "../../apps/web/src/lib/egress";
 import { parseBackup } from "../../apps/web/src/lib/backup";
 import { freshWorkspace } from "../../apps/web/src/lib/workspace";
 import { CONNECT_HOSTS } from "../../apps/web/csp";
+import { AI_KINDS } from "../../packages/cli/src/ai";
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
@@ -46,6 +47,21 @@ describe("base URL check", () => {
     await expect(p.models()).rejects.toThrow("Invalid URL");
     await expect(p.complete({ messages: [{ role: "user", content: "hi" }], model: "m" })).rejects.toThrow("Invalid URL");
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe("presets", () => {
+  it("every provider is allowed by the page's own rules and links to its key page", () => {
+    for (const p of PRESETS.filter((x) => x.needsKey)) {
+      expect(p.keyUrl, p.kind).toMatch(/^https:/);
+      for (const h of p.hosts) expect(CONNECT_HOSTS, p.kind).toContain(`https://${h}`);
+      if (p.baseUrl) expect(p.hosts, p.kind).toContain(new URL(p.baseUrl).host);
+      expect(AI_KINDS, p.kind).toContain(p.kind);
+    }
+  });
+  it("reads a plain list of models (Together AI)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, [{ id: "b" }, { id: "a" }])));
+    expect(await createProvider({ kind: "together", apiKey: "k" })!.models()).toEqual(["a", "b"]);
   });
 });
 

@@ -2,6 +2,7 @@
 export const CONNECT_HOSTS = [
   "https://api.anthropic.com", "https://api.openai.com", "https://generativelanguage.googleapis.com",
   "https://openrouter.ai", "https://api.groq.com", "https://api.mistral.ai",
+  "https://api.x.ai", "https://api.deepseek.com", "https://api.cerebras.ai", "https://api.together.xyz", "https://api.cohere.ai", "https://api.moonshot.ai",
   "http://localhost:11434", "http://127.0.0.1:11434", "http://localhost:1234", "http://127.0.0.1:1234",
   "http://127.0.0.1:4777", "http://localhost:4777",
   "https://cloudflare-dns.com", "https://boards-api.greenhouse.io", "https://api.lever.co", "https://api.ashbyhq.com",

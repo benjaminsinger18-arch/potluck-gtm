@@ -25,15 +25,15 @@ import { hintsFor } from "@/lib/hints";
 /** Other screens can open a section: sessionStorage.setItem(SETTINGS_SECTION, "profile") then go("settings"). */
 export const SETTINGS_SECTION = "potluck-settings-section";
 
-/** Providers with a free tier (see docs/guide.md, AI providers). */
-const FREE_TIER = new Set(["gemini", "openrouter", "groq"]);
 
 /** Pick a sensible model from what the key can use: the preset default, else a fast/cheap one, else the first. */
 function pickModel(list: string[], preferred?: string, current?: string) {
   if (current && list.includes(current)) return current;
   if (preferred && list.includes(preferred)) return preferred;
-  for (const k of ["flash-lite", "flash", "mini", "haiku", "small", "8b"]) { const m = list.find((x) => x.includes(k)); if (m) return m; }
-  return list[0];
+  // Some lists mix in models that can't chat.
+  const chat = list.filter((x) => !/embed|rerank|image|imagine|video|whisper|tts|audio|speech|transcri|moderation|guard|aya-vision|flux/i.test(x));
+  for (const k of ["flash-lite", "flash", "fast", "-mini", "haiku", "small", "8b"]) { const m = chat.find((x) => x.includes(k)); if (m) return m; }
+  return chat[0] ?? list[0];
 }
 
 /* ---------- local layout kit ---------- */
@@ -167,7 +167,7 @@ function AiSection() {
               <button key={x.kind} role="radio" aria-checked={on} tabIndex={radioTabIndex(on, i, PRESETS.some((y) => y.kind === ws.ai.kind))} onClick={() => pick(x.kind, x.label, x.defaultModel)}
                 className={cn("flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition",
                   on ? "border-rind bg-rind/10 text-zinc-100 ring-1 ring-rind" : "border-line text-zinc-300 hover:border-zinc-500")}>
-                <span className="min-w-0 break-words">{x.label}</span>{x.local && <span className="shrink-0 text-[11px] text-rind">Local</span>}
+                <span className="min-w-0 break-words">{x.label}</span>{x.local && <span className="shrink-0 text-[11px] text-rind">Local</span>}{x.free && <span aria-hidden className="shrink-0 text-[11px] text-rind">Free</span>}
               </button>
             );
           })}
@@ -176,7 +176,7 @@ function AiSection() {
       {needsSetup && (
         <>
           {(p.needsKey || ws.ai.kind === "custom") && (
-            <Row stack title="API key" hint={p.keyUrl ? <a href={p.keyUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-rind hover:underline">{FREE_TIER.has(ws.ai.kind) ? "Get a free key" : "Get a key"} <ExternalLink size={11} /></a> : undefined}>
+            <Row stack title="API key" hint={p.keyUrl ? <a href={p.keyUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-rind hover:underline">{p.free ? "Get a free key" : "Get a key"} <ExternalLink size={11} /></a> : undefined}>
               <Input type="password" autoComplete="off" aria-label="API key" value={ws.ai.apiKey ?? ""} onChange={(e) => set({ apiKey: e.target.value.trim(), verified: undefined })} />
             </Row>
           )}

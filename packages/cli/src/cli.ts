@@ -184,7 +184,7 @@ export async function main(argv = process.argv.slice(2), deps: Deps = {}) {
       const unit = unitOf(q), area = base.area ?? q.label, total = base.rows.reduce((n, r) => n + r.value, 0);
       const size = share && sizeMarket(base.rows, share), p = (n: number) => `${Number((n * 100).toPrecision(3))}%`;
       return out([
-        size ? `${roundCount(size.low)}${roundCount(size.low) === roundCount(size.high) ? "" : ` to ${roundCount(size.high)}`} ${unit} in ${area}` : `${roundCount(total)} ${totalUnit(q)} in total in ${area}. ${a.issue ? `AI: ${a.issue}` : "Add --ai groq to size this group"}`,
+        size ? `${roundCount(size.low)}${roundCount(size.low) === roundCount(size.high) ? "" : ` to ${roundCount(size.high)}`} ${unit} in ${area}` : `${roundCount(total)} ${totalUnit(q)} in total in ${area}. ${a.issue ? a.issue.startsWith("Free AI") ? a.issue : `AI: ${a.issue}` : "Add --ai groq to size this group"}`,
         `  Base: ${total.toLocaleString("en-US")} (${base.source}${base.year ? `, ${base.year}` : ""})`,
         ...(share && (a.from !== "source" || q.segment?.share) ? [`  Share: ${p(share.low)}${share.low === share.high ? "" : ` to ${p(share.high)}`} (${a.from === "source" ? q.segment!.share!.sources.map((s) => `${s.label} ${s.year}`).join("; ") : found?.source ? `${found.source.label}: ${found.source.url}` : "AI guess"})`] : []),
         ...(found?.why ? [`  ${found.why}`] : []),

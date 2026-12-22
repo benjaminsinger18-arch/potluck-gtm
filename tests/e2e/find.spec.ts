@@ -178,3 +178,21 @@ test("market: any wording with a free AI, web search upgrades the first answer",
   await page.getByRole("button", { name: "Size it" }).click();
   await expect(page.getByRole("alert")).toContainText("Who are they?");
 });
+
+test("market: used-up free AI says how long to wait, and the count still shows", async ({ page }) => {
+  await open(page, "market");
+  await page.route((u) => u.hostname !== "127.0.0.1", async (r) => {
+    const u = new URL(r.request().url());
+    if (u.searchParams.get("cube") === "pums_5") return json(r, { data: [{ State: "Texas", "State ID": "04000US48", Age: 30, "Total Population": 5_000_000 }] });
+    if (u.hostname !== "api.groq.com") return r.abort();
+    if (u.pathname.endsWith("/models")) return json(r, { data: [{ id: "openai/gpt-oss-120b" }] });
+    return r.fulfill({ status: 429, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ error: { message: "Rate limit reached on tokens per day (TPD). Please try again in 6m49.5s." } }) });
+  });
+  await page.getByLabel("Customers and place").fill("piano players in Texas");
+  await page.getByRole("button", { name: "Size it" }).click();
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await page.getByLabel("Groq key").fill("gsk_test_only");
+  await page.getByRole("button", { name: "Connect" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Free AI is used up. Try again in 7 min");
+  await expect(page.getByTestId("market-size")).toHaveText("5M");
+});

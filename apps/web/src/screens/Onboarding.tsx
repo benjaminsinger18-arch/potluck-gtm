@@ -11,8 +11,6 @@ import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { Field, InfoLink, Input, Switch, Textarea, onRadioKeys, radioTabIndex } from "@/components/ui";
 import { hintsFor } from "@/lib/hints";
 
-const SETUP_AI = PRESETS.filter((p) => ["none", "copy", "ollama", "anthropic", "openai", "gemini"].includes(p.kind));
-
 const STEPS = [
   { id: "pack", label: "Field", title: "Pick your field" },
   { id: "sell", label: "Product", title: "What do you sell?" },
@@ -144,11 +142,11 @@ export function Onboarding() {
     ),
     ai: (
       <div role="radiogroup" aria-label="AI" onKeyDown={onRadioKeys} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {SETUP_AI.map((p, i) => (
-          <Pick key={p.kind} on={ws.ai.kind === p.kind} tabIndex={radioTabIndex(ws.ai.kind === p.kind, i, SETUP_AI.some((x) => x.kind === ws.ai.kind))} onClick={() => update((w) => ({ ...w, ai: { kind: p.kind, model: p.defaultModel } }))}>
+        {PRESETS.map((p, i) => (
+          <Pick key={p.kind} on={ws.ai.kind === p.kind} tabIndex={radioTabIndex(ws.ai.kind === p.kind, i, PRESETS.some((x) => x.kind === ws.ai.kind))} onClick={() => update((w) => ({ ...w, ai: { kind: p.kind, model: p.defaultModel } }))}>
             <span className="min-w-0">
               <span className="block font-display font-bold">{p.label}</span>
-              <span className={cn("text-xs", p.local ? "text-rind" : "text-mute")}>{p.local ? "Private" : "Your key"}</span>
+              <span className={cn("text-xs", p.local || p.free ? "text-rind" : "text-mute")}>{p.local ? "Private" : p.free ? "Free key" : "Your key"}</span>
             </span>
           </Pick>
         ))}
@@ -157,7 +155,6 @@ export function Onboarding() {
     you: (
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Your name">{(id) => <Input id={id} value={ws.profile.senderName} onChange={(e) => setProfile("senderName", e.target.value)} placeholder="Sam Rivera" autoComplete="name" />}</Field>
-        <Field label="Postal address">{(id) => <Input id={id} value={ws.profile.postalAddress} onChange={(e) => setProfile("postalAddress", e.target.value)} placeholder="123 Main St, Austin, TX" autoComplete="street-address" />}</Field>
         <More>
           <Field label="Opt-out line" className="md:col-span-2">{(id) => <Input id={id} value={ws.profile.optOutLine} onChange={(e) => setProfile("optOutLine", e.target.value)} placeholder="Not relevant? Reply 'no' and I won't follow up." />}</Field>
           <label className="flex items-center justify-between gap-4 rounded-xl bg-ink-3/60 px-4 py-3 md:col-span-2">

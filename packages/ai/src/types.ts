@@ -33,6 +33,7 @@ export interface ProviderConfig {
 
 export type ProviderKind =
   | "anthropic" | "openai" | "gemini" | "openrouter" | "groq" | "mistral"
+  | "xai" | "deepseek" | "cerebras" | "together" | "cohere" | "moonshot"
   | "ollama" | "lmstudio" | "custom" | "copy" | "none" | "mock";
 
 export interface ProviderPreset {
@@ -41,6 +42,8 @@ export interface ProviderPreset {
   baseUrl?: string;
   needsKey: boolean;
   local: boolean;
+  /** The key costs nothing and needs no card. */
+  free?: boolean;
   defaultModel?: string;
   keyUrl?: string;
   /** Domains this provider talks to, used for the Content-Security-Policy allowlist and the egress monitor. */

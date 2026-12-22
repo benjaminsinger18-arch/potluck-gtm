@@ -106,8 +106,8 @@ The setup wizard runs after you create a vault. You can run it again from the co
    - *Industry you sell to*: Telecom/ISPs/data centers, Manufacturing, Healthcare providers, Life sciences, Banks/credit unions/insurers, Construction and real estate, Logistics, Retail and e-commerce, Education, Energy and utilities, Professional services, Hospitality, Nonprofits.
 2. **Product:** your company, your product, and **What it does**. These fill the drafts. Drafts say "{product} {what it does}.", so write it as a verb phrase that finishes that sentence, for example "closes month-end in 3 days, not 10".
 3. **Buyer:** the role you reach out to and the trigger that makes them ready.
-4. **AI:** pick an AI provider, or none. You can change this any time in Settings.
-5. **You:** your name, your postal address (required by CAN-SPAM in the US), the opt-out line, and whether you email people in the EU or UK (adds a lawful-basis check to every draft).
+4. **AI:** pick an AI provider, or none. **Free key** ones need no card. Paste the key in Settings → AI, where you can also change this any time.
+5. **You:** your name, the opt-out line, and whether you email people in the EU or UK (adds a lawful-basis check to every draft).
 
 | Product | Buyer |
 |:---:|:---:|
@@ -139,7 +139,7 @@ Type customers and a place in your own words, then press **Size it**. Examples: 
 2. An answer shows within seconds: a real count for the place × the AI's first estimate, plus ways to reach the group.
 3. **Checking the web**: Groq looks for a published figure, and for clubs, shops and events in the area. A figure is used only if it is on a page it opened, and a place is listed only if it was on one.
 
-Groq's free plan covers roughly 10 to 20 web checks a day. After that, step 2 still works. Answers are kept for a day, so asking again costs nothing.
+Groq's free plan covers roughly 5 to 10 web checks a day. They have their own allowance, so step 2 still works after that. The limits count per Groq account, not per key. **Free AI is used up** shows how long to wait; the allowance comes back bit by bit. Answers are kept for a day, so asking again costs nothing.
 
 **How the number is made:** a count × a share.
 
@@ -194,7 +194,7 @@ Federal contractors, Health providers and Nonprofits search the town only, whate
 ![Companies](img/accounts.png)
 
 **Add** (Companies → **Add**, or ⌘K → Add companies):
-- **CSV** from any CRM or spreadsheet. Potluck looks for a name column (`name`, `company`, `account`...) and a domain column (`domain`, `website`, `url`...). Every other column becomes a field you can score on.
+- **CSV, Excel (.xlsx, or .xml from Excel) or PDF** from any CRM or spreadsheet, read on your device. Excel uses the first sheet with data; save an old `.xls` as `.xlsx` first. A PDF needs a table or list with real text (not a scan), so check the rows before you add them. Potluck looks for a name column (`name`, `company`, `account`...) and a domain column (`domain`, `website`, `url`...). Wrong column? Change **Company column**. Every other column becomes a field you can score on. Rows with the same company become one company, so an order export with 27 orders from one customer adds 1.
 - **A list of domains**, one per line.
 - Duplicates are merged by domain, or by name when one copy has no domain. Importing a company again updates it with the newer values.
 
@@ -361,7 +361,8 @@ AI is optional. With **No AI**, drafts still work: you edit them by hand.
 | Google Gemini | Free tier available | Google |
 | Groq | Free key, no card. Searches the web for [Market](#market) | Groq |
 | OpenRouter | Some free models | OpenRouter |
-| Mistral, Anthropic Claude, OpenAI | Paid per use | That provider |
+| Mistral | Free plan (needs a phone number; Mistral may train on what you send) | Mistral |
+| OpenAI, Anthropic Claude, Grok, DeepSeek, Cerebras, Together AI, Cohere, Kimi | Paid per use. An X or ChatGPT subscription doesn't include it | That provider |
 | Any OpenAI-compatible URL | Depends | Your URL (custom hosts need `serve --allow host`) |
 
 ![Settings: AI](img/settings-ai.png)
@@ -387,7 +388,7 @@ On the command line, keys go in your OS keychain instead: see [`key`](#key).
 
 ![Settings](img/settings.png)
 
-- **Profile:** your company, product, what it does, your name, postal address and opt-out line. These fill every draft. **I email the EU or UK** adds a lawful-basis check to each draft (GDPR needs one for cold email). **Re-run setup** starts the wizard again.
+- **Profile:** your company, product, what it does, your name, postal address (US law, CAN-SPAM, wants one in cold emails) and opt-out line. These fill every draft. **I email the EU or UK** adds a lawful-basis check to each draft (GDPR needs one for cold email). **Re-run setup** starts the wizard again.
 - **AI:** provider, key, model. See [AI providers](#ai-providers).
 - **Data sources:** turn each source on or off, and see if the helper app is running. See [Free data sources](#free-data-sources-find-info).
 - **Privacy:**
@@ -469,7 +470,7 @@ potluck draft accounts.csv --profile me.json --sequence --eml drafts/
 ```
 `--eml dir` writes one unsent `.eml` file per email.
 
-Add `--ai <provider>` to have your AI rewrite each draft (`anthropic`, `openai`, `gemini`, `openrouter`, `groq`, `mistral`, `ollama`, `lmstudio`, or `custom --base-url url`). Optional: `--model name`. Before anything goes to a cloud AI, company and sender names, emails and phone numbers are swapped for placeholders and put back in the answer (`--no-shield` turns that off). If a rewrite fails, the original draft is kept.
+Add `--ai <provider>` to have your AI rewrite each draft (`anthropic`, `openai`, `gemini`, `openrouter`, `groq`, `mistral`, `xai`, `deepseek`, `cerebras`, `together`, `cohere`, `moonshot`, `ollama`, `lmstudio`, or `custom --base-url url`). Optional: `--model name`. Before anything goes to a cloud AI, company and sender names, emails and phone numbers are swapped for placeholders and put back in the answer (`--no-shield` turns that off). If a rewrite fails, the original draft is kept.
 
 ### `key`
 ```sh

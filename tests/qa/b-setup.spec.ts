@@ -110,7 +110,7 @@ test.describe("setup wizard", () => {
     await page.getByLabel("Buys now when").fill(XSS);
     await next(page); await next(page);
     await page.getByLabel("Your name").fill(ODD.senderName);
-    await page.getByLabel("Postal address").fill(ODD.postalAddress);
+    await expect(page.getByLabel("Postal address")).toHaveCount(0); // only in Settings
     expect(await noHorizontalOverflow(page)).toBe(true);
     await page.getByRole("button", { name: /^Start/ }).click();
     await page.getByRole("button", { name: "Close tour" }).click();

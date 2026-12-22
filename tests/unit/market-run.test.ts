@@ -132,6 +132,17 @@ describe("Groq's free models", () => {
   const ask = { messages: [{ role: "user" as const, content: "x" }] };
   const run = async (answers: Response[]) => { const w = with_(answers), was = globalThis.fetch; globalThis.fetch = w.f; try { return { text: await createProvider({ kind: "groq", apiKey: "k" })!.quick!(ask), models: w.models }; } finally { globalThis.fetch = was; } };
   it("a used-up model hands over to the next", async () => { const r = await run([new Response("{}", { status: 429, headers: { "retry-after": "9000" } }), ok()]); expect(r.text).toBe("hi"); expect(new Set(r.models).size).toBe(2); });
+  it("says how long to wait when every model is used up", async () => {
+    const used = (t: string) => new Response(JSON.stringify({ error: { message: `Rate limit reached on tokens per day (TPD). Please try again in ${t}. Need more?` } }), { status: 429 });
+    await expect(run([used("14m24s"), used("6m49.536s"), used("2h1m0s")])).rejects.toThrow("Free AI is used up. Try again in 7 min");
+    await expect(run([used("3h0m1s"), used("2h30m0s"), used("5h0m0s")])).rejects.toThrow("Try again in 3 h");
+  });
+  it("searching never uses the model kept for reading", async () => {
+    const w = with_([new Response("{}", { status: 500 }), new Response("{}", { status: 429, headers: { "retry-after": "9000" } })]), was = globalThis.fetch;
+    globalThis.fetch = w.f;
+    try { await expect(createProvider({ kind: "groq", apiKey: "k" })!.search!(ask)).rejects.toThrow("Rate limited"); } finally { globalThis.fetch = was; }
+    expect(w.models).toEqual(["openai/gpt-oss-20b", "openai/gpt-oss-20b"]);
+  });
   it("a bad key stops at once", async () => { await expect(run([new Response("{}", { status: 401 }), ok()])).rejects.toThrow("Invalid key"); });
 });
 

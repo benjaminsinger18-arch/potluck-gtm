@@ -103,7 +103,7 @@ export function openAICompatible(cfg: ProviderConfig): Provider {
       const res = await call(`${base}/models`, { headers: headers() }, p.label, p.local);
       if (!res.ok) await failed(res, p.label);
       const j = await res.json();
-      return (j.data ?? j.models ?? []).map((m: { id?: string; name?: string }) => m.id ?? m.name).filter(Boolean).sort();
+      return (Array.isArray(j) ? j : j.data ?? j.models ?? []).map((m: { id?: string; name?: string }) => m.id ?? m.name).filter(Boolean).sort();
     },
     async complete(req: CompleteRequest) {
       const model = req.model || cfg.model || p.defaultModel;
@@ -128,12 +128,12 @@ export function openAICompatible(cfg: ProviderConfig): Provider {
   };
 }
 
-/** The Groq models that can search the web on the free tier. Each has its own allowance, so a busy one hands over to the other. */
-const GROQ_SEARCH = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"];
-/** Every free model has its own daily allowance, so a used-up one hands over to the next. */
+/** The Groq model that searches the web. One search can cost 50 times a quick question, so it never touches the 120b allowance, which is kept for those. */
+const GROQ_SEARCH = ["openai/gpt-oss-20b"];
+/** Every free model has its own daily allowance, so a used-up one hands over to the next. The search model comes last. */
 /** Qwen gets no JSON mode: there Groq refuses a reply with one slip in it, which readJson can still use. Its limit is 1,000 reply tokens a minute. */
 const GROQ_QUICK = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
-/** When each is free again. Shared, so two searches at once take one model each. */
+/** When it is free again. Shared, so two searches take turns. */
 const groqFree = GROQ_SEARCH.map(() => 0);
 const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((ok, no) => {
   const stop = () => { clearTimeout(t); no(new DOMException("Aborted", "AbortError")); };
@@ -159,10 +159,10 @@ export function groq(cfg: ProviderConfig): Provider {
   return {
     ...base,
     async quick(req) {
-      let last: Response | undefined, slow: unknown;
+      let last: Response | undefined, slow: unknown, soon = Infinity;
       // A second round once the per-minute limit has cleared.
       for (let round = 0; round < 2; round++) {
-        let soon = Infinity;
+        soon = Infinity;
         for (const model of GROQ_QUICK) {
           const res = await call(`${url}/chat/completions`, {
             method: "POST", signal: within(20_000, req.signal), headers: { "content-type": "application/json", authorization: `Bearer ${cfg.apiKey ?? ""}` },
@@ -177,6 +177,7 @@ export function groq(cfg: ProviderConfig): Provider {
         if (round || soon > 45) break;
         await wait(soon * 1000 + 300, req.signal);
       }
+      if (soon < Infinity) throw new ProviderError(`Free AI is used up. Try again in ${soon < 5400 ? `${Math.ceil(soon / 60)} min` : `${Math.ceil(soon / 3600)} h`}`, 429);
       if (last) await failed(last, base.label);
       throw slow instanceof ProviderError ? slow : new ProviderError("No answer");
     },

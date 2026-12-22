@@ -521,3 +521,66 @@ test("import modal: Escape closes and clears text; labelled controls", async ({ 
   clean(g);
 });
 
+
+test("order export: says all rows are one company, and another column can be picked", async ({ page }) => {
+  await freshVault(page);
+  await toCompanies(page);
+  await openImport(page);
+  await dlg(page).getByLabel("CSV text").fill('Order #,Ship-to Name,Company\n1,North Shop,Acme\n2,South Shop,Acme\n3,North Shop,Acme');
+  await expect(status(page)).toContainText("3 found, 1 new. All rows are Acme");
+  await dlg(page).getByLabel("Company column").selectOption("Ship-to Name");
+  await expect(status(page)).toContainText("3 found, 2 new. First: North Shop");
+  await dlg(page).getByLabel("CSV text").fill("Order #,Buyer\n1,Acme\n2,Beta");
+  await expect(status(page)).toContainText("Need a company or domain column.");
+  await dlg(page).getByLabel("Company column").selectOption("Buyer");
+  await expect(status(page)).toContainText("2 found, 2 new");
+  await dlg(page).getByRole("button", { name: "Add 2" }).click();
+  await expect(page.getByText(/^2 total/)).toBeVisible();
+});
+
+const pick = (page: Page, name: string, buffer: Buffer) => dlg(page).locator("input[type=file]").setInputFiles({ name, mimeType: "application/octet-stream", buffer });
+
+test("Excel: visible sheet, title row, gaps, dates and formulas", async ({ page }) => {
+  await freshVault(page);
+  await toCompanies(page);
+  await openImport(page);
+  await pick(page, "book.xlsx", readFileSync(FIX + "book.xlsx"));
+  await expect(status(page)).toContainText("2 found, 2 new");
+  await expect(dlg(page).getByLabel("CSV text")).toHaveValue('Company,Domain,Employees,Signed\n"Acme, Inc.",acme.com,250,2026-01-01\nZoë & Söhne,,10\n');
+  await dlg(page).getByRole("button", { name: "Add 2" }).click();
+  await expect(page.getByText("Zoë & Söhne").first()).toBeVisible();
+});
+
+test("PDF: a table over two pages, a plain list, a scan, and files that aren't what they say", async ({ page, context, baseURL }) => {
+  const g = guard(page, new URL(baseURL!).origin);
+  const print = await context.newPage();
+  const pdf = async (html: string) => { await print.setContent(html); return print.pdf({ format: "A4" }); };
+  const body = Array.from({ length: 60 }, (_, i) => `<tr><td>Company No ${i + 1}</td><td>company${i + 1}.com</td><td style="text-align:right">${(i + 1) * 1000}</td></tr>`).join("");
+  const big = await pdf(`<h1>Customer list</h1><table style="width:100%;border-collapse:collapse"><thead><tr><th align=left>Company Name</th><th align=left>Website</th><th align=right>Employees</th></tr></thead><tbody>${body}</tbody></table>`);
+  const list = await pdf("<div>Acme Tools</div><div>Beta Works</div><div>Gamma Ltd</div>"), scan = await pdf('<div style="width:200px;height:200px;background:red"></div>');
+  await print.close();
+  await freshVault(page);
+  await toCompanies(page);
+  await openImport(page);
+  await pick(page, "customers.pdf", big);
+  await expect(status(page)).toContainText("60 found, 60 new. First: Company No 1", { timeout: 15_000 });
+  expect((await dlg(page).getByLabel("CSV text").inputValue()).split("\n").slice(0, 2)).toEqual(["Company Name,Website,Employees", "Company No 1,company1.com,1000"]);
+  await pick(page, "list.pdf", list);
+  await expect(status(page)).toContainText("3 found, 3 new. First: Acme Tools");
+  await pick(page, "scan.pdf", scan);
+  await expect(status(page)).toHaveText("No text in this PDF");
+  await pick(page, "broken.pdf", Buffer.from("%PDF-1.7 nope"));
+  await expect(status(page)).toHaveText("Can't read this file");
+  await pick(page, "old.xls", Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+  await expect(status(page)).toHaveText("Save it as .xlsx first");
+  await pick(page, "fake.xlsx", Buffer.from("PK\u0003\u0004 not a zip"));
+  await expect(status(page)).toHaveText("Can't read this file");
+  await pick(page, "export.xml", Buffer.from('<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="a"><Table><Row><Cell><Data ss:Type="String">Company Name</Data></Cell><Cell><Data ss:Type="String">City</Data></Cell><Cell><Data ss:Type="String">Zip</Data></Cell></Row><Row><Cell><Data ss:Type="String">Acme &amp; Co</Data></Cell><Cell ss:Index="3"><Data ss:Type="Number">12345</Data></Cell></Row></Table></Worksheet></Workbook>'));
+  await expect(dlg(page).getByLabel("CSV text")).toHaveValue("Company Name,City,Zip\nAcme & Co,,12345\n");
+  await pick(page, "other.xml", Buffer.from("<?xml version='1.0'?><a/>"));
+  await expect(status(page)).toHaveText("Can't read this file");
+  await pick(page, "ok.csv", Buffer.from("company\nAcme"));
+  await expect(status(page)).toContainText("1 found, 1 new");
+  expect(g.errors).toEqual([]);
+  expect(g.outside).toEqual([]);
+});

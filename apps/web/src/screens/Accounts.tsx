@@ -2,15 +2,16 @@ import { AnimatePresence, motion } from "motion/react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2, Pencil, ArrowUp, ArrowDown } from "lucide-react";
 import confetti from "canvas-confetti";
-import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, toCsv, validDomain, type Account, type ScoredAccount } from "@potluck/core";
+import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, guessColumns, parseCsv, toCsv, validDomain, type Account, type ScoredAccount } from "@potluck/core";
 import { enrich, SOURCES } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { sourceCache } from "@/lib/vault";
 import { withFeature } from "@/lib/egress";
 import { bridgeAlive, bridgeFetch, bridgeToken } from "@/lib/bridge";
 import { download, today, cn } from "@/lib/utils";
+import { SHEET_TYPES, readSheet } from "@/lib/sheet";
 import { go } from "@/lib/router";
-import { Card, Chip, Empty, Input, Modal, Monogram, ScoreBar, SectionTitle, Textarea, TierBadge, HelperCommand } from "@/components/ui";
+import { Card, Chip, Empty, Field, Input, Modal, Monogram, ScoreBar, SectionTitle, Select, Textarea, TierBadge, HelperCommand } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { LabeledProgress } from "@/components/watermelon/progress";
@@ -35,23 +36,34 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
   const [mode, setMode] = useState("csv");
   const [text, setText] = useState("");
   const [file, setFile] = useState("");
+  const [bad, setBad] = useState("");
+  const [busy, setBusy] = useState(false);
+  const reading = useRef(0);
+  const [col, setCol] = useState(-1); // -1: the column Potluck found
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = async (f: File | undefined) => {
     if (!f) return;
-    setText(await f.text());
-    setFile(f.name);
+    const n = ++reading.current; // a second file picked meanwhile wins
+    setFile(f.name); setCol(-1); setText(""); setBad(""); setBusy(true);
+    try { const t = await readSheet(f); if (n === reading.current) setText(t); }
+    catch (e) { if (n === reading.current) setBad(/^(?:Save it|Can't read|Empty|No text|This PDF)/.test((e as Error).message) ? (e as Error).message : "Can't read this file"); }
+    finally { if (n === reading.current) setBusy(false); }
   };
 
   const preview = useMemo(() => {
     if (!text.trim()) return null;
-    try { return mode === "csv" ? accountsFromCsv(text).accounts : accountsFromDomains(text); }
+    try { return mode === "csv" ? accountsFromCsv(text, col >= 0 ? { name: col } : undefined).accounts : accountsFromDomains(text); }
     catch (e) { const m = (e as Error).message; return /company name or domain/i.test(m) ? "Need a company or domain column." : m; }
-  }, [text, mode]);
+  }, [text, mode, col]);
+  const header = useMemo(() => (mode === "csv" ? (parseCsv(text.slice(0, 20_000))[0] ?? []).map((h) => h.trim()) : []), [text, mode]);
+  const nameCol = col >= 0 ? col : guessColumns(header).name;
+  // An order export lists one customer many times.
+  const same = useMemo(() => Array.isArray(preview) && preview.length > 1 && dedupe([], preview).length === 1, [preview]);
   // How many are actually new after merging duplicates with what's already here.
   const fresh = Array.isArray(preview) ? Math.max(0, dedupe(ws.accounts, preview).length - ws.accounts.length) : 0;
 
-  const close = () => { setText(""); setFile(""); if (fileRef.current) fileRef.current.value = ""; onClose(); };
+  const close = () => { reading.current++; setBusy(false); setBad(""); setText(""); setFile(""); setCol(-1); if (fileRef.current) fileRef.current.value = ""; onClose(); };
 
   const doImport = () => {
     if (!Array.isArray(preview) || !preview.length) return;
@@ -69,17 +81,25 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void load(e.dataTransfer.files[0]); }}
             className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line p-6 text-center text-sm text-mute">
             <Upload className="text-rind" aria-hidden />
-            <span>{file ? <b className="text-zinc-200">{file}</b> : "Drop a CSV"} or <button type="button" className="text-rind underline" onClick={() => fileRef.current?.click()}>{file ? "pick another" : "browse"}</button></span>
-            <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,text/csv" hidden onChange={(e) => void load(e.target.files?.[0])} />
+            <span>{file ? <b className="text-zinc-200">{file}</b> : "Drop a CSV, Excel or PDF"} or <button type="button" className="text-rind underline" onClick={() => fileRef.current?.click()}>{file ? "pick another" : "browse"}</button></span>
+            <input ref={fileRef} type="file" accept={SHEET_TYPES} hidden onChange={(e) => void load(e.target.files?.[0])} />
           </div>
         )}
-        <Textarea aria-label={mode === "csv" ? "CSV text" : "Domains"} value={text} onChange={(e) => { setText(e.target.value); setFile(""); }} className="min-h-40 font-mono text-xs"
+        <Textarea aria-label={mode === "csv" ? "CSV text" : "Domains"} value={text} onChange={(e) => { reading.current++; setBusy(false); setBad(""); setText(e.target.value); setFile(""); setCol(-1); }} className="min-h-40 font-mono text-xs"
           placeholder={mode === "csv" ? "company,domain,employees,industry,country\nAcme,acme.com,250,software,us" : "acme.com\nhttps://www.beta.io\ngamma.co.uk"} />
+        {header.length > 1 && (
+          <Field label="Company column">{(id) => (
+            <Select id={id} value={nameCol} onChange={(e) => setCol(Number(e.target.value))}>
+              {nameCol < 0 && <option value={-1}>Pick one</option>}
+              {header.map((h, i) => h && <option key={i} value={i}>{h}</option>)}
+            </Select>
+          )}</Field>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="min-w-0 text-sm text-mute" aria-live="polite">
-            {typeof preview === "string" ? <span className="text-flesh">{preview}</span>
+            {busy ? "Reading" : bad ? <span className="text-flesh">{bad}</span> : typeof preview === "string" ? <span className="text-flesh">{preview}</span>
               : Array.isArray(preview) ? (preview.length
-                ? <><b className="text-zinc-100 tabular-nums">{preview.length}</b> found, <b className="text-zinc-100 tabular-nums">{fresh}</b> new{preview[0] ? <span className="hidden sm:inline">. First: {preview[0].name}</span> : null}</>
+                ? <><b className="text-zinc-100 tabular-nums">{preview.length}</b> found, <b className="text-zinc-100 tabular-nums">{fresh}</b> new{preview[0] ? <span className="hidden sm:inline">. {same ? "All rows are" : "First:"} {preview[0].name}</span> : null}</>
                 : <span className="text-flesh">{mode === "csv" ? "No rows." : "No domains."}</span>)
               : file ? <span className="text-flesh">Empty file</span> : null}
           </p>
