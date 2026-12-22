@@ -58,8 +58,8 @@ test("capture screens", async ({ page }) => {
   await settle(page);
   await shot(page, "market");
   await page.goto("/#/find");
-  await page.getByLabel("Business").fill("Colleges");
-  await page.getByLabel("Near").fill("Boston, MA");
+  await page.getByLabel("Business").fill("Breweries");
+  await page.getByLabel("Near").fill("Portland, OR");
   await page.locator("#find-go").click();
   await page.getByRole("button", { name: "Turn on" }).click();
   await page.getByRole("checkbox", { name: /^All [1-9]/ }).waitFor({ timeout: 60_000 });
