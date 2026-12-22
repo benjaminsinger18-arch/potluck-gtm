@@ -1,38 +1,41 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, Copy, Download, PieChart, RefreshCw, Sparkles } from "lucide-react";
-import { channelsFor, getCategory, parseMarket, roundCount, shareFor, sizeMarket, type Channel, type MarketQuery, type MarketSize } from "@potluck/core";
-import { MARKET_HOSTS, fetchBase, type SourceContext } from "@potluck/sources";
+import { ArrowRight, Copy, Download, ExternalLink, PieChart, RefreshCw } from "lucide-react";
+import { countOnly, getCategory, roundCount, sizeMarket, totalUnit, unitOf, type MarketSize } from "@potluck/core";
+import { createProvider, presetFor } from "@potluck/ai";
+import { MARKET_HOSTS, answerMarket, type SourceContext } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { sourceCache } from "@/lib/vault";
-import { withFeature } from "@/lib/egress";
-import { aiChannels, aiReady, aiShare } from "@/lib/marketAi";
+import { allowHost, withFeature } from "@/lib/egress";
+import { aiReady } from "@/lib/marketAi";
+import { marketAi } from "@/lib/ai";
 import { session, type MarketSession } from "@/lib/session";
 import { go } from "@/lib/router";
-import { cn, download } from "@/lib/utils";
+import { cn, download, today } from "@/lib/utils";
 import { Card, Chip, Empty, Input, SectionTitle } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 import { TurnOn } from "./Find";
 
 const EXAMPLES = ["Pet owners in New England", "Homeowners over $100k in Ohio", "Dentists in Texas", "Runners near Boston, MA"];
-const pct = (n: number) => String(Math.round(n * 1000) / 10);
 const range = (a: number, b: number) => (roundCount(a) === roundCount(b) ? roundCount(a) : `${roundCount(a)} – ${roundCount(b)}`);
-/** What the base counts, in one word. */
-const unitOf = (q: MarketQuery) => (q.country ? "people" : q.category ? q.category.label.toLowerCase() : q.segment?.unit ?? "households");
+/** A found share keeps three figures, so 0.057% doesn't round to 0.1%. */
+const pctText = (n: number) => String(Number(n.toPrecision(3)));
+const sumOf = (rows: { value: number }[]) => rows.reduce((n, r) => n + r.value, 0);
 const num = (s: string) => { const n = Number(s); return s.trim() !== "" && Number.isFinite(n) && n > 0 && n <= 100 ? n / 100 : null; };
 
 /** Plain-text summary for Copy and Download. */
-export function marketMarkdown(m: MarketSession, size: MarketSize | null, channels: Channel[]): string {
-  const { q, base } = m, src = q.segment?.share?.sources ?? [];
+export function marketMarkdown(m: MarketSession, size: MarketSize | null): string {
+  const { q, base } = m, src = q.segment?.share?.sources ?? [], channels = m.tips;
   return [
     `# ${q.text}`, "",
     size ? `**${range(size.low, size.high)} ${unitOf(q)}** in ${base.area ?? q.label}` : `Base: ${roundCount(base.rows.reduce((n, r) => n + r.value, 0))} ${unitOf(q)} in ${base.area ?? q.label}. Share not set.`, "",
-    `- Base: ${base.rows.reduce((n, r) => n + r.value, 0).toLocaleString("en-US")} (${base.source}, ${base.year}): ${base.url}`,
-    ...(size && (m.origin !== "source" || src.length) ? [`- Share: ${m.low}% to ${m.high}% (${m.origin === "source" ? "published US national figures" : m.origin === "ai" ? "AI guess" : "your number"})`] : []),
+    `- Base: ${base.rows.reduce((n, r) => n + r.value, 0).toLocaleString("en-US")} (${base.source}${base.year ? `, ${base.year}` : ""}): ${base.url}`,
+    ...(size && (m.origin !== "source" || src.length) ? [`- ${countOnly(q) ? "Number" : `Share: ${m.low}% to ${m.high}%`} (${m.origin === "source" ? "published US national figures" : m.origin === "ai" ? (m.found?.checked ? `published figure${m.found.broad ? " for a wider group, so at most" : ""}` : "AI guess") : "your number"})`] : []),
     ...(m.origin === "source" ? src.map((s) => `  - ${s.label}, ${s.year}: ${s.url}`) : []),
+    ...(m.origin === "ai" && m.found?.source ? [`  - ${m.found.source.label}: ${m.found.source.url}`] : []),
     ...(base.assumed ? ["- Estimate: filters were combined as if unrelated"] : []),
     ...base.ignored.map((k) => `- Not counted: ${k}`), "",
-    "## Reach them", ...channels.map((c, i) => `${i + 1}. **${c.name}**: ${c.why}. ${c.first}.`), "",
+    ...(channels.length ? ["## Reach them", ...channels.map((c, i) => `${i + 1}. **${c.name}**: ${[c.why, c.first].filter(Boolean).map((x) => x.replace(/\.$/, "")).join(". ")}.${c.url ? ` ${c.url}` : ""}`), ""] : []),
   ].join("\n");
 }
 
@@ -46,12 +49,11 @@ export function Market() {
   const [askOn, setAskOn] = useState(false);
   const [going, setGoing] = useState("");
   const [more, setMore] = useState(false);
-  const [tailored, setTailored] = useState<Channel[] | null>(null);
-  const [thinking, setThinking] = useState<"" | "share" | "channels">("");
   const run = useRef<AbortController | null>(null);
   useEffect(() => () => run.current?.abort(), []);
   useEffect(() => { session.market = m; }, [m]);
 
+  const ready = aiReady(ws);
   const size = useCallback(async (t: string) => {
     setError("");
     if (!t.trim()) { setError("Describe your customers"); return; }
@@ -59,21 +61,27 @@ export function Market() {
     run.current?.abort();
     const ctl = new AbortController();
     run.current = ctl;
-    setBusy(true); setTailored(null); setMore(false);
+    setBusy(true); setMore(false);
     const ctx: SourceContext = { fetch: window.fetch.bind(window), cache: sourceCache, signal: ctl.signal };
     try {
-      const q = parseMarket(t);
-      const base = await withFeature("market", () => fetchBase(q, ctx));
-      if (ctl.signal.aborted) return;
+      await answerMarket(t, ready ? marketAi(ws, ctl.signal) : null, ctx, (a) => {
+        if (ctl.signal.aborted) return;
+        setBusy(false);
+        if (a.issue) setError(`AI: ${a.issue}`);
+        const origin = a.from === "web" ? "ai" as const : a.from === "guess" ? "ai" as const : a.from;
+        setM((x) => {
+          const mine = x?.base === a.base && x.origin === "you"; // a number typed while waiting wins
+          return { text: t, q: a.q, base: a.base, tips: a.tips, checking: a.checking, ...(a.found && !mine ? { found: a.found } : {}),
+            ...(mine ? { low: x.low, high: x.high, origin: x.origin } : { low: a.share ? pctText(a.share.low * 100) : "", high: a.share ? pctText(a.share.high * 100) : "", origin }) };
+        });
+      });
       void sourceCache.flush().catch(() => undefined);
-      const s = shareFor(q);
-      setM({ text: t, q, base, low: s ? pct(s.low) : "", high: s ? pct(s.high) : "", origin: s ? "source" : "none" });
     } catch (e) {
       if (ctl.signal.aborted) return;
       const msg = (e as Error).message;
-      setM(null); setError(/^(Place not found|No data)/.test(msg) ? msg : "No answer. Try again");
+      setM(null); setError(/^(Place not found|No data|Who are|Rate limited|Invalid key|Blocked)/.test(msg) ? msg : "No answer. Try again");
     } finally { if (run.current === ctl) { run.current = null; setBusy(false); } }
-  }, [ws.finders]);
+  }, [ws, ready]);
 
   // The new hosts are allowed once the workspace has updated, so ask on the next tick.
   useEffect(() => {
@@ -82,31 +90,25 @@ export function Market() {
     return () => clearTimeout(t);
   }, [going, ws.finders, size]);
 
+  // Connecting an AI answers the market on screen again. So does coming back before the web check finished.
+  const was = useRef(ready && !kept?.checking);
+  useEffect(() => {
+    if (ready && !was.current && m) void size(m.text);
+    was.current = ready;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
   const lo = m ? num(m.low) : null, hi = m ? num(m.high) : null;
   const result = useMemo(() => (m && lo !== null && hi !== null ? sizeMarket(m.base.rows, { low: lo, high: hi }) : null), [m, lo, hi]);
-  const channels = useMemo(() => tailored ?? (m ? channelsFor(m.q) : []), [m, tailored]);
-  const total = m?.base.rows.reduce((n, r) => n + r.value, 0) ?? 0;
+  const total = m ? sumOf(m.base.rows) : 0;
   const direct = !!m && m.origin === "source" && !m.q.segment?.share;
+  const only = !!m && countOnly(m.q);
+  const channels = m?.tips ?? [];
   const places = result?.byState ?? [];
   const top = places[0]?.high || 1;
-  const serves = m ? (m.q.category ? [m.q.category] : (m.q.segment?.serves ?? []).flatMap((id) => getCategory(id) ?? [])) : [];
+  const serves = m && !m.q.abroad ? (m.q.category ? [m.q.category] : (m.q.segment?.serves ?? []).flatMap((id) => getCategory(id) ?? [])) : [];
   const edit = (k: "low" | "high", v: string) => setM((x) => x && { ...x, [k]: v, origin: "you" });
 
-  const guess = async () => {
-    if (!m) return;
-    setThinking("share");
-    try {
-      const g = await aiShare(ws, m.text, unitOf(m.q));
-      if (g) setM((x) => (x?.base === m.base && x.origin === "none" ? { ...x, low: String(g.low), high: String(g.high), origin: "ai" } : x));
-      else toast("No guess", "info");
-    } catch (e) { toast((e as Error).message, "err"); } finally { setThinking(""); }
-  };
-  const tailor = async () => {
-    if (!m) return;
-    setThinking("channels");
-    try { const c = await aiChannels(ws, m.q, channelsFor(m.q)); if (session.market?.base === m.base) setTailored(c); }
-    catch (e) { toast((e as Error).message, "err"); } finally { setThinking(""); }
-  };
   const target = (label: string) => { session.prefill = { what: label, where: m?.q.place ?? "" }; go("find"); };
   const submit = (e: FormEvent) => { e.preventDefault(); void size(text); };
 
@@ -126,30 +128,37 @@ export function Market() {
       {!m && !busy && <Empty icon={<PieChart size={22} />} title="How big is it?" action={
         <div className="flex flex-wrap justify-center gap-1.5">{EXAMPLES.map((x) => <button key={x} type="button" onClick={() => { setText(x); void size(x); }} className="rounded-full border border-line bg-ink-2 px-3 py-1 text-xs font-semibold text-mute hover:text-fg">{x}</button>)}</div>} />}
 
+      {busy && !m && <div role="status" aria-label="Searching" className="grid animate-pulse gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"><div className="glass h-64 rounded-2xl" /><div className="glass h-64 rounded-2xl" /></div>}
+
       {m && (
         <div className={cn("grid items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]", busy && "pointer-events-none opacity-50")} aria-busy={busy}>
           <div className="min-w-0 space-y-6">
             <Card>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Chip>{m.base.area ?? m.q.label}</Chip>
-                {result && !direct && <Chip className="bg-lime text-seed">{m.origin === "ai" ? "AI guess" : m.origin === "you" ? "Your estimate" : "Estimate"}</Chip>}
-                {m.base.ignored.map((k) => <Chip key={k} className="bg-peach/12 text-peach">{k[0]!.toUpperCase() + k.slice(1)} not counted</Chip>)}
+                {result && !direct && <Chip className="bg-lime text-seed">{m.origin === "ai" && !m.found?.checked ? "AI guess" : m.origin === "you" ? "Your estimate" : "Estimate"}</Chip>}
+                {m.origin === "ai" && m.found?.broad && <Chip className="bg-peach/12 text-peach">At most</Chip>}
+                {m.q.loose && m.origin !== "you" && <Chip className="bg-peach/12 text-peach">“{m.q.loose}” not counted</Chip>}
+                {!only && m.base.ignored.filter((k) => k === "income above $200k" || !m.q.country || m.q[k]).map((k) => <Chip key={k} className="bg-peach/12 text-peach">{k[0]!.toUpperCase() + k.slice(1)} not counted</Chip>)}
               </div>
-              <div data-testid="market-size" aria-live="polite" className="mt-3 font-display text-4xl font-bold tracking-tight tabular-nums text-balance sm:text-5xl">{result ? range(result.low, result.high) : "?"}</div>
-              <div className="mt-1 text-sm text-mute">{unitOf(m.q)}</div>
+              <div data-testid="market-size" aria-live="polite" className="mt-3 font-display text-4xl font-bold tracking-tight tabular-nums text-balance sm:text-5xl">
+                {result ? range(result.low, result.high) : roundCount(total)}
+              </div>
+              <div className="mt-1 text-sm text-mute">{result ? unitOf(m.q) : `${totalUnit(m.q)} in total`}</div>
+              {m.origin === "ai" && m.found?.why && <p className="mt-3 text-sm">{m.found.why}</p>}
 
               <dl className="mt-5 divide-y divide-line border-t border-line text-sm">
                 <div className="flex items-center justify-between gap-4 py-3">
-                  <dt className="font-semibold">{direct ? "Counted" : m.q.country ? "All people" : m.q.segment?.unit === "people" ? "People" : "Households"}</dt>
-                  <dd className="text-right"><span className="font-mono font-bold tabular-nums">{total.toLocaleString("en-US")}</span> <Src href={m.base.url}>{m.base.source} {m.base.year}</Src></dd>
+                  <dt className="font-semibold">{direct ? "Counted" : m.q.country ? "All people" : m.q.category ? "All" : unitOf(m.q) === "businesses" ? "Businesses" : unitOf(m.q) === "people" ? "People" : "Households"}</dt>
+                  <dd className="text-right"><span className="font-mono font-bold tabular-nums">{total.toLocaleString("en-US")}</span> <Src href={m.base.url}>{m.base.source}{m.base.year ? ` ${m.base.year}` : ""}</Src></dd>
                 </div>
-                {!direct && (
+                {!direct && !only && (
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
                     <dt className="font-semibold">Share</dt>
                     <dd className="flex flex-wrap items-center justify-end gap-2">
-                      {m.origin === "none" && aiReady(ws) && <ShimmerButton size="sm" variant="ghost" onClick={() => void guess()} disabled={!!thinking}><Sparkles size={13} /> {thinking === "share" ? "Thinking" : "Guess"}</ShimmerButton>}
                       <Pct label="Lowest share" value={m.low} bad={m.low !== "" && lo === null} onChange={(v) => edit("low", v)} /><span className="text-mute">to</span><Pct label="Highest share" value={m.high} bad={m.high !== "" && hi === null} onChange={(v) => edit("high", v)} />
                     </dd>
+                    {m.origin === "ai" && m.found?.source && <dd className="flex w-full justify-end"><Src href={m.found.source.url}>{m.found.source.label}</Src></dd>}
                     {m.origin === "source" && <dd className="flex w-full flex-wrap justify-end gap-x-3">{m.q.segment?.share?.sources.map((s) => <Src key={s.label} href={s.url}>{s.label} {s.year}</Src>)}</dd>}
                   </div>
                 )}
@@ -159,7 +168,7 @@ export function Market() {
 
             {places.length > 1 && (
               <Card>
-                <h2 className="mb-3 font-display text-lg font-bold">By state</h2>
+                <h2 className="mb-3 font-display text-lg font-bold">{m.q.counties ? "By county" : "By state"}</h2>
                 <ul className="space-y-2.5">
                   {places.slice(0, more ? undefined : 8).map((p) => (
                     <li key={p.state} className="text-sm">
@@ -174,18 +183,24 @@ export function Market() {
           </div>
 
           <div className="min-w-0 space-y-6">
-            <Card>
-              <div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Reach them</h2>
-                {aiReady(ws) && <ShimmerButton size="sm" variant="ghost" onClick={() => void tailor()} disabled={!!thinking}><Sparkles size={13} /> {thinking === "channels" ? "Thinking" : "Tailor"}</ShimmerButton>}</div>
-              <ol className="divide-y divide-line">
-                {channels.map((c, i) => (
-                  <li key={c.name} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-rind/12 font-display text-sm font-bold text-rind">{i + 1}</span>
-                    <div className="min-w-0"><div className="font-semibold">{c.name}</div><div className="text-xs text-mute">{c.why}</div><div className="mt-1 text-sm">{c.first}</div></div>
-                  </li>
-                ))}
-              </ol>
-            </Card>
+            {!ready && <Connect />}
+            {channels.length > 0 && (
+              <Card>
+                <div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Reach them</h2>
+                  {m.checking && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-mute"><RefreshCw size={12} className="animate-spin" /> Checking the web</span>}</div>
+                <ol className="divide-y divide-line">
+                  {channels.map((c, i) => (
+                    <li key={c.name} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-rind/12 font-display text-sm font-bold text-rind">{i + 1}</span>
+                      <div className="min-w-0">
+                        <div className="font-semibold break-words">{c.url ? <a href={c.url} target="_blank" rel="noreferrer noopener" className="hover:text-rind hover:underline">{c.name} <ExternalLink size={12} className="inline text-mute" /></a> : c.name}</div>
+                        <div className="text-xs text-mute">{c.why}</div><div className="mt-1 text-sm">{c.first}</div>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+            )}
             {serves.length > 0 && !m.q.country && (
               <Card>
                 <h2 className="mb-3 font-display text-lg font-bold">Find targets</h2>
@@ -193,13 +208,44 @@ export function Market() {
               </Card>
             )}
             <div className="flex gap-2">
-              <ShimmerButton size="sm" variant="ghost" onClick={() => { void navigator.clipboard.writeText(marketMarkdown(m, result, channels)).then(() => toast("Copied"), () => toast("Copy failed", "err")); }}><Copy size={14} /> Copy</ShimmerButton>
-              <ShimmerButton size="sm" variant="ghost" onClick={() => download("market.md", marketMarkdown(m, result, channels), "text/markdown")}><Download size={14} /> Download</ShimmerButton>
+              <ShimmerButton size="sm" variant="ghost" onClick={() => { void navigator.clipboard.writeText(marketMarkdown(m, result)).then(() => toast("Copied"), () => toast("Copy failed", "err")); }}><Copy size={14} /> Copy</ShimmerButton>
+              <ShimmerButton size="sm" variant="ghost" onClick={() => download("market.md", marketMarkdown(m, result), "text/markdown")}><Download size={14} /> Download</ShimmerButton>
             </div>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** Paste a free key once, and Market looks things up from then on. */
+function Connect() {
+  const { update, note } = useWs();
+  const p = presetFor("groq");
+  const [key, setKey] = useState("");
+  const [state, setState] = useState<"" | "busy" | string>("");
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const ai = { kind: "groq" as const, apiKey: key.trim(), model: p.defaultModel };
+    if (ai.apiKey.length < 10) { setState("Invalid key"); return; }
+    setState("busy");
+    allowHost(p.hosts[0]!);
+    try {
+      await withFeature("ai:groq", () => createProvider(ai)!.models());
+      update((w) => ({ ...w, ai: { ...ai, verified: today() } }));
+      note("AI provider set to Groq", "decision");
+    } catch (err) { setState((err as Error).message); }
+  };
+  return (
+    <Card>
+      <div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Connect free AI</h2>
+        <a href={p.keyUrl} target="_blank" rel="noreferrer noopener" className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-rind hover:underline">Get a free Groq key <ExternalLink size={12} /></a></div>
+      <form onSubmit={(e) => void save(e)} className="flex gap-2">
+        <Input type="password" autoComplete="off" aria-label="Groq key" placeholder="gsk_…" value={key} onChange={(e) => { setKey(e.target.value); setState(""); }} />
+        <ShimmerButton type="submit" disabled={state === "busy"}>{state === "busy" && <RefreshCw size={14} className="animate-spin" />} Connect</ShimmerButton>
+      </form>
+      {state && state !== "busy" && <p role="alert" className="mt-2 text-sm text-flesh">{state}</p>}
+    </Card>
   );
 }
 

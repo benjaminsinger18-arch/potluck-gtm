@@ -9,7 +9,7 @@ export const PRESETS: ProviderPreset[] = [
   { kind: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", needsKey: true, local: false, keyUrl: "https://platform.openai.com/api-keys", hosts: ["api.openai.com"], blurb: "Bring your own key." },
   { kind: "gemini", label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta", needsKey: true, local: false, defaultModel: "gemini-3.5-flash-lite", keyUrl: "https://aistudio.google.com/apikey", hosts: ["generativelanguage.googleapis.com"], blurb: "Bring your own key. Google offers a free tier." },
   { kind: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", needsKey: true, local: false, keyUrl: "https://openrouter.ai/keys", hosts: ["openrouter.ai"], blurb: "One key, hundreds of models, some free." },
-  { kind: "groq", label: "Groq", baseUrl: "https://api.groq.com/openai/v1", needsKey: true, local: false, keyUrl: "https://console.groq.com/keys", hosts: ["api.groq.com"], blurb: "Bring your own key. Very fast." },
+  { kind: "groq", label: "Groq", baseUrl: "https://api.groq.com/openai/v1", needsKey: true, local: false, defaultModel: "openai/gpt-oss-120b", keyUrl: "https://console.groq.com/keys", hosts: ["api.groq.com"], blurb: "Free key, no card. Searches the web for Market." },
   { kind: "mistral", label: "Mistral", baseUrl: "https://api.mistral.ai/v1", needsKey: true, local: false, keyUrl: "https://console.mistral.ai/api-keys", hosts: ["api.mistral.ai"], blurb: "Bring your own key." },
   { kind: "custom", label: "Any OpenAI-compatible URL", needsKey: false, local: false, hosts: [], blurb: "vLLM, LiteLLM, Together, your company gateway…" },
 ];

@@ -128,6 +128,89 @@ export function openAICompatible(cfg: ProviderConfig): Provider {
   };
 }
 
+/** The Groq models that can search the web on the free tier. Each has its own allowance, so a busy one hands over to the other. */
+const GROQ_SEARCH = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"];
+/** Every free model has its own daily allowance, so a used-up one hands over to the next. */
+const GROQ_QUICK = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
+/** When each is free again. Shared, so two searches at once take one model each. */
+const groqFree = GROQ_SEARCH.map(() => 0);
+const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((ok, no) => {
+  const stop = () => { clearTimeout(t); no(new DOMException("Aborted", "AbortError")); };
+  const t = setTimeout(() => { signal?.removeEventListener("abort", stop); ok(); }, ms);
+  if (signal?.aborted) stop(); else signal?.addEventListener("abort", stop, { once: true });
+});
+
+/** The caller's signal, or a time limit: a busy server can hold a request open for minutes. */
+function within(ms: number, signal?: AbortSignal): AbortSignal {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms), stop = () => { clearTimeout(t); ctl.abort(); };
+  if (signal?.aborted) stop(); else signal?.addEventListener("abort", stop, { once: true });
+  return ctl.signal;
+}
+
+/** Seconds until a limited request may go again, from the header or the message. */
+function waitFor(res: Response, said: string): number {
+  const t = said.match(/try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)(m?)s)?/);
+  return Number(res.headers.get("retry-after")) || (t ? Number(t[1] ?? 0) * 3600 + Number(t[2] ?? 0) * 60 + Number(t[3] ?? 0) / (t[4] ? 1000 : 1) : 0) || (res.status === 429 ? 5 : 2);
+}
+
+export function groq(cfg: ProviderConfig): Provider {
+  const base = openAICompatible(cfg), url = (cfg.baseUrl || presetFor("groq").baseUrl!).replace(/\/$/, "");
+  return {
+    ...base,
+    async quick(req) {
+      let last: Response | undefined, slow: unknown;
+      // A second round once the per-minute limit has cleared.
+      for (let round = 0; round < 2; round++) {
+        let soon = Infinity;
+        for (const model of GROQ_QUICK) {
+          const res = await call(`${url}/chat/completions`, {
+            method: "POST", signal: within(20_000, req.signal), headers: { "content-type": "application/json", authorization: `Bearer ${cfg.apiKey ?? ""}` },
+            body: JSON.stringify({ model, reasoning_effort: model.startsWith("qwen") ? "none" : "low", temperature: 0.2, max_completion_tokens: 1800, messages: [...(req.system ? [{ role: "system", content: req.system }] : []), ...req.messages] }),
+          }, base.label, false).catch((e) => { if (req.signal?.aborted) throw e; slow = e; return null; });
+          if (!res) continue;
+          if (res.ok) { const t = (await res.json()).choices?.[0]?.message?.content; if (t) return String(t); continue; }
+          last = res;
+          if (res.status === 401 || res.status === 403) await failed(res, base.label);
+          if (res.status === 429) soon = Math.min(soon, waitFor(res, await res.clone().text()));
+        }
+        if (round || soon > 45) break;
+        await wait(soon * 1000 + 300, req.signal);
+      }
+      if (last) await failed(last, base.label);
+      throw slow instanceof ProviderError ? slow : new ProviderError("No answer");
+    },
+    async search(req) {
+      const free = groqFree;
+      for (let tries = 0; ; tries++) {
+        const i = free.indexOf(Math.min(...free));
+        const pause = Math.max(0, free[i]! - Date.now());
+        free[i] = Math.max(free[i]!, Date.now()) + 1000;
+        await wait(pause, req.signal);
+        const res = await call(`${url}/chat/completions`, {
+          method: "POST", signal: within(90_000, req.signal), headers: { "content-type": "application/json", authorization: `Bearer ${cfg.apiKey ?? ""}` },
+          body: JSON.stringify({
+            model: GROQ_SEARCH[i], tools: [{ type: "browser_search" }], tool_choice: "required", reasoning_effort: "low", max_completion_tokens: 2500,
+            messages: [...(req.system ? [{ role: "system", content: req.system }] : []), ...req.messages],
+          }),
+        }, base.label, false);
+        if (res.ok) {
+          const m = (await res.json()).choices?.[0]?.message;
+          const pages = ((m?.executed_tools ?? []) as { output?: unknown; search_results?: unknown }[]).map((t) => `${String(t.output ?? "")}\n${JSON.stringify(t.search_results ?? "")}`).join("\n");
+          if (m?.content || tries >= 7) return { text: String(m?.content ?? ""), pages };
+          free[i] = Date.now() + 1000;
+          continue;
+        }
+        const said = await res.clone().text();
+        // The search tool sometimes trips on the server, or on the model's own call to it. Both are worth another go.
+        const again = res.status === 429 || res.status >= 500 || (res.status === 400 && /tool|failed_generation/i.test(said));
+        const secs = waitFor(res, said);
+        free[i] = Date.now() + secs * 1000 + 300;
+        if (!again || tries >= 7 || Math.min(...free) - Date.now() > 65_000) await failed(res, base.label);
+      }
+    },
+  };
+}
+
 export function gemini(cfg: ProviderConfig): Provider {
   const p = presetFor("gemini");
   const base = (cfg.baseUrl || p.baseUrl!).replace(/\/$/, "");
@@ -244,6 +327,7 @@ export function createProvider(cfg: ProviderConfig): Provider | null {
     case "mock": return mock();
     case "anthropic": return anthropic(cfg);
     case "gemini": return gemini(cfg);
+    case "groq": return groq(cfg);
     default: return openAICompatible(cfg);
   }
 }

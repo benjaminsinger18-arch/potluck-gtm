@@ -33,7 +33,10 @@ async function dataUsa(ctx: SourceContext, cube: string, year: number, drill: st
   return j.data;
 }
 
-interface Area { level: "State" | "County"; cuts: string[]; label?: string; state?: string }
+/** Every business once. The table also holds four finer levels of the same businesses, so no filter would count each five times. */
+const SECTORS = "11,21,22,23,31-33,42,44-45,48-49,51,52,53,54,55,56,61,62,71,72,81";
+
+interface Area { level: "State" | "County"; cuts: string[]; label?: string; states?: string[] }
 
 /** Lower bound of an income bucket: "$100,000-$124,999" -> [100000, 125000], "$200,000+" -> [200000, Infinity]. */
 export function bucketRange(label: string): [number, number] {
@@ -67,22 +70,36 @@ async function countyOf(q: MarketQuery, ctx: SourceContext): Promise<Area | null
     const all = await dataUsa(ctx, "acs_yg_total_population_5", ACS_YEAR, ["County"], "Population", []);
     const want = p.county.toLowerCase().replace(/ (county|parish|borough)$/, "");
     const hit = all.find((r) => String(r["County ID"]).startsWith(`05000US${st.fips}`) && String(r.County).toLowerCase().replace(/,.*$/, "").replace(/ (county|parish|borough|municipality|city)$/, "") === want);
-    if (hit) return { level: "County", cuts: [`County:${hit["County ID"]}`], label: String(hit.County), state: st.code };
+    if (hit) return { level: "County", cuts: [`County:${hit["County ID"]}`], label: String(hit.County), states: [st.code] };
   }
   // No county figures under that name (Connecticut, for one): use the state and say so.
-  return { level: "State", cuts: [`State:04000US${st.fips}`], label: st.name, state: st.code };
+  return { level: "State", cuts: [`State:04000US${st.fips}`], label: st.name, states: [st.code] };
+}
+
+const plainCounty = (s: string) => s.toLowerCase().replace(/,.*$/, "").replace(/ (county|parish|borough|municipality|city and borough|census area|city)$/, "").replace(/^saint /, "st. ").replace(/[^a-z]/g, "");
+/** Several counties at once ("Bay Area"). Names that don't exist are dropped; none left means the whole states. */
+async function countiesOf(q: MarketQuery, ctx: SourceContext): Promise<Area> {
+  const all = await dataUsa(ctx, "acs_yg_total_population_5", ACS_YEAR, ["County"], "Population", []);
+  const ids = new Set<string>(), names: string[] = [];
+  for (const c of q.counties!) {
+    const st = stateByCode(c.state)!, hits = all.filter((r) => String(r["County ID"]).startsWith(`05000US${st.fips}`) && plainCounty(String(r.County)) === plainCounty(c.name));
+    // Baltimore and St. Louis are a city and a county with one name: both belong to the area.
+    for (const h of hits) { ids.add(String(h["County ID"])); names.push(String(h.County)); }
+  }
+  if (ids.size) return { level: "County", cuts: [`County:${[...ids].join(",")}`], label: ids.size === 1 ? names[0]! : `${q.label}, ${ids.size} counties`, states: [...new Set(q.counties!.map((c) => c.state))] };
+  return { level: "State", cuts: [`State:${q.states.map((s) => `04000US${stateByCode(s)!.fips}`).join(",")}`], label: q.states.map((s) => stateByCode(s)!.name).join(", "), states: q.states };
 }
 
 /** People by age and sex. Counties have no such table, so the state's age mix is applied to the county's population. */
 async function people(ctx: SourceContext, a: Area, range: { min: number; max?: number }, sex?: string): Promise<{ rows: MarketRow[]; assumed: boolean }> {
-  const cut = a.level === "State" ? a.cuts : [`State:04000US${stateByCode(a.state)!.fips}`];
+  const cut = a.level === "State" ? a.cuts : [`State:${a.states!.map((s) => `04000US${stateByCode(s)!.fips}`).join(",")}`];
   const all = await dataUsa(ctx, "pums_5", ACS_YEAR, sex ? ["State", "Age", "Gender"] : ["State", "Age"], "Total Population", cut);
   const ok = (r: Row) => (Number(r.Age) >= range.min && Number(r.Age) <= (range.max ?? Infinity) && (!sex || r.Gender === sex) ? 1 : 0);
   if (a.level === "State") return { rows: rowsBy(all, "State", "Total Population", ok), assumed: false };
-  const sum = (f: (r: Row) => number) => all.reduce((n, r) => n + Number(r["Total Population"]) * f(r), 0);
-  const part = sum(ok) / (sum(() => 1) || 1);
+  const sum = (fips: string, f: (r: Row) => number) => all.filter((r) => String(r["State ID"]).endsWith(`US${fips}`)).reduce((n, r) => n + Number(r["Total Population"]) * f(r), 0);
+  const part = new Map(a.states!.map((s) => { const f = stateByCode(s)!.fips; return [f, sum(f, ok) / (sum(f, () => 1) || 1)]; }));
   const pop = await dataUsa(ctx, "acs_yg_total_population_5", ACS_YEAR, ["County"], "Population", a.cuts);
-  return { rows: rowsBy(pop, "County", "Population", () => part), assumed: true };
+  return { rows: rowsBy(pop, "County", "Population", (r) => part.get(String(r["County ID"]).slice(7, 9)) ?? 0), assumed: true };
 }
 
 /** Share of households at or above an income, per area. */
@@ -94,11 +111,12 @@ async function incomeShare(ctx: SourceContext, a: Area, wanted: number): Promise
   return { count, share: new Map(count.map((r) => [r.state, r.value / (total.get(r.state) || 1)])) };
 }
 
-/** The Census count a market starts from. An unknown segment still gets a base: every household in the place. */
+/** The Census count a market starts from. An unknown segment still gets a base: every adult in the place. */
 export async function fetchBase(q: MarketQuery, raw: SourceContext): Promise<MarketBase> {
   const ctx = withRetry(raw);
+  if (q.abroad) return cityPopulation(q.abroad, q.country!, ctx);
   if (q.country) return worldPopulation(q.country, ctx);
-  const area: Area | null = q.place ? await countyOf(q, ctx) : { level: "State", cuts: q.states.length === ALL_STATES.length ? [] : [`State:${q.states.map((c) => `04000US${stateByCode(c)!.fips}`).join(",")}`] };
+  const area: Area | null = q.counties?.length ? await countiesOf(q, ctx) : q.place ? await countyOf(q, ctx) : { level: "State", cuts: q.states.length === ALL_STATES.length ? [] : [`State:${q.states.map((c) => `04000US${stateByCode(c)!.fips}`).join(",")}`] };
   if (!area) throw new Error("Place not found");
   const lv = area.level, cuts = area.cuts;
   const only = (rows: MarketRow[]) => (lv === "State" && !area.label ? rows.filter((r) => q.states.includes(r.state)) : rows);
@@ -109,16 +127,16 @@ export async function fetchBase(q: MarketQuery, raw: SourceContext): Promise<Mar
   };
   const skip = (...k: ("age" | "sex" | "income")[]) => k.filter((x) => q[x]);
 
-  const base: Base = q.category ? { kind: "businesses", naics: q.category.naics } : q.segment?.base ?? { kind: "households" };
+  const base: Base = q.category ? { kind: "businesses", naics: q.category.naics } : q.segment?.base ?? q.base ?? (q.income ? { kind: "households" } : { kind: "people", min: 18 });
   if (base.kind === "businesses") {
-    const rows = await dataUsa(ctx, "county_business_patterns", CBP_YEAR, [lv], "Number of Establishments", [...cuts, ...(base.naics ? [`Industry:${base.naics}`] : [])]);
+    const rows = await dataUsa(ctx, "county_business_patterns", CBP_YEAR, [lv], "Number of Establishments", [...cuts, `Industry:${base.naics ?? SECTORS}`]);
     return done(rowsBy(rows, lv, "Number of Establishments"), { year: CBP_YEAR, source: "US Census, CBP", url: CBP_URL, ignored: skip("age", "sex", "income") });
   }
   if (base.kind === "people") {
     const range = q.age ? { min: Math.max(base.min, q.age.min), max: Math.min(base.max ?? Infinity, q.age.max ?? Infinity) } : base;
     const r = await people(ctx, area, { min: range.min, ...(range.max !== undefined && range.max !== Infinity ? { max: range.max } : {}) }, q.sex);
     // A survey share for everyone, applied to one age group or sex, assumes that group is average.
-    return done(r.rows, { assumed: r.assumed || (!!q.segment?.share && !!(q.age || q.sex)), ignored: skip("income") });
+    return done(r.rows, { assumed: (r.assumed && !!(q.age || q.sex)) || (!!q.segment?.share && !!(q.age || q.sex)), ignored: skip("income") });
   }
   const cap = (q.income?.min ?? 0) > TOP ? ["income above $200k" as const] : [];
   if (base.kind === "income") return done((await incomeShare(ctx, area, q.income?.min ?? base.min)).count, { ignored: [...skip("age", "sex"), ...cap] });
@@ -137,7 +155,7 @@ type Bank = [unknown, ({ country: { value: string }; value: number | null; date:
 async function worldPopulation(country: string, ctx: SourceContext): Promise<MarketBase> {
   const l = (await cachedJson(ctx, "https://api.worldbank.org/v2/country?format=json&per_page=400")) as [unknown, { id: string; name: string }[]];
   const alias: Record<string, string> = { "South Korea": "Korea, Rep.", Turkey: "Turkiye", Egypt: "Egypt, Arab Rep.", Vietnam: "Viet Nam" };
-  const id = l?.[1]?.find((c) => c.name === (alias[country] ?? country))?.id;
+  const want = (alias[country] ?? country).toLowerCase(), id = (l?.[1]?.find((c) => c.name.toLowerCase() === want) ?? l?.[1]?.find((c) => c.name.toLowerCase().startsWith(`${want},`)))?.id;
   if (!id) throw new Error("Place not found");
   const j = (await cachedJson(ctx, `https://api.worldbank.org/v2/country/${id}/indicator/SP.POP.TOTL?format=json&per_page=5`)) as Bank;
   const hit = j?.[1]?.find((r) => r.value !== null);
@@ -145,4 +163,18 @@ async function worldPopulation(country: string, ctx: SourceContext): Promise<Mar
   return { rows: [{ state: id, name: country, value: hit.value! }], year: Number(hit.date), source: "World Bank", url: `https://data.worldbank.org/indicator/SP.POP.TOTL?locations=${id}`, assumed: false, ignored: ["age", "sex", "income"] };
 }
 
-export const MARKET_HOSTS = ["api.datausa.io", ...PLACE_HOSTS, "api.worldbank.org"];
+type Wiki = { results?: { bindings?: { pop: { value: string }; iLabel: { value: string }; cLabel: { value: string }; i: { value: string } }[] } };
+/** A city or region outside the US, from Wikidata. Falls back to the whole country. */
+async function cityPopulation(name: string, country: string, ctx: SourceContext): Promise<MarketBase> {
+  const find = name.replace(/["\\]/g, " ").trim();
+  const sparql = `SELECT ?i ?iLabel ?pop ?cLabel WHERE { SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org"; wikibase:api "EntitySearch"; mwapi:search "${find}"; mwapi:language "en"; mwapi:limit "20". ?i wikibase:apiOutputItem mwapi:item. } ?i wdt:P1082 ?pop; wdt:P17 ?c. SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } ORDER BY DESC(?pop) LIMIT 40`;
+  const same = (a: string, b: string) => a.toLowerCase().includes(b.toLowerCase()) || b.toLowerCase().includes(a.toLowerCase());
+  try {
+    const j = (await cachedJson(ctx, `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`)) as Wiki;
+    const hit = j?.results?.bindings?.find((b) => same(b.cLabel.value, country) && Number(b.pop.value) > 0);
+    if (hit) return { rows: [{ state: hit.i.value.split("/").pop()!, name: hit.iLabel.value, value: Number(hit.pop.value) }], year: 0, source: "Wikidata", url: hit.i.value.replace("http:", "https:"), area: `${hit.iLabel.value}, ${hit.cLabel.value}`, assumed: false, ignored: ["age", "sex", "income"] };
+  } catch (e) { if (ctx.signal?.aborted) throw e; }
+  return worldPopulation(country, ctx);
+}
+
+export const MARKET_HOSTS = ["api.datausa.io", ...PLACE_HOSTS, "api.worldbank.org", "query.wikidata.org", "overpass-api.de"];

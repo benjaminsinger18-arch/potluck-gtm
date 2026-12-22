@@ -8,8 +8,8 @@ import {
   diffSnapshots, localDate, computeLift, applyLookalike, type Account, type ScoringConfig, type SenderProfile, type MatchEntry,
   type Draft, type ScoredAccount, type SignalEvent,
 } from "@potluck/core";
-import { channelsFor, matchCategory, parseMarket, roundCount, shareFor, sizeMarket } from "@potluck/core";
-import { DEFAULT_FIT, DISCOVERERS, discover, fetchBase, findPlaces, findersFor, fitOf, independents, type SourceContext } from "@potluck/sources";
+import { matchCategory, roundCount, sizeMarket, totalUnit, unitOf } from "@potluck/core";
+import { DEFAULT_FIT, DISCOVERERS, answerMarket, discover, findPlaces, findersFor, fitOf, independents, type MarketAi, type SourceContext } from "@potluck/sources";
 import { serve } from "./serve";
 import { osStore, findKey, readSecret, checkKey, checkProvider, envName, type KeyStore } from "./keys";
 import { AI_KINDS, providerFor, rewriteDrafts } from "./ai";
@@ -22,7 +22,7 @@ const HELP = `potluck ${VERSION}
 
   serve                  run the app here, with the helper for more sources
   find <type>            find local businesses     --near town [--miles 25] [-o out.csv]
-  market <who, where>    market size and channels
+  market <who, where>    market size and channels   [--ai groq]
   packs                  list packs
   score <file>           rank companies             [--pack id] [-o out.csv]
   draft <file>           draft emails, never sent   [--ai provider] [--eml dir]
@@ -171,17 +171,28 @@ export async function main(argv = process.argv.slice(2), deps: Deps = {}) {
     case "market": {
       const text = files.join(" ");
       if (!text) throw new Error('Usage: potluck market "pet owners in New England"');
-      const q = parseMarket(text), base = await fetchBase(q, web), share = shareFor(q);
-      const total = base.rows.reduce((n, r) => n + r.value, 0);
-      const unit = q.country ? "people" : q.category ? q.category.label.toLowerCase() : q.segment?.unit ?? "households";
-      const size = share && sizeMarket(base.rows, share);
+      let ai: MarketAi | null = null;
+      if (v.ai) {
+        const { provider } = await providerFor(aiOpts());
+        process.stderr.write(`Asking ${provider.label}\n`);
+        ai = {
+          quick: async (p) => ({ text: provider.quick ? await provider.quick(p) : await provider.complete({ ...p, model: v.model }) }),
+          ...(provider.search ? { search: (p, o) => provider.search!({ ...p, signal: o?.signal }) } : {}),
+        };
+      }
+      const a = await answerMarket(text, ai, web, () => {}), { q, base, share, found } = a;
+      const unit = unitOf(q), area = base.area ?? q.label, total = base.rows.reduce((n, r) => n + r.value, 0);
+      const size = share && sizeMarket(base.rows, share), p = (n: number) => `${Number((n * 100).toPrecision(3))}%`;
       return out([
-        size ? `${roundCount(size.low)}${roundCount(size.low) === roundCount(size.high) ? "" : ` to ${roundCount(size.high)}`} ${unit} in ${base.area ?? q.label}` : `No published share for this group. Base: ${roundCount(total)} ${unit} in ${base.area ?? q.label}`,
-        `  Base: ${total.toLocaleString("en-US")} (${base.source}, ${base.year})`,
-        ...(share && q.segment?.share ? [`  Share: ${Math.round(share.low * 1000) / 10}% to ${Math.round(share.high * 1000) / 10}% (${q.segment.share.sources.map((s) => `${s.label} ${s.year}`).join("; ")})`] : []),
+        size ? `${roundCount(size.low)}${roundCount(size.low) === roundCount(size.high) ? "" : ` to ${roundCount(size.high)}`} ${unit} in ${area}` : `${roundCount(total)} ${totalUnit(q)} in total in ${area}. ${a.issue ? `AI: ${a.issue}` : "Add --ai groq to size this group"}`,
+        `  Base: ${total.toLocaleString("en-US")} (${base.source}${base.year ? `, ${base.year}` : ""})`,
+        ...(share && (a.from !== "source" || q.segment?.share) ? [`  Share: ${p(share.low)}${share.low === share.high ? "" : ` to ${p(share.high)}`} (${a.from === "source" ? q.segment!.share!.sources.map((s) => `${s.label} ${s.year}`).join("; ") : found?.source ? `${found.source.label}: ${found.source.url}` : "AI guess"})`] : []),
+        ...(found?.why ? [`  ${found.why}`] : []),
+        ...(found?.broad ? ["  At most: the figure covers a wider group"] : []),
         ...(base.assumed ? ["  Estimate: filters were combined as if unrelated"] : []),
-        ...base.ignored.map((k) => `  Not counted: ${k}`),
-        "", "Reach them", ...channelsFor(q).map((c, i) => `  ${i + 1}. ${c.name}: ${c.first}`), "",
+        ...(q.loose ? [`  Not counted: "${q.loose}"`] : []),
+        ...base.ignored.filter((k) => k.includes(" ") || q[k as "age"]).map((k) => `  Not counted: ${k}`), "",
+        ...(a.tips.length ? ["Reach them", ...a.tips.map((c, i) => `  ${i + 1}. ${c.name}: ${c.first}${c.url ? `\n     ${c.url}` : ""}`), ""] : []),
       ].join("\n"), v.out);
     }
     case "packs": {

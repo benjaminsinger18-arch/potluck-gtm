@@ -15,6 +15,8 @@ let seq = 0;
 let installed = false;
 
 export function setAllowedHosts(hosts: string[]) { allowed = new Set(hosts.map((h) => h.toLowerCase())); }
+/** Lets one more host through until the list is next set, so a key can be tested before it is saved. */
+export function allowHost(h: string) { allowed.add(h.toLowerCase()); }
 export function getAllowedHosts() { return [...allowed]; }
 export function onEgress(l: Listener) { listeners.add(l); l([...events]); return () => { listeners.delete(l); }; }
 export function clearEgress() { events.length = 0; emit(); }

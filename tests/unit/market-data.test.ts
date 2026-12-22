@@ -30,6 +30,7 @@ describe("market base", () => {
   });
   it.each([["households in Ohio", 1000], ["homeowners in Ohio", 600], ["renters in Ohio", 400], ["women over 50 in Ohio", 24], ["adults in Ohio", 131], ["veterans in Ohio", 33], ["remote workers in Ohio", 10], ["dentists in Ohio", 42], ["high-income households in Ohio", 200]])("%s = %i", async (t, n) => expect(total(await base(t))).toBe(n));
   it("uses the industry code for businesses", async () => { const b = await base("dentists in Ohio"); expect(b.urls[0]!.searchParams.get("include")).toContain("Industry:621210"); });
+  it("counts every business once, not once per industry level", async () => { const b = await base("small businesses in Ohio"); expect(b.urls[0]!.searchParams.get("include")).toContain("Industry:11,21,22,23,31-33,42"); });
   it("multiplies income and ownership, and says it assumed", async () => { const b = await base("homeowners over $100k in Ohio"); expect([total(b), b.assumed]).toEqual([240, true]); });
   it("reads an income without the dollar sign, but not a race", () => {
     expect(parseMarket("households over 250k in Ohio").income).toEqual({ min: 250_000 });
@@ -41,7 +42,7 @@ describe("market base", () => {
     expect((await base("gym members over 50 in Ohio")).assumed).toBe(true);
     expect((await base("pet owners over 50 in Ohio")).ignored).toEqual(["age"]);
   });
-  it("an unknown segment still gets a base, but no share", async () => { expect(total(await base("xyzzy lovers in Ohio"))).toBe(1000); expect(shareFor(parseMarket("xyzzy lovers in Ohio"))).toBeUndefined(); });
+  it("an unknown segment still gets a base, but no share", async () => { expect(total(await base("xyzzy lovers in Ohio"))).toBe(131); expect(shareFor(parseMarket("xyzzy lovers in Ohio"))).toBeUndefined(); });
   it("other countries: population only, never a US share", async () => {
     const f = fake((h, u) => (h === "api.worldbank.org" ? (u.pathname.endsWith("/country") ? [{}, [{ id: "FRA", name: "France" }]] : [{}, [{ value: null, date: "2026" }, { value: 68, date: "2025" }]]) : []));
     const b = await fetchBase(parseMarket("pet owners in France"), f.ctx);

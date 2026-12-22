@@ -44,6 +44,27 @@ type Nom = { osm_type: string; osm_id: number; address?: Record<string, string>;
 
 const streetOf = (a: Record<string, string>) => ({ street: [a.house_number, a.road].filter(Boolean).join(" "), city: a.city ?? a.town ?? a.village, zip: a.postcode });
 
+/** Named places of a few kinds, nearest first, taken in turn so one kind doesn't fill the list. */
+export async function nearby(tags: string[], c: { lat: number; lon: number }, max: number, ctx: SourceContext): Promise<{ tag: string; t: Target }[]> {
+  let down = 0;
+  let lists = await Promise.all(tags.map((tag) => circle(tag, { ...c, km: 30 }, withRetry(ctx, [800])).then((l) => l.map(fromPhoton).filter((t): t is Target => !!t && t.name.length > 2), () => { down++; return [] as Target[]; })));
+  if (down === tags.length && !ctx.signal?.aborted) lists = await overpassNear(tags, c, ctx).catch(() => lists);
+  const out: { tag: string; t: Target }[] = [], names = new Set<string>();
+  for (let i = 0; i < 6 && out.length < max; i++) lists.forEach((l, k) => { const t = l[i]; if (t && out.length < max && !names.has(t.name.toLowerCase())) { names.add(t.name.toLowerCase()); out.push({ tag: tags[k]!, t }); } });
+  const full = new Map((await addDetails(out.map((x) => x.t), ctx)).map((t) => [t.id, t]));
+  return out.map((x) => ({ ...x, t: full.get(x.t.id) ?? x.t }));
+}
+
+/** The same places from Overpass, for when Photon is down. One call for all kinds. It is often busy, hence the retries. */
+async function overpassNear(tags: string[], c: { lat: number; lon: number }, ctx: SourceContext): Promise<Target[][]> {
+  const at = `around:30000,${c.lat.toFixed(4)},${c.lon.toFixed(4)}`;
+  const q = `[out:json][timeout:12];(${tags.map((t) => { const [k, v] = t.split(":"); return `nwr["${k}"="${v}"]["name"](${at});`; }).join("")});out tags center 200;`;
+  const j = (await cachedJson(withRetry(ctx, [1500, 3000], 13_000), `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`)) as Over | null;
+  const far = (e: { lat?: number; lon?: number; center?: { lat: number; lon: number } }) => { const p = e.center ?? e; return ((p.lat ?? 0) - c.lat) ** 2 + (((p.lon ?? 0) - c.lon) * Math.cos((c.lat * Math.PI) / 180)) ** 2; };
+  const all = [...(j?.elements ?? [])].sort((a, b) => far(a) - far(b));
+  return tags.map((t) => { const [k, v] = t.split(":"); return all.filter((e) => e.tags?.[k!] === v && (e.tags?.name?.length ?? 0) > 2).map((e): Target => ({ id: `${e.type[0]!.toUpperCase()}${e.id}`, name: e.tags!.name!, sources: ["overpass"] })); });
+}
+
 /** Phone, website, chain and full address for up to 50 places per call. Failure only means those stay empty. */
 async function addDetails(list: Target[], ctx: SourceContext): Promise<Target[]> {
   const slow = withRetry(politely(ctx));

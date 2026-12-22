@@ -130,23 +130,33 @@ Switching packs later replaces the scoring rules and templates; your accounts st
 
 ![Market](img/market.png)
 
-Type customers and a place in one line, then press **Size it**. Examples: `pet owners in New England`, `homeowners over $100k in Ohio`, `women over 50 in Texas`, `dentists in Ohio`, `runners near Boston, MA`. With no place, it sizes the whole US.
+Type customers and a place in your own words, then press **Size it**. Examples: `guitar players in houston tx`, `moms with toddlers in brooklyn`, `wedding photographers london uk`, `tesla owners bay area`, `dentists in Ohio`. With no place, it sizes the whole US.
+
+**Connect a free AI** to size any group. Press **Get a free Groq key** (no card), paste it, press **Connect**. Any other provider from [AI](#ai-providers) works too, but only Groq searches the web here. Without an AI, Market still counts the place, and sizes the groups it has published surveys for (pet owners, renters, runners and so on).
+
+**What happens with an AI**
+1. It reads your sentence: who, where, ages, income. Potluck checks each part, so a made-up place or group is dropped.
+2. An answer shows within seconds: a real count for the place × the AI's first estimate, plus ways to reach the group.
+3. **Checking the web**: Groq looks for a published figure, and for clubs, shops and events in the area. A figure is used only if it is on a page it opened, and a place is listed only if it was on one.
+
+Groq's free plan covers roughly 10 to 20 web checks a day. After that, step 2 still works. Answers are kept for a day, so asking again costs nothing.
 
 **How the number is made:** a count × a share.
 
-- **The count** comes from the US Census. Households and people use the American Community Survey (5-year, 2024). Businesses use County Business Patterns (2022), which counts places with employees, so solo businesses without staff are missing. A town is sized by its county, and the label shows which one. If the county can't be matched, the state is used.
-- **The share** comes from published national surveys, linked next to it. Two surveys that disagree give a range. The same share is used everywhere, so local differences aren't captured. Type your own numbers to change it.
-- **Counted directly:** homeowners, renters, age groups, veterans, people working from home and business types need no survey share.
+- **The count** comes from the US Census. Households and people use the American Community Survey (5-year, 2024). Businesses use County Business Patterns (2022), which counts places with employees, so solo businesses without staff are missing. A town is sized by its county, and the label shows which one. A metro area adds up its counties. If no county can be matched, the state is used.
+- **The share** comes from published national surveys, a page found on the web, or the AI's estimate. The first two are linked next to it. Two surveys that disagree give a range. The same share is used everywhere, so local differences aren't captured. Type your own numbers to change it.
+- **Counted directly:** homeowners, renters, age groups, veterans, people working from home and business types need no share.
 
 **Marks**
-- **Estimate**: built from a survey share. **Your estimate**: you changed the share. **AI guess**: your AI picked it.
+- **AI guess**: no published figure was found, so treat it as a rough size. **Estimate**: built from a survey share. **Your estimate**: you changed the share.
+- **At most**: the figure found covers a wider group than yours.
+- **"..." not counted**: words the count leaves out. Connect an AI to include them.
 - **Assumed unrelated**: two filters (such as income and owning a home) were multiplied as if one doesn't affect the other. In real life they often do.
 - **Age not counted** (or income, sex): the filter couldn't be applied, so the size ignores it. The Census groups all incomes from $200,000 up, so a higher cutoff counts everyone from there.
-- **?**: no published share was found. The count still shows. Type a share, or press **Guess** if an AI is set up.
 
-**Other countries** show total population (World Bank) and no share, because the surveys only cover the US.
+**Other countries** use the population of the country (World Bank) or of the city or region (Wikidata). There is no free count of businesses there, so the AI estimates that number.
 
-**Reach them** lists three ways to reach this group, each with a first step. They come from rules built into Potluck, matched to the type of customer. **Tailor** has your AI rewrite the first steps.
+**Reach them** lists places and people this group already goes to, each with a first step. Linked names are real places, found on the web or on OpenStreetMap. Check opening times before you go.
 
 **Find targets** opens [Find](#find) with a business type that serves this market. **Copy** and **Download** give you the result with every source.
 
@@ -349,7 +359,8 @@ AI is optional. With **No AI**, drafts still work: you edit them by hand.
 | Copy-paste | Free (use any free chat app) | Only what you paste yourself |
 | Ollama / LM Studio | Free, runs on your computer | Your computer |
 | Google Gemini | Free tier available | Google |
-| OpenRouter, Groq | Some free models | That provider |
+| Groq | Free key, no card. Searches the web for [Market](#market) | Groq |
+| OpenRouter | Some free models | OpenRouter |
 | Mistral, Anthropic Claude, OpenAI | Paid per use | That provider |
 | Any OpenAI-compatible URL | Depends | Your URL (custom hosts need `serve --allow host`) |
 
@@ -430,8 +441,9 @@ Asks every free source that fits, then writes one CSV, best fit first. See [Find
 ### `market`
 ```sh
 potluck market "pet owners in New England" [-o market.txt]
+POTLUCK_GROQ_KEY=... potluck market "guitar players in houston tx" --ai groq
 ```
-Prints the size, its sources and three ways to reach the group. See [Market](#market).
+Prints the size, its sources and ways to reach the group. Add `--ai groq` to size any group. See [Market](#market).
 
 ### `packs`
 Lists every pack with its id. Use the id with `--pack`.

@@ -1,5 +1,6 @@
 import { createProvider, type PromptPack } from "@potluck/ai";
 import { shield, unshield } from "@potluck/core";
+import type { MarketAi } from "@potluck/sources";
 import type { Workspace } from "./workspace";
 import { withFeature } from "./egress";
 
@@ -19,6 +20,18 @@ export async function runPrompt(ws: Workspace, p: PromptPack, ctx: { names?: str
   let acc = "";
   const out = await withFeature(`ai:${ws.ai.kind}`, () => provider.complete({ ...req, model: ws.ai.model, onText: (t) => { acc += t; onText?.(useShield ? unshield(acc, map) : acc); } }));
   return useShield ? unshield(out, map) : out;
+}
+
+/** The AI behind Market: a quick call that reads the sentence, and web search when the provider has it. */
+export function marketAi(ws: Workspace, signal?: AbortSignal): MarketAi {
+  const provider = createProvider(ws.ai);
+  if (!provider) throw new Error("No AI provider is set");
+  const req = (p: PromptPack) => ({ system: p.system, messages: p.messages.map((m) => ({ ...m, content: ws.piiShield && !provider.local ? shield(m.content, {}).text : m.content })), signal });
+  const tag = `ai:${ws.ai.kind}`;
+  return {
+    quick: async (p) => ({ text: await withFeature(tag, () => (provider.quick ? provider.quick(req(p)) : provider.complete({ ...req(p), model: ws.ai.model }))) }),
+    ...(provider.search ? { search: (p: PromptPack, o?: { signal?: AbortSignal }) => withFeature(tag, () => provider.search!({ ...req(p), signal: o?.signal ?? signal })) } : {}),
+  };
 }
 
 /** What will leave the device, for the preview. */

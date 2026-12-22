@@ -1,4 +1,4 @@
-import { stateByName } from "@potluck/core";
+import { stateByCode, stateByName } from "@potluck/core";
 import type { SourceContext } from "../types";
 import { cachedJson } from "../types";
 import type { Place } from "./types";
@@ -43,7 +43,9 @@ async function photonPlaces(q: string, ctx: SourceContext): Promise<Found[]> {
 
 type NomPlace = { lat: string; lon: string; name: string; category: string; addresstype: string; address?: Record<string, string> };
 async function nominatimPlaces(q: string, ctx: SourceContext): Promise<Found[]> {
-  const rows = (await cachedJson(ctx, `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&limit=10&format=jsonv2&addressdetails=1&accept-language=en`)) as NomPlace[] | null;
+  // "houston tx" is also the name of bus stops, so spell the state out and ask for places only.
+  const full = q.replace(/[,\s]+([a-z]{2})$/i, (m, c: string) => { const st = stateByCode(c); return st ? `, ${st.name}` : m; });
+  const rows = (await cachedJson(ctx, `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(full)}&layer=address&limit=10&format=jsonv2&addressdetails=1&accept-language=en`)) as NomPlace[] | null;
   if (!Array.isArray(rows)) throw new Error("Unexpected answer");
   return rows.filter((r) => r.category === "place" || r.category === "boundary").map((r) => {
     const a = r.address ?? {}, us = a.country_code === "us", zip = r.addresstype === "postcode";

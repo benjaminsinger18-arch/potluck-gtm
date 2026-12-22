@@ -136,3 +136,45 @@ test("market: size, edit the share, copy, hand over to Find", async ({ page }) =
   await expect(page).toHaveURL(/#\/find/);
   await expect(page.getByLabel("Business")).not.toHaveValue("");
 });
+
+test("market: any wording with a free AI, web search upgrades the first answer", async ({ page }) => {
+  await open(page, "market");
+  let release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  const chat = (content: unknown, tools?: unknown) => ({ choices: [{ message: { content: JSON.stringify(content), ...(tools ? { executed_tools: tools } : {}) } }] });
+  await page.route((u) => u.hostname !== "127.0.0.1", async (r) => {
+    const u = new URL(r.request().url());
+    const cube = u.searchParams.get("cube");
+    if (cube === "acs_yg_total_population_5") return json(r, { data: [{ "County ID": "05000US48201", County: "Harris County, TX", Population: 1_000_000 }] });
+    if (cube === "pums_5") return json(r, { data: [{ State: "Texas", "State ID": "04000US48", Age: 30, "Total Population": 100 }] });
+    if (u.hostname !== "api.groq.com") return r.abort();
+    if (u.pathname.endsWith("/models")) return json(r, { data: [{ id: "openai/gpt-oss-120b" }] });
+    const body = r.request().postDataJSON() as { tools?: unknown; messages: { content: string }[] };
+    if (body.tools) {
+      await held;
+      const list = body.messages.some((m) => m.content.startsWith("Find where"));
+      if (!list) return r.fulfill({ status: 429, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ error: { message: "Rate limit reached on tokens per day (TPD). Please try again in 2h30m0s." } }) });
+      return json(r, chat([{ name: "Guitar Houston", why: "Monthly meetings", first: "Offer to sponsor open mic on March 6", url: "https://guitarhouston.example/" }], [{ type: "browser_search", output: "Guitar Houston meets monthly https://guitarhouston.example/" }]));
+    }
+    if (body.messages.at(-1)!.content.includes("asdf")) return json(r, chat({ who: "" }));
+    return json(r, chat({ who: "guitar players", of: "people", extra: "play guitar", where: { type: "counties", label: "Houston", counties: ["Harris, TX"], city: "Houston, TX" }, share: [6, 8], ways: [{ name: "Guitar teachers", why: "Trusted", first: "Offer their students a deal" }] }));
+  });
+  await page.getByLabel("Customers and place").fill("houston folks who shred guitar");
+  await page.getByRole("button", { name: "Size it" }).click();
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await page.getByLabel("Groq key").fill("gsk_test_only");
+  await page.getByRole("button", { name: "Connect" }).click();
+  const size = page.getByTestId("market-size");
+  await expect(size).toHaveText(/60,000 – 80,000/, { timeout: 15_000 });
+  await expect(page.getByText("AI guess")).toBeVisible();
+  await expect(page.getByText("Guitar teachers")).toBeVisible();
+  await expect(page.getByText("Checking the web")).toBeVisible();
+  release();
+  await expect(page.getByRole("link", { name: /Guitar Houston/ })).toHaveAttribute("href", "https://guitarhouston.example/");
+  await expect(page.getByText("Offer to sponsor open mic", { exact: true })).toBeVisible();
+  await expect(page.getByText("Checking the web")).toBeHidden({ timeout: 15_000 }); // the map lookup retries first
+  await expect(size).toHaveText(/60,000 – 80,000/);
+  await page.getByLabel("Customers and place").fill("asdfghjkl");
+  await page.getByRole("button", { name: "Size it" }).click();
+  await expect(page.getByRole("alert")).toContainText("Who are they?");
+});

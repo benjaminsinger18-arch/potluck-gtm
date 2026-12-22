@@ -29,7 +29,7 @@ Plus packs for 13 industries you might sell to. More in the [guide's About secti
 
 | | |
 |:---|:---|
-| **Size a market** | "Pet owners in New England": how many, from which sources, and three ways to reach them. [Market](docs/guide.md#market) |
+| **Size a market** | "Guitar players in Houston", in any wording: how many, from which sources, and where to reach them. [Market](docs/guide.md#market) |
 | **Find** | Local businesses by type and town, from free public sources. [Find](docs/guide.md#find) |
 | **Rank** | Score companies with rules that fit your world and sort them into groups A, B and C. [Ranking](docs/guide.md#ranking) |
 | **Spot** | Pull free public signals (hiring, tech stack, launches) and see what changed. [Changes](docs/guide.md#changes) |
