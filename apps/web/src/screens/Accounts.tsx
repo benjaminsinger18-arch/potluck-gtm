@@ -358,14 +358,16 @@ export function Accounts() {
   const selected = sel ? scored.find((s) => s.account.id === sel) : undefined;
   const has = ws.accounts.length > 0;
 
+  const filtered = sorted.length !== scored.length;
   const exportCsv = () => {
     // Same shape the importer reads: fields as columns, lists joined with "; ", computed columns prefixed so import skips them.
     const keys = [...new Set(ws.accounts.flatMap((a) => Object.keys(a.fields)).filter((k) => !k.startsWith("_src_") && !["name", "domain"].includes(k.toLowerCase())))].sort();
     const listKeys = [...new Set(ws.accounts.flatMap((a) => Object.keys(a.lists ?? {})))].filter((k) => !keys.includes(k)).sort();
     const computed = ["tier", "score", "blend", "why"].map((k) => COMPUTED_PREFIX + k);
-    const out = [["name", "domain", ...keys, ...listKeys, ...computed], ...scored.map((s) => [s.account.name, s.account.domain ?? "", ...keys.map((k) => s.account.fields[k] ?? ""), ...listKeys.map((k) => (s.account.lists?.[k] ?? []).join("; ")), s.tier, s.score, s.blend ?? "", s.why.join("; ")])];
+    // Export what's on screen: the open tab, search and sort.
+    const out = [["name", "domain", ...keys, ...listKeys, ...computed], ...sorted.map((s) => [s.account.name, s.account.domain ?? "", ...keys.map((k) => s.account.fields[k] ?? ""), ...listKeys.map((k) => (s.account.lists?.[k] ?? []).join("; ")), s.tier, s.score, s.blend ?? "", s.why.join("; ")])];
     download(`potluck-companies-${today()}.csv`, toCsv(out), "text/csv");
-    toast(`Exported ${scored.length}`);
+    toast(`Exported ${sorted.length}`);
   };
 
   const clearAll = () => {
@@ -386,7 +388,7 @@ export function Accounts() {
       <SectionTitle title="Companies" doc="companies" sub={has ? `${ws.accounts.length.toLocaleString()} total, ${n("A")} in A` : undefined}
         right={has && <div className="flex flex-wrap gap-2">
           <ShimmerButton variant="ghost" onClick={() => setImp(true)}><Upload size={16} /> Add</ShimmerButton>
-          <ShimmerButton variant="ghost" onClick={exportCsv} aria-label="Export CSV" title="Export CSV"><Download size={16} /><span className="hidden sm:inline">Export</span></ShimmerButton>
+          <ShimmerButton variant="ghost" onClick={exportCsv} disabled={!sorted.length} aria-label={filtered ? `Export ${sorted.length} shown as CSV` : "Export CSV"} title={filtered ? `Export the ${sorted.length} shown` : "Export CSV"}><Download size={16} /><span className="hidden sm:inline">{filtered ? `Export ${sorted.length}` : "Export"}</span></ShimmerButton>
           <ShimmerButton variant="rind" onClick={() => setEnr(true)}><Radar size={16} /> Find info</ShimmerButton>
         </div>} />
       {!has ? (

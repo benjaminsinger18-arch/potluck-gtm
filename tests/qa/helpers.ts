@@ -1,7 +1,8 @@
+import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
 import { TEST_PASSPHRASE } from "../e2e/fixtures";
 
-export const FIX = new URL("./fixtures/", import.meta.url).pathname;
+export const FIX = fileURLToPath(new URL("./fixtures/", import.meta.url));
 
 /** Collects page errors, console errors and any request that leaves the app's origin. */
 export function guard(page: Page, origin: string) {

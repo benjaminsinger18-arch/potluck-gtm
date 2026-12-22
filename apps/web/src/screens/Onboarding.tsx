@@ -10,6 +10,7 @@ import { go } from "@/lib/router";
 import { cn, today } from "@/lib/utils";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { Field, InfoLink, Input, Switch, Textarea, onRadioKeys, radioTabIndex } from "@/components/ui";
+import { hintsFor } from "@/lib/hints";
 
 const SETUP_AI = PRESETS.filter((p) => ["none", "copy", "ollama", "anthropic", "openai", "gemini"].includes(p.kind));
 
@@ -93,13 +94,14 @@ export function Onboarding() {
       ...w, onboarded: true,
       // First run on the pre-picked pack: pickPack never ran, so turn on that pack's sources here.
       sources: !w.onboarded && !w.sources.length ? packSources(w.packId) : w.sources,
-      accounts: addDemo ? demoAccounts() : w.accounts,
+      accounts: addDemo ? demoAccounts(w.packId) : w.accounts,
       log: [...w.log, { at: today(), kind: "decision", text: `Workspace set up with the "${getPack(w.packId).name}" pack` }, ...(addDemo ? [{ at: today(), kind: "note" as const, text: "Loaded demo companies" }] : [])],
     }));
     if (!reduce) confetti({ particleCount: 140, spread: 90, origin: { y: 0.6 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"], disableForReducedMotion: true });
     go("dashboard");
   };
 
+  const h = hintsFor(ws.packId);
   const body: Record<(typeof STEPS)[number]["id"], ReactNode> = {
     pack: (
       <div className="space-y-6">
@@ -124,23 +126,23 @@ export function Onboarding() {
     ),
     sell: (
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Company">{(id) => <Input id={id} value={ws.profile.company} onChange={(e) => setProfile("company", e.target.value)} placeholder="Acme Inc." autoComplete="organization" />}</Field>
-        <Field label="Product">{(id) => <Input id={id} value={ws.profile.product} onChange={(e) => setProfile("product", e.target.value)} placeholder="Acme Flow" />}</Field>
-        <Field label="What it does" className="md:col-span-2">{(id) => <Input id={id} value={ws.profile.valueProp} onChange={(e) => setProfile("valueProp", e.target.value)} placeholder="closes month-end in 3 days, not 10" />}</Field>
+        <Field label="Company">{(id) => <Input id={id} value={ws.profile.company} onChange={(e) => setProfile("company", e.target.value)} placeholder={h.company} autoComplete="organization" />}</Field>
+        <Field label="Product">{(id) => <Input id={id} value={ws.profile.product} onChange={(e) => setProfile("product", e.target.value)} placeholder={h.product} />}</Field>
+        <Field label="What it does" className="md:col-span-2">{(id) => <Input id={id} value={ws.profile.valueProp} onChange={(e) => setProfile("valueProp", e.target.value)} placeholder={h.valueProp} />}</Field>
         <More>
-          <Field label="Problem it solves" className="md:col-span-2">{(id) => <Textarea id={id} value={ws.icp.pain ?? ""} onChange={(e) => setIcp("pain", e.target.value)} placeholder="Finance teams buried in spreadsheets at close" />}</Field>
+          <Field label="Problem it solves" className="md:col-span-2">{(id) => <Textarea id={id} value={ws.icp.pain ?? ""} onChange={(e) => setIcp("pain", e.target.value)} placeholder={h.pain} />}</Field>
         </More>
       </div>
     ),
     buy: (
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Buyer">{(id) => <Input id={id} value={ws.icp.buyer ?? ""} onChange={(e) => setIcp("buyer", e.target.value)} placeholder="VP Finance, Controller" />}</Field>
-        <Field label="Company size">{(id) => <Input id={id} value={ws.icp.size ?? ""} onChange={(e) => setIcp("size", e.target.value)} placeholder="50–1000 people" />}</Field>
-        <Field label="Buys now when" className="md:col-span-2">{(id) => <Input id={id} value={ws.icp.triggers ?? ""} onChange={(e) => setIcp("triggers", e.target.value)} placeholder="New CFO, switching ERP, hiring a controller" />}</Field>
+        <Field label="Buyer">{(id) => <Input id={id} value={ws.icp.buyer ?? ""} onChange={(e) => setIcp("buyer", e.target.value)} placeholder={h.buyer} />}</Field>
+        <Field label="Company size">{(id) => <Input id={id} value={ws.icp.size ?? ""} onChange={(e) => setIcp("size", e.target.value)} placeholder={h.size} />}</Field>
+        <Field label="Buys now when" className="md:col-span-2">{(id) => <Input id={id} value={ws.icp.triggers ?? ""} onChange={(e) => setIcp("triggers", e.target.value)} placeholder={h.triggers} />}</Field>
         <More>
-          <Field label="Daily user">{(id) => <Input id={id} value={ws.icp.user ?? ""} onChange={(e) => setIcp("user", e.target.value)} placeholder="Accountants, FP&A" />}</Field>
-          <Field label="Regions">{(id) => <Input id={id} value={ws.icp.regions ?? ""} onChange={(e) => setIcp("regions", e.target.value)} placeholder="US, Canada" />}</Field>
-          <Field label="Bad fit" className="md:col-span-2">{(id) => <Input id={id} value={ws.icp.disqualifiers ?? ""} onChange={(e) => setIcp("disqualifiers", e.target.value)} placeholder="Under 10 people, agencies" />}</Field>
+          <Field label="Daily user">{(id) => <Input id={id} value={ws.icp.user ?? ""} onChange={(e) => setIcp("user", e.target.value)} placeholder={h.user} />}</Field>
+          <Field label="Regions">{(id) => <Input id={id} value={ws.icp.regions ?? ""} onChange={(e) => setIcp("regions", e.target.value)} placeholder={h.regions} />}</Field>
+          <Field label="Bad fit" className="md:col-span-2">{(id) => <Input id={id} value={ws.icp.disqualifiers ?? ""} onChange={(e) => setIcp("disqualifiers", e.target.value)} placeholder={h.disqualifiers} />}</Field>
         </More>
       </div>
     ),

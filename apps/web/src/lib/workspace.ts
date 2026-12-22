@@ -3,6 +3,7 @@ import {
   type ScoringConfig, type SenderProfile, type SignalEvent, type Template,
 } from "@potluck/core";
 import type { ProviderConfig } from "@potluck/ai";
+import { PACK_DEMOS } from "./demo-data";
 import { DEFAULT_FIT, type FitWeights, type Place } from "@potluck/sources";
 
 /** A saved Find search. `seen` holds the place ids already shown and `from` the sources that have answered, so a rerun marks only what is new. */
@@ -67,7 +68,10 @@ export function freshWorkspace(packId = "generic-b2b"): Workspace {
 }
 
 /** Demo data: fictional companies on reserved .example domains. No real customers or prospects. */
-export function demoAccounts(): Account[] {
+export function demoAccounts(packId?: string): Account[] {
+  // Each pack has its own demo set, so the picked field shows A, B and C at once.
+  const own = packId ? PACK_DEMOS[packId] : undefined;
+  if (own) return own.map((a) => ({ ...structuredClone(a), id: a.domain ?? a.name }));
   const rows: [string, number, string, string, string[], string[]][] = [
     ["Orbitline Logistics", 420, "logistics", "us", ["Senior Data Engineer", "RevOps Manager", "AE, Mid-Market"], ["Google Workspace", "HubSpot", "Atlassian"]],
     ["Pinecrest Analytics", 140, "software", "us", ["Platform Engineer", "SRE"], ["Google Workspace", "Slack", "Atlassian", "Okta"]],

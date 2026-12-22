@@ -20,6 +20,7 @@ import { Chip, HelperCommand, InfoLink, Input, Modal, SectionTitle, Select, Swit
 import type { DocId } from "@/lib/meta";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
+import { hintsFor } from "@/lib/hints";
 
 /** Other screens can open a section: sessionStorage.setItem(SETTINGS_SECTION, "profile") then go("settings"). */
 export const SETTINGS_SECTION = "potluck-settings-section";
@@ -79,6 +80,7 @@ function ConfirmButton({ onConfirm, children, armed = "Sure?", disabled }: { onC
 function ProfileSection() {
   const { ws, update } = useWs();
   const set = <K extends keyof SenderProfile>(k: K, v: SenderProfile[K]) => update((w) => ({ ...w, profile: { ...w.profile, [k]: v } }));
+  const h = hintsFor(ws.packId);
   const field = (k: "company" | "product" | "senderName" | "postalAddress" | "valueProp" | "optOutLine", label: string, placeholder: string, wide?: boolean, req?: boolean) => (
     <div className={cn("relative min-w-0", wide && "sm:col-span-2")}>
       <label className="block">
@@ -92,9 +94,9 @@ function ProfileSection() {
     <Panel title="Profile" doc="settings" icon={<UserRound size={18} className="text-rind" />}
       right={<button onClick={() => go("onboarding")} className="inline-flex items-center gap-1.5 text-xs font-semibold text-mute hover:text-rind"><Wand2 size={13} /> Re-run setup</button>}>
       <div className="grid gap-4 py-4 sm:grid-cols-2">
-        {field("company", "Company", "Acme Inc.")}
-        {field("product", "Product", "Acme Flow", false, true)}
-        {field("valueProp", "What it does", "closes month-end in 3 days, not 10", true)}
+        {field("company", "Company", h.company)}
+        {field("product", "Product", h.product, false, true)}
+        {field("valueProp", "What it does", h.valueProp, true)}
         {field("senderName", "Your name", "Sam Rivera")}
         {field("postalAddress", "Postal address", "123 Main St, Austin, TX 78701", false, true)}
         {field("optOutLine", "Opt-out line", "Not relevant? Reply 'no' and I won't follow up.", true)}

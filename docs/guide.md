@@ -108,7 +108,7 @@ The setup wizard runs after you create a vault. You can run it again from the co
 3. **Buyer:** the role you reach out to and the trigger that makes them ready.
 4. **AI:** pick an AI provider, or none. You can change this any time in Settings.
 5. **You:** your name, your postal address (required by CAN-SPAM in the US), the opt-out line, and whether you email people in the EU or UK (adds a lawful-basis check to every draft).
-   On the same step you can load demo data (made-up companies on `.example` domains) to try everything right away.
+   On the same step you can load demo data (made-up companies on `.example` domains) to try everything right away. Each field has its own demo set, ranked into groups A, B and C.
 
 | Product | Buyer |
 |:---:|:---:|
@@ -197,7 +197,7 @@ Federal contractors, Health providers and Nonprofits search the town only, whate
 
 ![One company opened](img/company.png)
 
-**Export** gives you a CSV with tier, score and reasons. Cells that start with `=`, `+`, `-` or `@` are escaped so spreadsheets can't run them as formulas.
+**Export** gives you a CSV with tier, score and reasons for the companies on screen: the open group tab, search and sort. Clear them to export everything. Cells that start with `=`, `+`, `-` or `@` are escaped so spreadsheets can't run them as formulas.
 
 ## Free data sources (Find info)
 
