@@ -20,7 +20,25 @@ export interface FoundPlace { name: string; why: string; first: string; url?: st
 export function readJson(t: string): unknown {
   const m = t.match(/[[{][\s\S]*[\]}]/);
   if (!m) return null;
-  try { return JSON.parse(m[0]); } catch { return null; }
+  try { return JSON.parse(m[0]); } catch { return salvage(m[0]); }
+}
+
+/** One slip near the end ("steps":"a","b"]) shouldn't cost the whole answer: keeps everything before it. */
+function salvage(t: string): unknown {
+  const cuts: string[] = [], open: string[] = [];
+  let quoted = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i]!;
+    if (quoted) { if (c === "\\") i++; else if (c === '"') quoted = false; continue; }
+    if (c === '"') quoted = true;
+    else if (c === "{" || c === "[") open.unshift(c === "{" ? "}" : "]");
+    else if (c === "}" || c === "]") { if (open.shift() !== c) break; }
+    // Never inside a list of numbers: half a range is a wrong range.
+    else if (c === "," && open.length && !(open[0] === "]" && /\d/.test(t[i - 1]!))) cuts.push(t.slice(0, i) + open.join(""));
+  }
+  if (!quoted) cuts.push(t + open.join(""));
+  for (const x of cuts.reverse()) try { return JSON.parse(x); } catch { /* cut earlier */ }
+  return null;
 }
 
 const line = (x: unknown, max: number) => (typeof x === "string" ? x.replace(/[\u3010\[][^\u3011\]]*\u2020[^\u3011\]]*[\u3011\]]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -86,7 +104,7 @@ share: start from "survey", then adjust for this place. Your honest estimate of 
 count: your honest estimate of how many fit in that place, as a number.
 ways: 3 ways to reach this very group on little money, best first. "name" is the kind of place, person or channel they already trust, specific to them ("Guitar teachers and lesson studios"), never an invented proper name and never general advice such as SEO, social media, Google Business Profile, flyers or "local partners". "why" 8 words at most. "first" one concrete step this week, 14 words at most, without statistics.
 The reader sells to this group and does not belong to it: every "first" and every step is something a seller does to get in front of them (ask to put up a flyer, sponsor a night, offer members a deal), never shopping, checking stock or joining as a customer. Give each kind 3 different steps, 12 words at most, that fit any one such place.
-kinds: up to 4 kinds of places this group visits far more than others do, most specific first, as real OpenStreetMap tags with one key and one value. Use [] when no such kind of place exists, as for most groups that meet online. Never cafes, restaurants, bars, parks, supermarkets or community centres.
+kinds: up to 3 kinds of places this group visits far more than others do, most specific first, as real OpenStreetMap tags with one key and one value. Use [] when no such kind of place exists, as for most groups that meet online. Never cafes, restaurants, bars, parks, supermarkets or community centres.
 SEGMENTS: ${segments.map((x) => `${x.id} (${x.label})`).join(", ")}
 BUSINESSES: ${businesses.map((x) => x.id).join(", ")}`,
     messages: [{ role: "user", content: text.slice(0, 200) }],

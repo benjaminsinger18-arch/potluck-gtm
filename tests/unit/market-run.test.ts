@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fromReading, parseMarket, shareFor, totalUnit, unitOf } from "@potluck/core";
-import { createProvider, findPlacesToReach, findShare, undated, type Ask } from "@potluck/ai";
+import { createProvider, findPlacesToReach, findShare, readJson, undated, type Ask } from "@potluck/ai";
 import { answerMarket, type MarketAnswer, type SourceContext } from "@potluck/sources";
 
 const read = (o: object, text = "x") => fromReading({ who: "guitar players", of: "people", extra: "play guitar", ...o }, text);
@@ -31,7 +31,7 @@ describe("an AI's reading is checked before it is used", () => {
     expect(fromReading({ who: "dentists", of: "businesses", business: "dentist" }, "x")!.q.category?.id).toBe("dentist");
   });
   it("drops bad ages, shares and kinds", () => {
-    const r = read({ ages: ["a", 9], share: [-5, 400], kinds: [{ tag: "shop=musical_instrument", steps: ["a"] }, { tag: "amenity:cafe", steps: ["a"] }, { tag: "x:y", steps: ["a"] }, { tag: "shop:music", steps: ["Visit a shop to check inventory"] }, { tag: "shop:books" }, 7] })!;
+    const r = read({ ages: ["a", 9], share: [-5, 400], kinds: [{ tag: "shop=musical_instrument", steps: ["a"] }, { tag: "amenity:cafe", steps: ["a"] }, { tag: "amenity:charging_station", steps: ["a"] }, { tag: "x:y", steps: ["a"] }, { tag: "shop:music", steps: ["Visit a shop to check inventory"] }, { tag: "shop:books" }, 7] })!;
     expect(r.q.age).toBeUndefined(); expect(r.guess).toBeUndefined();
     expect(r.kinds.map((k) => k.tag)).toEqual(["shop:musical_instrument"]);
     expect(read({ ages: [25, 40], income: 50000 }, "moms with toddlers")!.q).not.toHaveProperty("age");
@@ -47,6 +47,14 @@ it("without an AI, words it can't use are named", () => {
   expect(parseMarket("truck drivers in the south").states).toHaveLength(17);
   expect(totalUnit(parseMarket("coffee shops in Paris, France"))).toBe("people");
   for (const t of ["dentists in Ohio", "pet owners in new england area", "women over 50 in Texas"]) expect(parseMarket(t).loose, t).toBeUndefined();
+});
+
+it("keeps the good part of a broken reply", () => {
+  expect(readJson('{"who":"guitar players","share":[8,12],"kinds":[{"tag":"a","steps":["x, y"]},{"tag":"b","steps":"p","q"]}]}')).toMatchObject({ who: "guitar players", share: [8, 12], kinds: [{ tag: "a", steps: ["x, y"] }, { tag: "b" }] });
+  expect(readJson('{"who":"x","share":[1,2],"ways":[{"name":"cut o')).toEqual({ who: "x", share: [1, 2] });
+  expect(readJson('{"who":"x","share":[1,2"sex":""}')).toEqual({ who: "x" });
+  expect(readJson('Sure: {"who":"x","ways":[{"name":"a"},{"name":"b"}],"sur')).toMatchObject({ who: "x" });
+  expect(readJson("no json")).toBeNull();
 });
 
 describe("named places", () => {

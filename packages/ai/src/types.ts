@@ -16,7 +16,7 @@ export interface Provider {
   local: boolean;
   complete(req: CompleteRequest): Promise<string>;
   models(): Promise<string[]>;
-  /** Short, cheap questions, on whichever free model has room. Providers without it use `complete`. */
+  /** Short, cheap questions answered in JSON, on whichever free model has room. Providers without it use `complete`. */
   quick?(req: CompleteRequest): Promise<string>;
   /** Answers with web search. `pages` is the text of every page it opened. Only providers with free search have it. */
   search?(req: CompleteRequest): Promise<{ text: string; pages: string }>;

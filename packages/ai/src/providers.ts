@@ -131,6 +131,7 @@ export function openAICompatible(cfg: ProviderConfig): Provider {
 /** The Groq models that can search the web on the free tier. Each has its own allowance, so a busy one hands over to the other. */
 const GROQ_SEARCH = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"];
 /** Every free model has its own daily allowance, so a used-up one hands over to the next. */
+/** Qwen gets no JSON mode: there Groq refuses a reply with one slip in it, which readJson can still use. Its limit is 1,000 reply tokens a minute. */
 const GROQ_QUICK = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 /** When each is free again. Shared, so two searches at once take one model each. */
 const groqFree = GROQ_SEARCH.map(() => 0);
@@ -165,7 +166,7 @@ export function groq(cfg: ProviderConfig): Provider {
         for (const model of GROQ_QUICK) {
           const res = await call(`${url}/chat/completions`, {
             method: "POST", signal: within(20_000, req.signal), headers: { "content-type": "application/json", authorization: `Bearer ${cfg.apiKey ?? ""}` },
-            body: JSON.stringify({ model, reasoning_effort: model.startsWith("qwen") ? "none" : "low", temperature: 0.2, max_completion_tokens: 1800, messages: [...(req.system ? [{ role: "system", content: req.system }] : []), ...req.messages] }),
+            body: JSON.stringify({ model, reasoning_effort: model.startsWith("qwen") ? "none" : "low", temperature: 0.2, ...(model.startsWith("qwen") ? { max_completion_tokens: 900 } : { max_completion_tokens: 1800, response_format: { type: "json_object" } }), messages: [...(req.system ? [{ role: "system", content: req.system }] : []), ...req.messages] }),
           }, base.label, false).catch((e) => { if (req.signal?.aborted) throw e; slow = e; return null; });
           if (!res) continue;
           if (res.ok) { const t = (await res.json()).choices?.[0]?.message?.content; if (t) return String(t); continue; }

@@ -175,7 +175,7 @@ const OSM_KEYS = /^(?:shop|amenity|leisure|craft|club|healthcare):[a-z_]+$/;
 /** Steps that treat the reader as a customer. */
 export const SHOPPER = /^(?:shop|browse|buy|try out|take (?:a|lessons)|book (?:a|an) (?:\w+ )?(?:lesson|class|appointment)|schedule (?:a|an) (?:\w+ )?(?:lesson|class|repair|appointment)|join (?:a|the|their) (?:class|lesson|newsletter))\b|\b(?:check|compare|browse) (?:their |the )?(?:inventory|stock|prices|selection)\b/i;
 /** Places everybody goes to say nothing about a market. */
-const EVERYONE = /:(?:park|yes|bar|pub|nightclub|cafe|restaurant|fast_food|community_centre|supermarket|mall|toilets|parking|bench|attraction|hotel|convenience|fuel|bank|atm|pitch|playground|place_of_worship)$/;
+const EVERYONE = /:(?:park|yes|bar|pub|nightclub|charging_station|vending_machine|clothes|cafe|restaurant|fast_food|community_centre|supermarket|mall|toilets|parking|bench|attraction|hotel|convenience|fuel|bank|atm|pitch|playground|place_of_worship)$/;
 
 /**
  * Turns an AI's reading of the sentence into a query. Every value is checked against what Potluck knows; the rest is dropped.
