@@ -2,7 +2,7 @@ import { test, type Locator, type Page } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import gifenc from "gifenc";
 import { PNG } from "pngjs";
-import { TEST_PASSPHRASE } from "../e2e/fixtures";
+import { addSample, TEST_PASSPHRASE } from "../e2e/fixtures";
 
 const { GIFEncoder, quantize, applyPalette } = gifenc;
 const OUT = "docs/img";
@@ -102,7 +102,7 @@ async function type(page: Page, target: Locator, text: string) {
   await target.pressSequentially(text, { delay: 35 });
 }
 
-/** New vault with demo data, tour closed. */
+/** New vault with sample companies, tour closed. */
 async function ready(page: Page) {
   await page.goto("/");
   await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
@@ -113,6 +113,7 @@ async function ready(page: Page) {
   for (let i = 0; i < 10 && !(await start.isVisible()); i++) await page.getByRole("button", { name: /^Next/ }).click();
   await start.click();
   await page.getByRole("button", { name: "Close tour" }).click();
+  await addSample(page);
   await page.waitForTimeout(4000); // let the welcome confetti finish
 }
 
@@ -193,7 +194,7 @@ test("similar", async ({ page }) => {
   await page.waitForTimeout(1200);
   const rec = new Recorder(page);
   rec.start();
-  await type(page, page.getByLabel("Customer domains"), "copperleaf.example\nnorthwind.example\norbitline.example");
+  await type(page, page.getByLabel("Customer domains"), "copperleaf-co.example\nnorthwind-co.example\norbitline-co.example");
   await click(page, page.getByRole("button", { name: "Add", exact: true }));
   await page.waitForTimeout(600);
   await click(page, page.getByRole("button", { name: "Find similar" }));

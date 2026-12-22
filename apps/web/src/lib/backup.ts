@@ -1,3 +1,4 @@
+import { dropOldDemo } from "./old-demo";
 import { freshWorkspace, type Workspace } from "./workspace";
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -26,5 +27,5 @@ export function parseBackup(data: unknown): Workspace | null {
   if (typeof ws.ai.kind !== "string") return null;
   ws.searches = ws.searches.filter((s) => isObj(s) && typeof s.id === "string" && typeof s.what === "string" && typeof s.miles === "number" && Array.isArray(s.seen) && Array.isArray(s.from) && isObj(s.place) && typeof s.place.label === "string" && typeof s.place.lat === "number" && typeof s.place.lon === "number");
   if (Object.values(ws.fit).some((n) => typeof n !== "number" || !Number.isFinite(n))) ws.fit = base.fit;
-  return ws;
+  return dropOldDemo(ws);
 }

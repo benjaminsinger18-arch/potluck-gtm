@@ -1,5 +1,5 @@
 import { test, type Page } from "@playwright/test";
-import { TEST_PASSPHRASE } from "../e2e/fixtures";
+import { addSample, TEST_PASSPHRASE } from "../e2e/fixtures";
 
 const OUT = "docs/img";
 const ROUTES = ["dashboard", "accounts", "scoring", "lookalike", "signals", "playbook", "settings"] as const;
@@ -49,6 +49,8 @@ test("capture screens", async ({ page }) => {
   await shot(page, "tour");
   await page.getByRole("button", { name: "Close tour" }).click();
 
+  await addSample(page);
+
   // Find and Market use live free sources.
   await page.goto("/#/market");
   await page.getByLabel("Customers and place").fill("Pet owners in New England");
@@ -80,10 +82,10 @@ test("capture screens", async ({ page }) => {
   await shot(page, "company");
   await page.keyboard.press("Escape");
 
-  // Similar, with three demo customers.
+  // Similar, with four sample customers.
   await page.goto("/#/lookalike");
   await settle(page);
-  await page.getByLabel("Customer domains").fill("copperleaf.example\nnorthwind.example\norbitline.example\npinecrest.example");
+  await page.getByLabel("Customer domains").fill("copperleaf-co.example\nnorthwind-co.example\norbitline-co.example\npinecrest-co.example");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Find similar" }).click();
   await settle(page);

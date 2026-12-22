@@ -11,14 +11,12 @@ async function nav(page: Page, route: string) {
   await page.evaluate((r) => { location.hash = `/${r}`; }, route);
 }
 
-/** Fresh vault, demo accounts removed, given CSV text imported. */
+/** Fresh vault, given CSV text imported. */
 async function setup(page: Page, csv: string | null) {
   await freshVault(page);
   await nav(page, "accounts");
-  const clear = page.getByRole("button", { name: /^Remove all/ });
-  await clear.click();
-  await page.getByRole("button", { name: /Click again/ }).click();
-  await expect(page.getByRole("button", { name: "Add companies" })).toBeVisible();
+  await expect(page.getByText("No companies yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add companies" })).toHaveCount(1);
   if (csv === null) return;
   await page.getByRole("button", { name: "Add companies" }).click();
   await page.getByLabel("CSV text").fill(csv);

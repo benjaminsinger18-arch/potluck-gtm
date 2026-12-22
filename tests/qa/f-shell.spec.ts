@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { freshVault, guard } from "./helpers";
+import { freshVault, fullVault, guard } from "./helpers";
 import { TEST_PASSPHRASE } from "../e2e/fixtures";
 
 const SHOT = "qa-out/f";
@@ -297,7 +297,7 @@ test("Privacy: shield and auto-lock persist after lock/unlock, dashboard reflect
 
 test("Data sources: helper source without the helper running says so, nothing sent", async ({ page, baseURL }) => {
   const g = guard(page, new URL(baseURL!).origin);
-  await freshVault(page);
+  await fullVault(page);
   await settings(page, "Data sources");
   await expect(page.getByText("Not running")).toBeVisible();
   await expect(page.getByRole("button", { name: /npx potluck-gtm serve/ })).toBeVisible();

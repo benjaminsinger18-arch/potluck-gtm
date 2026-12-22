@@ -38,12 +38,8 @@ async function setup(page: Page, baseURL?: string) {
   const g = guard(page, new URL(baseURL!).origin);
   await freshVault(page);
   await toCompanies(page);
-  // Setup loads 12 fictional demo companies by default; start each test from an empty list.
-  if (await page.getByRole("button", { name: "Remove all" }).count()) {
-    await page.getByRole("button", { name: "Remove all" }).click();
-    await page.getByRole("button", { name: /Click again/ }).click();
-    await expect(page.getByText("No companies yet")).toBeVisible();
-  }
+  await expect(page.getByText("No companies yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add companies" })).toHaveCount(1);
   return g;
 }
 async function fieldsOf(page: Page, name: string | RegExp) {

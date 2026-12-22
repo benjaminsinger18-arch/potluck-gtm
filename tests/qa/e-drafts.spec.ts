@@ -25,16 +25,12 @@ async function importCsv(page: Page, csv: string) {
   await expect(page.getByLabel("CSV text")).toHaveCount(0);
 }
 
-/** Fresh vault ships demo companies; remove them so only our fake rows exist. */
+/** Fresh vault on the empty Companies screen. */
 async function cleanStart(page: Page) {
   await freshVault(page);
   await nav(page, "accounts");
-  const clear = page.getByRole("button", { name: /Remove all/ });
-  await expect(clear.or(page.getByRole("button", { name: "Add companies" })).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Companies" })).toBeVisible();
-  await page.waitForTimeout(300);
-  if (await clear.count()) { await clear.click(); await page.getByRole("button", { name: /Remove all .*Click again/ }).click(); }
-  await expect(page.getByRole("button", { name: "Add companies" })).toBeVisible();
+  await expect(page.getByText("No companies yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add companies" })).toHaveCount(1);
 }
 
 async function makeDrafts(page: Page) {

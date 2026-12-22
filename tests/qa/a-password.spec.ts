@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type BrowserContext } from "@playwright/test";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { webcrypto } from "node:crypto";
-import { freshVault, guard, FIX } from "./helpers";
+import { freshVault, fullVault, guard, FIX } from "./helpers";
 import { TEST_PASSPHRASE } from "../e2e/fixtures";
 
 /** QA worker A: password gate and data safety. Fake data only. */
@@ -402,7 +402,7 @@ test.describe("two tabs", () => {
 test.describe("backup", () => {
   test("export -> delete everything -> new vault -> restore round trips exactly", async ({ page, baseURL }) => {
     const g = guard(page, new URL(baseURL!).origin);
-    await freshVault(page);
+    await fullVault(page);
     await openSettings(page, "Profile");
     await page.getByLabel("Company", { exact: true }).fill("Roundtrip Fake Ltd ✓ «ünï» 🍉");
     await page.getByPlaceholder("Sam Rivera").fill("Fake Person O'Brien \"Q\"");
@@ -453,7 +453,7 @@ test.describe("backup", () => {
 
   test("restore: wrong password and broken files show an error and change nothing", async ({ page, baseURL }) => {
     const g = guard(page, new URL(baseURL!).origin);
-    await freshVault(page);
+    await fullVault(page);
     await openSettings(page, "Profile");
     await page.getByLabel("Company", { exact: true }).fill("Keepme Fake Co");
     await page.waitForTimeout(800);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Gate } from "./screens/Gate";
 import { Shell } from "./screens/Shell";
 import { WorkspaceProvider } from "./lib/store";
+import { dropOldDemo } from "./lib/old-demo";
 import { freshWorkspace, type Workspace } from "./lib/workspace";
 import * as vault from "./lib/vault";
 import { tabs } from "./lib/tabs";
@@ -39,7 +40,7 @@ export default function App() {
     try {
       release.current = await tabs.claim();
       const saved = await vault.load<Workspace>("workspace");
-      setWs(saved ?? freshWorkspace());
+      setWs(saved ? dropOldDemo({ ...freshWorkspace(), ...saved }) : freshWorkspace());
       setState("open");
     } catch (e) {
       letGo();

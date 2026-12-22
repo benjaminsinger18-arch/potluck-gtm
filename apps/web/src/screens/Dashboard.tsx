@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, Check, Radar, PenLine, Upload, SlidersHorizontal, Lock, Cpu, Globe, Timer, Building2, Trophy, Medal, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, Radar, PenLine, Upload, SlidersHorizontal, Lock, Cpu, Globe, Timer, Building2, Trophy, Medal, MapPin, type LucideIcon } from "lucide-react";
 import { useWs } from "@/lib/store";
 import { go, type Route } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -114,7 +114,11 @@ export function Dashboard() {
         <Card>
           <H2 to={() => openAccounts("all")}>Top companies</H2>
           {top.length === 0 ? (
-            <p className="py-8 text-center text-sm text-mute">{ws.accounts.length ? "No A or B yet." : "None yet."}</p>
+            <div className="flex flex-col items-center gap-4 py-12 text-center">
+              <PotOfGold className="h-20 w-24" />
+              <p className="text-sm text-mute">{ws.accounts.length ? "No A or B yet." : "None yet."}</p>
+              {!ws.accounts.length && <ShimmerButton onClick={() => go("find")}><MapPin size={16} /> Find businesses</ShimmerButton>}
+            </div>
           ) : (
             <ul className="-mx-2">
               {top.map((s, i) => (

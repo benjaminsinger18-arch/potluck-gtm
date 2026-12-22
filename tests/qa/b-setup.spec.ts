@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { freshVault, guard } from "./helpers";
-import { TEST_PASSPHRASE } from "../e2e/fixtures";
+import { freshVault, fullVault, guard } from "./helpers";
+import { addSample, TEST_PASSPHRASE } from "../e2e/fixtures";
 import { PACKS } from "../../packages/core/src/packs";
 
 /** QA worker B: first-run setup wizard + Settings → Profile. Fake data only. */
@@ -176,7 +176,11 @@ test.describe("setup wizard", () => {
     await page.getByRole("button", { name: /^Start/ }).click();
     await page.getByRole("button", { name: "Close tour" }).click();
     await route(page, "playbook");
-    await expect(page.getByText("Loaded demo companies").first()).toBeVisible();
+    await expect(page.getByText(/^Workspace set up with/).first()).toBeVisible();
+    await expect(page.getByText(/demo/i)).toHaveCount(0);
+    await route(page, "accounts");
+    await expect(page.getByText("No companies yet")).toBeVisible();
+    await route(page, "playbook");
     await expect(page.getByText(/\.example domains/)).toHaveCount(0);
   });
 });
@@ -197,7 +201,7 @@ test.describe("packs", () => {
   test("each of the 19 packs: Ranking rules, Playbook card and Drafts templates follow the picked pack", async ({ page, baseURL }) => {
     test.setTimeout(300_000);
     const g = guard(page, new URL(baseURL!).origin);
-    await freshVault(page);
+    await fullVault(page);
     for (const p of PACKS) {
       await route(page, "onboarding");
       await page.getByRole("radio", { name: p.name, exact: true }).click();
@@ -266,7 +270,7 @@ test.describe("packs", () => {
   });
 
   test("re-picking the same pack keeps tuned rules", async ({ page }) => {
-    await freshVault(page);
+    await fullVault(page);
     await route(page, "scoring");
     const name = page.getByRole("textbox", { name: "Rule name" }).first();
     await name.fill("My tuned rule");
@@ -318,7 +322,7 @@ test.describe("Settings → Profile", () => {
   });
 
   test("10k-char profile values don't overflow Settings or Drafts", async ({ page }) => {
-    await freshVault(page);
+    await fullVault(page);
     await openProfile(page);
     await input(page, "Company").fill(LONG);
     await input(page, "Postal address").fill(LONG);
@@ -331,7 +335,7 @@ test.describe("Settings → Profile", () => {
   });
 
   test("drafts with empty profile flag every gap with [verify] marks", async ({ page }) => {
-    await freshVault(page);
+    await fullVault(page);
     await route(page, "drafts");
     await page.getByRole("button", { name: /^Draft \d+/ }).click();
     const body = page.getByRole("button", { name: "Edit body" });
@@ -344,7 +348,7 @@ test.describe("Settings → Profile", () => {
   test("odd profile values render literally in drafts (no merge-tag re-expansion, no HTML)", async ({ page }) => {
     let dialogs = 0;
     page.on("dialog", (d) => { dialogs++; void d.dismiss(); });
-    await freshVault(page);
+    await fullVault(page);
     await openProfile(page);
     await input(page, "Company").fill(ODD.company);
     await input(page, "Product").fill(ODD.product);
@@ -371,6 +375,7 @@ test.describe("Settings → Profile", () => {
     await next(page); await next(page); await next(page);
     await page.getByRole("button", { name: /^Start/ }).click();
     await page.getByRole("button", { name: "Close tour" }).click();
+    await addSample(page);
     await route(page, "drafts");
     await page.getByRole("button", { name: /^Draft \d+/ }).click();
     const text = await page.getByRole("button", { name: "Edit body" }).innerText();
@@ -389,6 +394,7 @@ test.describe("Settings → Profile", () => {
     await next(page); await next(page); await next(page);
     await page.getByRole("button", { name: /^Start/ }).click();
     await page.getByRole("button", { name: "Close tour" }).click();
+    await addSample(page);
     await route(page, "drafts");
     await page.getByRole("button", { name: /^Draft \d+/ }).click();
     const text = await page.getByRole("button", { name: "Edit body" }).innerText();

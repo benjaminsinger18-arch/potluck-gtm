@@ -5,7 +5,6 @@ import confetti from "canvas-confetti";
 import { PACKS, getPack } from "@potluck/core";
 import { PRESETS } from "@potluck/ai";
 import { useWs } from "@/lib/store";
-import { demoAccounts } from "@/lib/workspace";
 import { go } from "@/lib/router";
 import { cn, today } from "@/lib/utils";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
@@ -69,7 +68,6 @@ export function Onboarding() {
   const reduce = useReducedMotion();
   const [step, setStep] = useState(savedStep);
   const [dir, setDir] = useState(1);
-  const [demo, setDemo] = useState(ws.accounts.length === 0);
   const top = useRef<HTMLDivElement>(null);
   const last = step === STEPS.length - 1;
   const jump = (to: number) => { const n = Math.max(0, Math.min(STEPS.length - 1, to)); setDir(n >= step ? 1 : -1); setStep(n); };
@@ -88,14 +86,12 @@ export function Onboarding() {
   };
 
   const finish = () => {
-    const addDemo = demo && ws.accounts.length === 0;
     try { sessionStorage.removeItem(STEP_KEY); } catch { /* storage off */ }
     update((w) => ({
       ...w, onboarded: true,
       // First run on the pre-picked pack: pickPack never ran, so turn on that pack's sources here.
       sources: !w.onboarded && !w.sources.length ? packSources(w.packId) : w.sources,
-      accounts: addDemo ? demoAccounts(w.packId) : w.accounts,
-      log: [...w.log, { at: today(), kind: "decision", text: `Workspace set up with the "${getPack(w.packId).name}" pack` }, ...(addDemo ? [{ at: today(), kind: "note" as const, text: "Loaded demo companies" }] : [])],
+      log: [...w.log, { at: today(), kind: "decision", text: `Workspace set up with the "${getPack(w.packId).name}" pack` }],
     }));
     if (!reduce) confetti({ particleCount: 140, spread: 90, origin: { y: 0.6 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"], disableForReducedMotion: true });
     go("dashboard");
@@ -162,10 +158,6 @@ export function Onboarding() {
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Your name">{(id) => <Input id={id} value={ws.profile.senderName} onChange={(e) => setProfile("senderName", e.target.value)} placeholder="Sam Rivera" autoComplete="name" />}</Field>
         <Field label="Postal address">{(id) => <Input id={id} value={ws.profile.postalAddress} onChange={(e) => setProfile("postalAddress", e.target.value)} placeholder="123 Main St, Austin, TX" autoComplete="street-address" />}</Field>
-        <label className="flex items-center justify-between gap-4 rounded-xl bg-ink-3/60 px-4 py-3 md:col-span-2">
-          <span className="text-sm font-medium">Load demo companies</span>
-          <Switch on={demo} onChange={setDemo} label="Load demo companies" disabled={ws.accounts.length > 0} />
-        </label>
         <More>
           <Field label="Opt-out line" className="md:col-span-2">{(id) => <Input id={id} value={ws.profile.optOutLine} onChange={(e) => setProfile("optOutLine", e.target.value)} placeholder="Not relevant? Reply 'no' and I won't follow up." />}</Field>
           <label className="flex items-center justify-between gap-4 rounded-xl bg-ink-3/60 px-4 py-3 md:col-span-2">

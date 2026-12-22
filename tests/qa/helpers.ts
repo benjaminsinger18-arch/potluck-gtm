@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
-import { TEST_PASSPHRASE } from "../e2e/fixtures";
+import { addSample, TEST_PASSPHRASE } from "../e2e/fixtures";
 
 export const FIX = fileURLToPath(new URL("./fixtures/", import.meta.url));
 
@@ -30,4 +30,11 @@ export async function freshVault(page: Page, password = TEST_PASSPHRASE) {
   await start.click();
   await page.getByRole("button", { name: "Close tour" }).click();
   await expect(page.getByRole("button", { name: /^Start/ })).toHaveCount(0);
+}
+
+/** freshVault plus twelve sample companies, back on the dashboard. */
+export async function fullVault(page: Page, password = TEST_PASSPHRASE) {
+  await freshVault(page, password);
+  await addSample(page);
+  await page.evaluate(() => { location.hash = "/dashboard"; });
 }
