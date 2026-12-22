@@ -9,8 +9,8 @@ import { freshVault, guard } from "./helpers";
 import { TEST_PASSPHRASE } from "../e2e/fixtures";
 
 const SHOT = "qa-out/f";
-const ROUTES = ["dashboard", "accounts", "drafts", "scoring", "lookalike", "signals", "playbook", "settings"] as const;
-const TITLES: Record<string, string> = { dashboard: "Dashboard", accounts: "Companies", drafts: "Drafts", scoring: "Ranking", lookalike: "Similar", signals: "Changes", playbook: "Playbook", settings: "Settings" };
+const ROUTES = ["dashboard", "market", "find", "accounts", "drafts", "scoring", "lookalike", "signals", "playbook", "settings"] as const;
+const TITLES: Record<string, string> = { dashboard: "Dashboard", market: "Market", find: "Find", accounts: "Companies", drafts: "Drafts", scoring: "Ranking", lookalike: "Similar", signals: "Changes", playbook: "Playbook", settings: "Settings" };
 
 const PROVIDERS = [
   { label: "OpenAI", host: "api.openai.com" },
@@ -154,6 +154,7 @@ test("AI: quotes in a key are sent as-is, newline is stripped by the input", asy
 
 // Fixed: local provider not running -> "Ollama not running", not "Failed to fetch".
 test("AI Ollama not running: error names the problem", async ({ page }) => {
+  await page.route(/:11434\//, (r) => r.abort()); // Ollama may be running on this computer
   await freshVault(page);
   await settings(page, "AI");
   await page.getByRole("radio", { name: /^Ollama/ }).click();
@@ -401,7 +402,7 @@ test("Palette: odd queries, keyboard, every command", async ({ page, baseURL }) 
   await open();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/#\/accounts$/);
+  await expect(page).toHaveURL(/#\/market$/);
   // every Go to item
   for (const r of ROUTES) {
     await open();
@@ -450,11 +451,11 @@ test("Tour: start, next through every stop, back, Escape, restart", async ({ pag
   await tour.getByRole("button", { name: "Done" }).click();
   await expect(tour).toHaveCount(0);
   await page.getByRole("button", { name: "Tour", exact: true }).click();
-  await expect(tour).toContainText("1/8");
+  await expect(tour).toContainText(`1/${ROUTES.length}`);
   await page.keyboard.press("ArrowRight");
-  await expect(tour).toContainText("2/8");
+  await expect(tour).toContainText(`2/${ROUTES.length}`);
   await page.keyboard.press("ArrowLeft");
-  await expect(tour).toContainText("1/8");
+  await expect(tour).toContainText(`1/${ROUTES.length}`);
   await page.keyboard.press("Escape");
   await expect(tour).toHaveCount(0);
   // the tour doesn't come back by itself after reload + unlock
