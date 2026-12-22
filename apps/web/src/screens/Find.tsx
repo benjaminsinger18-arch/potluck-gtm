@@ -327,7 +327,7 @@ export function Find() {
       )}
 
       {chosen.length > 0 && (
-        <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="glass fixed inset-x-3 bottom-3 z-20 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl p-3 shadow-2xl lg:left-60">
+        <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="glass-pop fixed inset-x-3 bottom-3 z-20 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl p-3 shadow-2xl lg:left-60">
           <span className="pl-2 text-sm font-semibold tabular-nums">{chosen.length} picked</span>
           <div className="flex gap-2">
             <IconButton label="Clear" onClick={() => setPicked(new Set())}><X size={16} /></IconButton>

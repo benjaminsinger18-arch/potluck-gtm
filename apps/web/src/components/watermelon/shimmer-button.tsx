@@ -1,36 +1,37 @@
-// Adapted from Watermelon UI "shimmer-button" (MIT).
-import { motion, type HTMLMotionProps } from "motion/react";
+// Adapted from Watermelon UI "shimmer-button" (MIT). The surface is liquid glass (see components/liquid-glass).
+import type { ComponentProps } from "react";
+import { GlassLayer } from "@/components/liquid-glass/glass-layer";
 import { cn } from "@/lib/utils";
 
-type Variant = "melon" | "ghost" | "rind" | "danger";
-interface Props extends HTMLMotionProps<"button"> { variant?: Variant; size?: "sm" | "md" | "lg" }
+type Variant = "melon" | "ghost" | "rind" | "danger" | "clear";
+interface Props extends ComponentProps<"button"> { variant?: Variant; size?: "sm" | "md" | "lg" }
 
 const styles: Record<Variant, string> = {
-  melon: "bg-rind text-white shadow-sm shadow-rind/20 hover:brightness-110",
-  rind: "bg-rind text-white shadow-sm shadow-rind/20 hover:brightness-110",
-  ghost: "bg-ink-2 text-zinc-100 border border-line hover:bg-ink-3",
-  danger: "bg-flesh/10 text-flesh border border-flesh/40 hover:bg-flesh/15",
+  melon: "bg-rind text-white shadow-md shadow-rind/25",
+  rind: "bg-rind text-white shadow-md shadow-rind/25",
+  clear: "border border-white/60 bg-white/80 text-seed",
+  ghost: "border border-line bg-ink-2/80 text-zinc-100 shadow-xs hover:border-rind/40 hover:bg-ink-2 active:scale-[0.97]",
+  danger: "border border-flesh/40 bg-flesh/10 text-flesh hover:bg-flesh/15 active:scale-[0.97]",
 };
-const sizes = { sm: "px-3 py-1.5 text-xs rounded-lg", md: "px-4 py-2.5 text-sm rounded-xl", lg: "px-6 py-3.5 text-base rounded-xl" };
+const sizes = { sm: "px-3.5 py-1.5 text-xs", md: "px-5 py-2.5 text-sm", lg: "px-7 py-3.5 text-base" };
 
-/** Primary buttons (melon/rind) get a soft shine on hover; the rest stay quiet. Defaults to type="button" so it never submits a form by accident. */
+/** `clear` sits on the coloured Next card: mostly white in both themes, so its dark label always reads. */
+const ON_COLOUR = { tintColor: "#ffffff", dark: { tintColor: "#ffffff", tint: 0.78 } };
+
+/** Primary buttons are liquid glass: they swell under the pointer and stretch when pulled. The rest stay quiet. Defaults to type="button" so it never submits a form by accident. */
 export function ShimmerButton({ children, className, variant = "melon", size = "md", disabled, type = "button", ...props }: Props) {
-  const shine = variant === "melon" || variant === "rind";
+  const glass = variant === "melon" || variant === "rind" || variant === "clear";
   return (
-    <motion.button
-      whileTap={disabled ? undefined : { scale: 0.97 }}
-      transition={{ type: "spring", stiffness: 420, damping: 24 }}
-      type={type}
-      disabled={disabled}
+    <button type={type} disabled={disabled} {...(glass ? { "data-glass-host": "" } : {})}
       className={cn(
-        "group relative inline-flex shrink-0 items-center justify-center gap-2 overflow-hidden font-semibold tracking-tight whitespace-nowrap transition-[filter,background-color,border-color]",
+        "relative inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-semibold tracking-tight whitespace-nowrap select-none",
+        !glass && "transition-[background-color,border-color,scale]",
         "disabled:cursor-not-allowed disabled:opacity-40",
         styles[variant], sizes[size], className,
       )}
-      {...props}
-    >
-      <span className="relative z-10 inline-flex items-center gap-2">{children as React.ReactNode}</span>
-      {shine && <span aria-hidden className="absolute inset-0 -translate-x-full bg-linear-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />}
-    </motion.button>
+      {...props}>
+      {glass && <GlassLayer material={variant === "clear" ? "clear" : "tinted"} tint={variant === "clear" ? 0.78 : undefined} optics={variant === "clear" ? ON_COLOUR : undefined} disabled={disabled} />}
+      <span className="relative z-10 inline-flex items-center gap-2">{children}</span>
+    </button>
   );
 }

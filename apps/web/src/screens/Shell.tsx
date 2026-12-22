@@ -12,6 +12,7 @@ import { openOnCompanies } from "@/lib/openOn";
 import { REPO_URL, VERSION, GUIDE_URL } from "@/lib/meta";
 import { Tour, startTour } from "@/components/Tour";
 import { cn } from "@/lib/utils";
+import { GlassLens } from "@/components/liquid-glass/glass-lens";
 import { CommandPalette, type CommandItem } from "@/components/watermelon/command-search";
 import { IconButton, Kbd, modKey, useFocusTrap } from "@/components/ui";
 import { PotOfGold } from "./PotOfGold";
@@ -87,9 +88,10 @@ function Brand({ small }: { small?: boolean }) {
   );
 }
 
-function Nav({ active, pillId, onPick }: { active: Route; pillId: string; onPick?: () => void }) {
+function Nav({ active, onPick }: { active: Route; onPick?: () => void }) {
   return (
-    <nav aria-label="Main" className="flex flex-col gap-5">
+    <nav aria-label="Main" data-glass-host="" className="relative isolate flex flex-col gap-5">
+      <GlassLens value={active} orientation="vertical" />
       {GROUPS.map((g) => (
         <div key={g.label}>
           <div className="mb-1 px-3 text-xs font-medium text-zinc-500">{g.label}</div>
@@ -98,12 +100,12 @@ function Nav({ active, pillId, onPick }: { active: Route; pillId: string; onPick
               const on = active === n.id;
               return (
                 <li key={n.id}>
-                  <button type="button" data-nav={n.id} aria-current={on ? "page" : undefined} onClick={() => { go(n.id); onPick?.(); }}
-                    className={cn("relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  <button type="button" data-nav={n.id} data-glass-option="" aria-current={on ? "page" : undefined} onClick={() => { go(n.id); onPick?.(); }}
+                    className={cn("relative flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm font-medium transition-colors",
                       on ? "text-seed" : "text-zinc-400 hover:bg-ink-3 hover:text-zinc-100")}>
-                    {on && <motion.span layoutId={pillId} transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-lg bg-lime" />}
-                    <n.icon size={17} strokeWidth={on ? 2.25 : 1.9} className="relative shrink-0" />
-                    <span className="relative">{n.label}</span>
+                    {on && <span aria-hidden data-glass-highlight="" className="absolute inset-0 rounded-full bg-lime shadow-sm shadow-peach/20 [[data-glass-moving]_&]:opacity-0" />}
+                    <n.icon size={17} strokeWidth={on ? 2.25 : 1.9} className="relative z-20 shrink-0" />
+                    <span className="relative z-20">{n.label}</span>
                   </button>
                 </li>
               );
@@ -115,15 +117,15 @@ function Nav({ active, pillId, onPick }: { active: Route; pillId: string; onPick
   );
 }
 
-function Side({ active, pillId, onPick, onLock, saving }: { active: Route; pillId: string; onPick?: () => void; onLock: () => void; saving: boolean }) {
+function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () => void; onLock: () => void; saving: boolean }) {
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto px-3 py-4">
       <div className="px-2"><Brand /></div>
       <button type="button" onClick={() => { onPick?.(); window.dispatchEvent(new Event("potluck:palette")); }}
-        className="flex items-center gap-2 rounded-lg bg-ink-3 px-3 py-2 text-sm text-mute transition-colors hover:text-zinc-100">
+        className="flex items-center gap-2 rounded-full bg-seed/6 px-3 py-2 text-sm text-mute transition-colors hover:text-zinc-100 dark:bg-white/8">
         <Search size={15} /> <span className="flex-1 text-left">Search</span> <Kbd>{modKey}K</Kbd>
       </button>
-      <Nav active={active} pillId={pillId} onPick={onPick} />
+      <Nav active={active} onPick={onPick} />
       <div className="mt-auto flex flex-col gap-1 border-t border-line pt-3">
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => { onPick?.(); startTour(); }} className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><Compass size={15} /> Tour</button>
@@ -152,7 +154,7 @@ function MobileMenu({ open, onClose, children }: { open: boolean; onClose: () =>
           <div className="absolute inset-0 bg-seed/35 backdrop-blur-[2px]" onClick={onClose} />
           <motion.aside ref={box} id="mobile-menu" role="dialog" aria-modal="true" aria-label="Menu" tabIndex={-1}
             initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ type: "spring", stiffness: 340, damping: 34 }}
-            className="absolute inset-y-0 left-0 w-[min(17rem,85vw)] border-r border-line bg-ink-2 shadow-2xl outline-none">
+            className="glass-pop absolute inset-y-0 left-0 w-[min(17rem,85vw)] rounded-r-3xl outline-none">
             <IconButton label="Close menu" onClick={onClose} className="absolute top-4 right-3 z-10"><X size={18} /></IconButton>
             {children}
           </motion.aside>
@@ -189,17 +191,19 @@ export function Shell() {
     <div className="flex h-full">
       <Tour ready={ws.onboarded && r !== "onboarding"} />
       {!firstRun && (
-        <aside className="hidden w-60 shrink-0 border-r border-line bg-ink-2 lg:block">
-          <Side active={r} pillId="nav-pill" onLock={lockNow} saving={saving} />
+        <aside className="hidden w-63 shrink-0 p-3 pr-0 lg:block">
+          <div className="glass h-full overflow-hidden rounded-3xl">
+          <Side active={r} onLock={lockNow} saving={saving} />
+          </div>
         </aside>
       )}
       {!firstRun && (
         <MobileMenu open={mobile} onClose={() => setMobile(false)}>
-          <Side active={r} pillId="nav-pill-m" onPick={() => setMobile(false)} onLock={lockNow} saving={saving} />
+          <Side active={r} onPick={() => setMobile(false)} onLock={lockNow} saving={saving} />
         </MobileMenu>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className={cn("sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-ink/90 px-3 py-2.5 backdrop-blur-sm md:px-6", !firstRun && "lg:hidden")}>
+        <header className={cn("sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-ink/70 px-3 py-2.5 backdrop-blur-lg md:px-6", !firstRun && "lg:hidden")}>
           {!firstRun && (
             <IconButton label="Menu" aria-expanded={mobile} aria-controls="mobile-menu" onClick={() => setMobile(true)}><Menu size={20} /></IconButton>
           )}

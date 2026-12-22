@@ -77,7 +77,7 @@ export function Signals() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <FluidTabs layoutId="sig-tabs" active={tab} onChange={setTab} tabs={[{ id: "hot", label: `Act now ${hot.length}` }, { id: "all", label: `All ${ws.events.length}` }]} />
+        <FluidTabs active={tab} onChange={setTab} tabs={[{ id: "hot", label: `Act now ${hot.length}` }, { id: "all", label: `All ${ws.events.length}` }]} />
         {!!ws.events.length && <button onClick={clear} className="text-xs text-mute hover:text-flesh">Clear</button>}
       </div>
       {list.length === 0 ? (

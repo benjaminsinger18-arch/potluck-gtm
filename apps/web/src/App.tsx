@@ -6,6 +6,7 @@ import { freshWorkspace, type Workspace } from "./lib/workspace";
 import * as vault from "./lib/vault";
 import { tabs } from "./lib/tabs";
 import { Toaster } from "./components/watermelon/toast";
+import { Backdrop } from "@/components/Backdrop";
 import { ShimmerButton } from "./components/watermelon/shimmer-button";
 
 type State = "boot" | "new" | "locked" | "open" | "elsewhere" | "error";
@@ -52,6 +53,7 @@ export default function App() {
 
   return (
     <>
+      <Backdrop />
       {state === "open" && ws ? (
         <WorkspaceProvider initial={ws} onLock={onLock} onElsewhere={onElsewhere}>
           <Shell />

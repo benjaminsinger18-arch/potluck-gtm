@@ -209,7 +209,7 @@ export function Drafts() {
         )}
       </Card>
 
-      <FluidTabs layoutId="draft-tabs" active={tab} onChange={setTab} className="mb-4"
+      <FluidTabs active={tab} onChange={setTab} className="mb-4"
         tabs={[{ id: "drafts", label: `Drafts ${ws.drafts.length}` }, { id: "templates", label: "Templates" }]} />
 
       {tab === "drafts" ? (

@@ -1,16 +1,18 @@
 import type { ReactNode } from "react";
-import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowRight, Check, Radar, PenLine, Upload, SlidersHorizontal, Lock, Cpu, Globe, Timer, type LucideIcon } from "lucide-react";
+import { motion } from "motion/react";
+import { ArrowRight, Check, Radar, PenLine, Upload, SlidersHorizontal, Lock, Cpu, Globe, Timer, Building2, Trophy, Medal, type LucideIcon } from "lucide-react";
 import { useWs } from "@/lib/store";
 import { go, type Route } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { openOnCompanies } from "@/lib/openOn";
-import { Card, CountUp, ScoreBar, SectionTitle, TierBadge } from "@/components/ui";
+import { Breakdown } from "@/components/Breakdown";
+import { Card, CountUp, Monogram, ScoreBar, SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { PotOfGold } from "./PotOfGold";
 import { openAccounts } from "./Accounts";
 
 const TIER_COLORS: Record<string, string> = { A: "#0b7d47", B: "#f6c443", C: "#9fb2a5", CUSTOMER: "#3b82d6", CHECK: "#f5933a", ENTERPRISE: "#7c5cd6", OFFSHORE: "#748a7c", EXCLUDED: "#4c6255" };
+const TIER_NAMES: Record<string, string> = { A: "Group A", B: "Group B", C: "Group C", ENTERPRISE: "Enterprise", CHECK: "To check", CUSTOMER: "Customers", OFFSHORE: "Offshore", EXCLUDED: "Excluded" };
 const TIER_ORDER = ["A", "B", "C", "ENTERPRISE", "CHECK", "CUSTOMER", "OFFSHORE", "EXCLUDED"];
 const HOT_KINDS = ["increased", "list_added", "changed"];
 
@@ -61,12 +63,12 @@ export function Dashboard() {
     : ab.length === 0 ? { title: "No A or B yet", sub: "Tune ranking or add more companies.", cta: "Tune ranking", icon: SlidersHorizontal, run: () => go("scoring") }
     : { title: "All caught up", sub: "Every A/B has a draft.", cta: "See changes", icon: Radar, run: () => go("signals") };
 
-  const stats: { label: string; v: number; c?: string; run: () => void; wide?: boolean }[] = [
-    { label: "Companies", v: ws.accounts.length, run: () => openAccounts("all"), wide: true },
-    { label: "Group A", v: count("A"), c: "text-rind", run: () => openAccounts("A") },
-    { label: "Group B", v: count("B"), c: "text-peach", run: () => openAccounts("B") },
-    { label: "Changes", v: ws.events.length, run: () => go("signals") },
-    { label: "Drafted", v: draftedIds.size, run: () => go("drafts") },
+  const stats: { label: string; v: number; icon: LucideIcon; tone: string; run: () => void; wide?: boolean }[] = [
+    { label: "Companies", v: ws.accounts.length, icon: Building2, tone: "text-sky bg-sky/14", run: () => openAccounts("all"), wide: true },
+    { label: "Group A", v: count("A"), icon: Trophy, tone: "text-rind bg-rind/14", run: () => openAccounts("A") },
+    { label: "Group B", v: count("B"), icon: Medal, tone: "text-peach bg-lime/45 dark:bg-peach/14", run: () => openAccounts("B") },
+    { label: "Changes", v: ws.events.length, icon: Radar, tone: "text-flesh bg-flesh/12", run: () => go("signals") },
+    { label: "Drafted", v: draftedIds.size, icon: PenLine, tone: "text-grape bg-grape/14", run: () => go("drafts") },
   ];
 
   const first = (ws.profile.senderName ?? "").trim().split(/\s+/)[0];
@@ -83,24 +85,28 @@ export function Dashboard() {
       <SectionTitle title={first ? `Hey, ${first}` : "Hey"} doc="about" />
 
       {/* Next up: the one obvious action. */}
-      <Card className="relative mb-6 flex flex-col gap-4 overflow-hidden border-rind/40! sm:flex-row sm:items-center">
-        <div className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-rind to-peach" aria-hidden />
-        <PotOfGold className="hidden h-12 w-14 shrink-0 sm:block" />
+      <motion.section aria-label="Next" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 260, damping: 28 }}
+        className="hero relative mb-6 flex flex-col gap-4 overflow-hidden rounded-3xl p-6 text-white sm:flex-row sm:items-center sm:gap-6 sm:p-7">
+        <PotOfGold className="hidden h-24 w-28 shrink-0 animate-float drop-shadow-[0_12px_18px_rgb(0_0_0/.35)] sm:block" />
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-semibold text-rind">Next</div>
-          <div className="font-display text-2xl leading-tight font-bold">{next.title}</div>
-          <div className="mt-0.5 text-sm text-mute">{next.sub}</div>
+          <div className="text-sm font-semibold text-lime">Next</div>
+          <div className="font-display text-3xl leading-tight font-bold">{next.title}</div>
+          <div className="mt-1 text-sm text-white/85">{next.sub}</div>
         </div>
-        <ShimmerButton onClick={next.run} className="w-full justify-center sm:w-auto"><next.icon size={16} /> {next.cta}</ShimmerButton>
-      </Card>
+        <ShimmerButton variant="clear" size="lg" onClick={next.run} className="w-full sm:w-auto"><next.icon size={18} /> {next.cta}</ShimmerButton>
+      </motion.section>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {stats.map((s) => (
-          <button key={s.label} onClick={s.run}
-            className={cn("glass rounded-2xl p-4 text-left transition-colors hover:border-rind/50! focus-visible:ring-2 focus-visible:ring-rind/40 focus-visible:outline-none", s.wide && "col-span-2 sm:col-span-1")}>
-            <div className="text-xs text-mute">{s.label}</div>
-            <CountUp value={s.v} className={cn("mt-1 block font-display text-3xl font-bold tabular-nums", s.c)} />
-          </button>
+        {stats.map((s, i) => (
+          <motion.button key={s.label} onClick={s.run} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -4 }} whileTap={{ scale: 0.97 }}
+            transition={{ type: "spring", stiffness: 340, damping: 26, delay: i * 0.04 }}
+            className={cn("glass rounded-2xl p-4 text-left", s.wide && "col-span-2 sm:col-span-1")}>
+            <span className="flex items-center justify-between gap-2">
+              <span className="truncate text-sm font-medium text-mute">{s.label}</span>
+              <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-xl", s.tone)} aria-hidden><s.icon size={16} /></span>
+            </span>
+            <CountUp value={s.v} className="mt-1 block font-display text-4xl font-bold tabular-nums" />
+          </motion.button>
         ))}
       </div>
 
@@ -111,20 +117,20 @@ export function Dashboard() {
             <p className="py-8 text-center text-sm text-mute">{ws.accounts.length ? "No A or B yet." : "None yet."}</p>
           ) : (
             <ul className="-mx-2">
-              {top.map((s) => (
-                <li key={s.account.id}>
-                  <button onClick={() => openAccounts("all", s.account.id)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-ink-3 focus-visible:ring-2 focus-visible:ring-rind/40 focus-visible:outline-none">
-                    <TierBadge tier={s.tier} />
+              {top.map((s, i) => (
+                <motion.li key={s.account.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.04, type: "spring", stiffness: 300, damping: 28 }}>
+                  <button onClick={() => openAccounts("all", s.account.id)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-rind/6 focus-visible:ring-2 focus-visible:ring-rind/40 focus-visible:outline-none">
+                    <Monogram name={s.account.name} className="h-10 w-10" />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="truncate font-semibold">{s.account.name}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-2"><span className="truncate font-semibold">{s.account.name}</span><TierBadge tier={s.tier} /></span>
                         <span className="shrink-0 font-mono text-sm tabular-nums text-zinc-300">{s.blend ?? s.score}</span>
                       </div>
                       <ScoreBar score={s.blend ?? s.score} />
                       {s.why.length > 0 && <div className="mt-1 truncate text-xs text-mute">{s.why.slice(0, 3).join(", ")}</div>}
                     </div>
                   </button>
-                </li>
+                </motion.li>
               ))}
             </ul>
           )}
@@ -134,7 +140,7 @@ export function Dashboard() {
           {done < steps.length && (
             <Card>
               <H2>Setup <span className="ml-1 text-xs font-normal text-mute tabular-nums">{done}/{steps.length}</span></H2>
-              <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-ink-3">
+              <div className="mb-3 h-2 overflow-hidden rounded-full bg-ink-3">
                 <div className="h-full rounded-full bg-gradient-to-r from-rind to-rind-2 transition-[width] duration-700" style={{ width: `${(done / steps.length) * 100}%` }} />
               </div>
               <ul className="-mx-2">
@@ -153,18 +159,8 @@ export function Dashboard() {
           <Card>
             <H2>Groups</H2>
             {tiers.length === 0 ? <p className="text-sm text-mute">Nothing ranked yet.</p> : (
-              <div className="h-40" role="img" aria-label={tiers.map((x) => `${x.t}: ${x.n}`).join(", ")}>
-                <ResponsiveContainer>
-                  <BarChart data={tiers} margin={{ left: -24, right: 4, top: 4, bottom: 0 }}>
-                    <XAxis dataKey="t" stroke="var(--mute)" fontSize={11} tickLine={false} axisLine={false} interval={0} tickFormatter={(t: string) => (t.length > 3 ? t.slice(0, 3) : t)} />
-                    <YAxis stroke="var(--mute)" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
-                    <Tooltip cursor={{ fill: "rgba(127,127,127,0.08)" }} contentStyle={{ background: "var(--ink-2)", border: "1px solid var(--line)", color: "var(--fg)", borderRadius: 12, fontSize: 12 }} />
-                    <Bar dataKey="n" name="Companies" radius={[6, 6, 0, 0]} animationDuration={700}>
-                      {tiers.map((x) => <Cell key={x.t} fill={TIER_COLORS[x.t]} />)}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              <Breakdown unit="companies" onPick={(t) => openAccounts(t === "A" || t === "B" || t === "C" ? t : "other")}
+                parts={tiers.map(({ t, n }) => ({ id: t, label: TIER_NAMES[t] ?? t, value: n, color: TIER_COLORS[t] ?? "#9fb2a5" }))} />
             )}
           </Card>
         </div>

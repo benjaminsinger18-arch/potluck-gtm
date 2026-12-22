@@ -35,7 +35,7 @@ export function Toaster() {
             exit={{ opacity: 0, y: 8, scale: 0.97 }}
             transition={{ type: "spring", bounce: 0, duration: 0.35 }}
             onClick={() => setList((l) => l.filter((x) => x.id !== t.id))}
-            className="pointer-events-auto flex max-w-[90vw] items-center gap-2.5 rounded-full border border-line bg-ink-2 px-4 py-2.5 text-sm font-medium shadow-xl">
+            className="pointer-events-auto flex max-w-[90vw] items-center gap-2.5 glass-pop rounded-full px-4 py-2.5 text-sm font-medium">
             <span className="shrink-0">{icon[t.kind]}</span>
             <span>{t.text}</span>
           </motion.div>

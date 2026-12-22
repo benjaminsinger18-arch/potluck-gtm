@@ -64,7 +64,7 @@ export function Tour({ ready }: { ready: boolean }) {
       {s && (
         <motion.div role="dialog" aria-label="Tour" aria-live="polite" key="tour"
           initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
-          className="fixed right-4 bottom-4 z-50 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-line bg-ink-2 p-4 shadow-xl ring-1 ring-rind/30">
+          className="fixed right-4 bottom-4 z-50 w-[min(20rem,calc(100vw-2rem))] glass-pop rounded-3xl p-5">
           <div className="mb-3 flex items-center gap-1">
             {STEPS.map((x, i) => (
               <button key={x.route} type="button" aria-label={x.title} aria-current={i === step ? "step" : undefined} onClick={() => setStep(i)}

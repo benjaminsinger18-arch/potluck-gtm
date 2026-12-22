@@ -92,7 +92,7 @@ export function Playbook() {
         <Card>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-lg font-bold">Log</h2>
-            <FluidTabs layoutId="log-tabs" active={filter} onChange={setFilter} className="text-xs"
+            <FluidTabs active={filter} onChange={setFilter} className="text-xs"
               tabs={[{ id: "all", label: "All" }, { id: "open", label: `Open ${openCount}` }, { id: "decision", label: "Decisions" }]} />
           </div>
           <form className="mb-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { note(text.trim(), kind); setText(""); } }}>

@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboard
 import { Info, X } from "lucide-react";
 import { docUrl, type DocId } from "@/lib/meta";
 import { cn } from "@/lib/utils";
+import { GlassLens } from "@/components/liquid-glass/glass-lens";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
@@ -53,7 +54,7 @@ export function TierBadge({ tier, static: still }: { tier: string; static?: bool
   const animateIn = !still && tier !== first.current;
   return (
     <motion.span key={tier} initial={animateIn ? { scale: 0.7, opacity: 0 } : false} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 500, damping: 26 }}
-      className={cn("inline-flex min-w-7 items-center justify-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold tracking-wide", TIER[tier] ?? TIER.C)}>
+      className={cn("inline-flex min-w-7 max-w-full shrink-0 items-center justify-center truncate rounded-md border px-1.5 py-0.5 font-bold", tier.length > 2 ? "text-[10px]" : "text-[11px] tracking-wide", TIER[tier] ?? TIER.C)}>
       {tier}
     </motion.span>
   );
@@ -81,12 +82,12 @@ export function ScoreBar({ score, max = 100 }: { score: number; max?: number }) 
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-3" role="meter" aria-valuenow={Math.round(score)} aria-valuemin={0} aria-valuemax={max}>
       <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }}
-        className={cn("h-full rounded-full", score >= 60 ? "bg-rind" : score >= 40 ? "bg-peach" : "bg-zinc-600")} />
+        className={cn("h-full rounded-full", score >= 60 ? "bg-linear-to-r from-rind to-rind-2" : score >= 40 ? "bg-linear-to-r from-peach to-[#f6c443]" : "bg-zinc-600")} />
     </div>
   );
 }
 
-const field = "w-full min-w-0 rounded-xl border border-line bg-ink-2 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 transition focus:border-rind/60 focus:outline-none focus:ring-2 focus:ring-rind/20 disabled:opacity-50";
+const field = "w-full min-w-0 rounded-xl border border-line bg-ink-2/85 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 transition focus:border-rind/60 focus:outline-none focus:ring-2 focus:ring-rind/20 disabled:opacity-50";
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input className={cn(field, className)} {...p} />;
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cn(field, "min-h-24 text-sm leading-relaxed", className)} {...p} />;
 export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cn(field, "select-chevron appearance-none pr-9", className)} {...p} />;
@@ -143,26 +144,36 @@ export function ConfirmButton({ children, onConfirm, confirmLabel = "Sure?", tim
   );
 }
 
-/** Segmented control: 2–5 short options, one active. */
+/** Segmented control: 2–5 short options, one active. The selection slides as a liquid glass lens. */
 export function Segmented<T extends string>({ options, value, onChange, label, className, size = "md" }: {
   options: { id: T; label: ReactNode; icon?: ReactNode }[]; value: T; onChange: (v: T) => void; label?: string; className?: string; size?: "sm" | "md";
 }) {
-  const layoutId = useId();
   return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-ink-3 p-0.5", className)}>
+    <div role="radiogroup" aria-label={label} data-glass-host="" className={cn("relative isolate inline-flex w-fit max-w-full items-center gap-0.5 rounded-full bg-seed/6 p-1 dark:bg-white/8", className)}>
+      <GlassLens value={value} orientation="horizontal" />
       {options.map((o) => {
         const on = o.id === value;
         return (
           <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.id)}
-            className={cn("relative inline-flex shrink-0 items-center gap-1.5 rounded-[10px] font-medium whitespace-nowrap transition-colors",
-              size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm", on ? "text-zinc-100" : "text-mute hover:text-zinc-200")}>
-            {on && <motion.span layoutId={layoutId} transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-[10px] bg-ink-2 shadow-sm ring-1 ring-line" />}
-            <span className="relative inline-flex items-center gap-1.5">{o.icon}{o.label}</span>
+            className={cn("relative inline-flex shrink-0 items-center rounded-full font-semibold whitespace-nowrap transition-colors",
+              size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-1.5 text-sm", on ? "text-zinc-100" : "text-mute hover:text-zinc-200")}>
+            {on && <span aria-hidden data-glass-highlight="" className="absolute inset-0 rounded-full bg-ink-2 shadow-sm [[data-glass-moving]_&]:opacity-0" />}
+            <span className="relative z-20 inline-flex items-center gap-1.5">{o.icon}{o.label}</span>
           </button>
         );
       })}
     </div>
   );
+}
+
+const TILES = ["from-[#0b7d47] to-[#3f9e3a]", "from-[#c98a06] to-[#e0701f]", "from-[#0a6aa8] to-[#2f8fd0]", "from-[#6b3fd0] to-[#9a5be0]", "from-[#0d7f86] to-[#0b7d47]", "from-[#b93a63] to-[#d65f4a]"];
+/** Coloured tile with a company's first letters. The same name always gets the same colour. */
+export function Monogram({ name, className }: { name: string; className?: string }) {
+  let h = 2166136261;
+  for (const c of name) h = Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0;
+  h = (h ^ (h >>> 15)) >>> 0;
+  const letters = name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? "").join("").toUpperCase();
+  return <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br text-xs font-bold text-white shadow-sm ring-1 ring-white/30 ring-inset", TILES[h % TILES.length], className)}>{letters}</span>;
 }
 
 /**
@@ -240,7 +251,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
           <motion.div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
             initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }}
             transition={{ type: "spring", stiffness: 340, damping: 30 }}
-            className={cn("glass relative max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl p-6 shadow-2xl outline-none sm:rounded-3xl", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
+            className={cn("glass-pop relative max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl p-6 shadow-2xl outline-none sm:rounded-3xl", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
             <div className="mb-4 flex items-center justify-between gap-4">
               <h2 id={titleId} className="font-display text-xl font-bold">{title}</h2>
               <IconButton label="Close" onClick={onClose}><X size={18} /></IconButton>

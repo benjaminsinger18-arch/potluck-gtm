@@ -10,7 +10,7 @@ import { withFeature } from "@/lib/egress";
 import { bridgeAlive, bridgeFetch, bridgeToken } from "@/lib/bridge";
 import { download, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
-import { Card, Chip, Empty, Input, Modal, ScoreBar, SectionTitle, Textarea, TierBadge, HelperCommand } from "@/components/ui";
+import { Card, Chip, Empty, Input, Modal, Monogram, ScoreBar, SectionTitle, Textarea, TierBadge, HelperCommand } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { LabeledProgress } from "@/components/watermelon/progress";
@@ -63,7 +63,7 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
 
   return (
     <Modal open={open} onClose={close} title="Add companies" wide>
-      <FluidTabs layoutId="import-tabs" active={mode} onChange={setMode} tabs={[{ id: "csv", label: "Spreadsheet", icon: <FileText size={15} /> }, { id: "domains", label: "Domains", icon: <Globe size={15} /> }]} />
+      <FluidTabs active={mode} onChange={setMode} tabs={[{ id: "csv", label: "Spreadsheet", icon: <FileText size={15} /> }, { id: "domains", label: "Domains", icon: <Globe size={15} /> }]} />
       <div className="mt-4 space-y-3">
         {mode === "csv" && (
           <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void load(e.dataTransfer.files[0]); }}
@@ -263,7 +263,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
       <motion.div className="fixed inset-0 z-40 bg-seed/20" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} aria-hidden />
       <motion.aside role="dialog" aria-modal aria-label={a.name}
         initial={{ x: 420, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 420, opacity: 0 }} transition={{ type: "spring", stiffness: 300, damping: 32 }}
-        className="glass fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto border-l p-6 shadow-2xl">
+        className="glass-pop fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto border-l p-6 shadow-2xl">
         <div className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2"><TierBadge tier={s.tier} /><span className="font-mono text-sm text-mute tabular-nums">{s.score} pts</span>{s.blend !== undefined && <span className="font-mono text-sm text-mute tabular-nums">Blend {s.blend}</span>}</div>
@@ -357,6 +357,7 @@ export function Accounts() {
   }, [rows, sort]);
   const selected = sel ? scored.find((s) => s.account.id === sel) : undefined;
   const has = ws.accounts.length > 0;
+  const longTier = scored.some((s) => s.tier.length > 2); // ENTERPRISE and friends need a wider column
 
   const filtered = sorted.length !== scored.length;
   const exportCsv = () => {
@@ -399,8 +400,8 @@ export function Accounts() {
       ) : (
         <Card className="overflow-hidden p-0">
           <div className="flex flex-col gap-3 border-b border-line p-3 sm:flex-row sm:items-center sm:p-4">
-            <div className="-mx-1 min-w-0 overflow-x-auto px-1 pb-0.5">
-              <FluidTabs layoutId="acct-tabs" active={tab} onChange={setTab} tabs={[
+            <div className="min-w-0">
+              <FluidTabs active={tab} onChange={setTab} tabs={[
                 { id: "all", label: `All ${scored.length}` }, { id: "A", label: `A ${n("A")}` }, { id: "B", label: `B ${n("B")}` }, { id: "C", label: `C ${n("C")}` },
                 { id: "other", label: `Other ${scored.length - n("A") - n("B") - n("C")}` },
               ]} />
@@ -415,7 +416,7 @@ export function Accounts() {
             <table className="w-full table-fixed text-sm">
               <thead>
                 <tr className="text-left text-xs font-medium text-mute">
-                  <SortTh k="group" label="Group" sort={sort} onSort={toggleSort} className="w-16 px-3 py-2.5 sm:w-20 sm:px-4" />
+                  <SortTh k="group" label="Group" sort={sort} onSort={toggleSort} className={cn("px-3 py-2.5 sm:px-4", longTier ? "w-24 sm:w-32" : "w-16 sm:w-20")} />
                   <SortTh k="name" label="Company" sort={sort} onSort={toggleSort} className="px-3 sm:px-4" />
                   <SortTh k="score" label="Score" sort={sort} onSort={toggleSort} className="w-24 px-3 sm:w-36 sm:px-4" />
                   <th scope="col" className="hidden w-[38%] px-4 md:table-cell">Why</th>
@@ -425,9 +426,9 @@ export function Accounts() {
                 {sorted.slice(0, limit).map((s) => (
                   <tr key={s.account.id} tabIndex={0} aria-label={`${s.account.name}, group ${s.tier}, score ${s.score}`}
                     onClick={() => open(s.account.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(s.account.id); } }}
-                    className={cn("cursor-pointer border-t border-line/60 transition-colors hover:bg-ink-3 focus-visible:bg-ink-3 focus-visible:outline-none", sel === s.account.id && "bg-ink-3")}>
-                    <td className="px-3 py-3 sm:px-4"><TierBadge tier={s.tier} /></td>
-                    <td className="min-w-0 px-3 sm:px-4"><div className="truncate font-semibold">{s.account.name}</div>{s.account.domain && <div className="truncate text-xs text-mute">{s.account.domain}</div>}</td>
+                    className={cn("cursor-pointer border-t border-line/60 transition-colors hover:bg-rind/6 focus-visible:bg-rind/10 focus-visible:outline-none", sel === s.account.id && "bg-ink-3")}>
+                    <td className="py-3 pr-1 pl-3 sm:px-4"><TierBadge tier={s.tier} /></td>
+                    <td className="min-w-0 px-3 sm:px-4"><div className="flex items-center gap-3"><Monogram name={s.account.name} className="hidden sm:grid" /><div className="min-w-0"><div className="truncate font-semibold">{s.account.name}</div>{s.account.domain && <div className="truncate text-xs text-mute">{s.account.domain}</div>}</div></div></td>
                     <td className="px-3 sm:px-4"><div className="mb-1 font-mono text-xs tabular-nums">{s.score}{s.blend !== undefined && <span className="ml-1.5 hidden text-mute sm:inline">Blend {s.blend}</span>}</div><ScoreBar score={s.score} /></td>
                     <td className="hidden truncate px-4 text-xs text-mute md:table-cell">{s.why.slice(0, 3).join(", ")}</td>
                   </tr>
