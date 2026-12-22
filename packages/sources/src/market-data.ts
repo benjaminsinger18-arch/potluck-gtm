@@ -21,7 +21,7 @@ export interface MarketBase {
   /** Two filters were multiplied as if unrelated. */
   assumed: boolean;
   /** Filters this segment's data can't apply. Shown, never silently dropped. */
-  ignored: ("age" | "sex" | "income")[];
+  ignored: ("age" | "sex" | "income" | "income above $200k")[];
 }
 
 type Row = Record<string, string | number>;
@@ -41,8 +41,10 @@ export function bucketRange(label: string): [number, number] {
   if (/^\s*</.test(label) || /less than/i.test(label)) return [0, n[0] ?? 0];
   return n.length >= 2 ? [n[0]!, n[1]! + 1] : [n[0] ?? 0, Infinity];
 }
-/** Part of a bucket at or above `min`. The open top bucket counts whole. */
-const above = ([lo, hi]: [number, number], min: number) => (lo >= min ? 1 : hi <= min ? 0 : hi === Infinity ? 1 : (hi - min) / (hi - lo));
+/** The Census groups every household from $200,000 up. */
+const TOP = 200_000;
+/** Part of a bucket at or above `min`. */
+const above = ([lo, hi]: [number, number], min: number) => (lo >= min ? 1 : hi <= min ? 0 : (hi - min) / (hi - lo));
 
 const rowsBy = (rows: Row[], level: string, measure: string, weight: (r: Row) => number = () => 1): MarketRow[] => {
   const m = new Map<string, MarketRow>();
@@ -84,7 +86,8 @@ async function people(ctx: SourceContext, a: Area, range: { min: number; max?: n
 }
 
 /** Share of households at or above an income, per area. */
-async function incomeShare(ctx: SourceContext, a: Area, min: number): Promise<{ count: MarketRow[]; share: Map<string, number> }> {
+async function incomeShare(ctx: SourceContext, a: Area, wanted: number): Promise<{ count: MarketRow[]; share: Map<string, number> }> {
+  const min = Math.min(wanted, TOP);
   const all = await dataUsa(ctx, "acs_yg_household_income_5", ACS_YEAR, [a.level, "Household Income Bucket"], "Household Income", a.cuts);
   const count = rowsBy(all, a.level, "Household Income", (r) => above(bucketRange(String(r["Household Income Bucket"])), min));
   const total = new Map(rowsBy(all, a.level, "Household Income").map((r) => [r.state, r.value]));
@@ -117,7 +120,8 @@ export async function fetchBase(q: MarketQuery, raw: SourceContext): Promise<Mar
     // A survey share for everyone, applied to one age group or sex, assumes that group is average.
     return done(r.rows, { assumed: r.assumed || (!!q.segment?.share && !!(q.age || q.sex)), ignored: skip("income") });
   }
-  if (base.kind === "income") return done((await incomeShare(ctx, area, q.income?.min ?? base.min)).count, { ignored: skip("age", "sex") });
+  const cap = (q.income?.min ?? 0) > TOP ? ["income above $200k" as const] : [];
+  if (base.kind === "income") return done((await incomeShare(ctx, area, q.income?.min ?? base.min)).count, { ignored: [...skip("age", "sex"), ...cap] });
   if (base.kind === "veterans") return done(rowsBy(await dataUsa(ctx, "acs_ygv_veterans_5", ACS_YEAR, [lv], "Veterans", cuts), lv, "Veterans"), { ignored: skip("age", "sex", "income") });
   if (base.kind === "remote") return done(rowsBy(await dataUsa(ctx, "acs_ygt_means_of_transportation_to_work_5", ACS_YEAR, [lv, "Transportation Means"], "Commute Means", cuts), lv, "Commute Means", (r) => (/home/i.test(String(r["Transportation Means"])) ? 1 : 0)), { ignored: skip("age", "sex", "income") });
   // Households, owners, renters.
@@ -125,7 +129,7 @@ export async function fetchBase(q: MarketQuery, raw: SourceContext): Promise<Mar
   const hh = rowsBy(rows, lv, "Household Ownership", (r) => (base.kind === "households" || String(r["Occupied By"]).toLowerCase().startsWith(base.kind === "owners" ? "owner" : "renter") ? 1 : 0));
   if (!q.income) return done(hh, { ignored: skip("age", "sex") });
   const inc = await incomeShare(ctx, area, q.income.min);
-  return done(hh.map((r) => ({ ...r, value: Math.round(r.value * (inc.share.get(r.state) ?? 0)) })), { assumed: base.kind !== "households" || !!q.segment?.share, ignored: skip("age", "sex") });
+  return done(hh.map((r) => ({ ...r, value: Math.round(r.value * (inc.share.get(r.state) ?? 0)) })), { assumed: base.kind !== "households" || !!q.segment?.share, ignored: [...skip("age", "sex"), ...cap] });
 }
 
 type Bank = [unknown, ({ country: { value: string }; value: number | null; date: string })[] | null];
@@ -141,17 +145,4 @@ async function worldPopulation(country: string, ctx: SourceContext): Promise<Mar
   return { rows: [{ state: id, name: country, value: hit.value! }], year: Number(hit.date), source: "World Bank", url: `https://data.worldbank.org/indicator/SP.POP.TOTL?locations=${id}`, assumed: false, ignored: ["age", "sex", "income"] };
 }
 
-type Views = { items?: { timestamp: string; views: number }[] };
-/** Month with the most Wikipedia reading about a topic over the last two years. Worldwide, so only a hint. */
-export async function busiestMonth(article: string, ctx: SourceContext, now = new Date()): Promise<string | null> {
-  const ym = (d: Date) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}01`;
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)), start = new Date(Date.UTC(now.getUTCFullYear() - 2, now.getUTCMonth(), 1));
-  const j = (await cachedJson(ctx, `https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/${encodeURIComponent(article)}/monthly/${ym(start)}/${ym(end)}`)) as Views | null;
-  const by = new Map<number, number>();
-  for (const i of j?.items ?? []) { const m = Number(i.timestamp.slice(4, 6)); by.set(m, (by.get(m) ?? 0) + i.views); }
-  if (by.size < 12) return null;
-  const top = [...by].sort((a, b) => b[1] - a[1])[0]!;
-  return new Date(Date.UTC(2024, top[0] - 1, 15)).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
-}
-
-export const MARKET_HOSTS = ["api.datausa.io", ...PLACE_HOSTS, "wikimedia.org", "api.worldbank.org"];
+export const MARKET_HOSTS = ["api.datausa.io", ...PLACE_HOSTS, "api.worldbank.org"];

@@ -38,10 +38,13 @@ function parseAge(t: string): { age?: { min: number; max?: number }; rest: strin
 
 function parseIncome(t: string): { income?: { min: number }; rest: string } {
   const re = /\b(?:(?:earning|making|with|income|incomes|household income)\s+)*(?:over|above|more than|at least)?\s*\$\s*(\d[\d,]*)\s*(k\b)?\s*\+?(?:\s*(?:household\s+)?incomes?)?/i;
-  const m = t.match(re);
+  // Without a "$" it needs both "over" and "k", so "10k runners" stays a race.
+  const bare = /\b(?:(?:earning|making|with|income|incomes)\s+)*(?:over|above|more than|at least)\s+(\d[\d,]*)\s*(k)\b\s*\+?(?:\s*(?:household\s+)?incomes?)?/i;
+  const used = re.test(t) ? re : bare;
+  const m = t.match(used);
   if (!m) return { rest: t };
   const n = Number(m[1]!.replace(/,/g, "")) * (m[2] ? 1000 : 1);
-  return n >= 1000 ? { income: { min: n }, rest: t.replace(re, " ") } : { rest: t };
+  return n >= 1000 ? { income: { min: n }, rest: t.replace(used, " ") } : { rest: t };
 }
 
 const phrase = (text: string, w: string) => ` ${text} `.includes(` ${w} `);
@@ -62,7 +65,7 @@ export function parseMarket(text: string): MarketQuery {
   const region = parseRegion(rest);
   if (!country) {
     const m = rest.match(/\b(?:in|near|around)\s+(?:the\s+)?([\p{L}\d][\p{L}\d .'-]*?(?:,\s*[\p{L} .]+)?)\s*(?:\barea\b)?\s*$/iu);
-    const cand = m?.[1]?.replace(/\s+area$/i, "").trim();
+    const cand = m?.[1]?.replace(/\s+area$/i, "").trim().replace(/^bay$/i, "San Francisco Bay Area");
     if (cand) {
       const left = parseRegion(cand);
       if (!left.found || left.rest.replace(/[\s,]+/g, "")) { place = cand; rest = rest.slice(0, m!.index); }

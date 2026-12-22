@@ -44,9 +44,13 @@ describe("places", () => {
     expect((await skip(findPlaces("02903", ctx))).map((p) => [p.label, p.city])).toEqual([["02903, Providence, RI", "Providence"]]);
   });
   it("marks whole states as too big, returns nothing for a typo", async () => {
-    const { ctx } = fake((u) => ({ features: u.includes("zzz") ? [] : [feat("Ohio", "", "US", "United States", { type: "state" })] }));
+    const { ctx } = fake((u) => u.includes("nominatim") ? [] : ({ features: u.includes("zzz") ? [] : [feat("Ohio", "", "US", "United States", { type: "state" })] }));
     expect((await skip(findPlaces("Ohio", ctx)))[0]).toMatchObject({ label: "Ohio, OH", big: true, state: "OH" });
     expect(await skip(findPlaces("zzz", ctx))).toEqual([]);
+  });
+  it("uses Nominatim when Photon knows nothing", async () => {
+    const { ctx } = fake((u) => (u.includes("photon") ? { features: [] } : [{ lat: "41.5", lon: "-71.3", name: "Tiny", category: "place", addresstype: "village", address: { village: "Tiny", state: "Rhode Island", country_code: "us" } }]));
+    expect(await skip(findPlaces("Tiny", ctx))).toHaveLength(1);
   });
   it("uses Nominatim when Photon is down", async () => {
     const { ctx } = fake((u) => (u.includes("photon") ? new TypeError("refused") : [{ lat: "41.8", lon: "-71.4", name: "Providence", category: "boundary", addresstype: "city", address: { city: "Providence", state: "Rhode Island", country_code: "us", county: "Providence County" } }]));
@@ -91,6 +95,12 @@ describe("registries", () => {
     const b = (id: string, t: string) => ({ id, name: id, brewery_type: t, address_1: null, city: "Providence", state: "Rhode Island", postal_code: "02903-1", longitude: -71.41, latitude: 41.82, phone: "4015550111", website_url: null });
     const { ctx } = fake(() => [b("open", "micro"), b("gone", "closed"), b("soon", "planning")]);
     expect((await skip(by("brewery").find(q("brewery"), ctx))).map((t) => t.name)).toEqual(["open"]);
+  });
+  it("reads further pages, three at most", async () => {
+    const b = (n: number) => ({ id: `${n}`, name: `Brew ${n}`, brewery_type: "micro", address_1: null, city: "P", state: "RI", postal_code: "02903", longitude: -71.41, latitude: 41.82, phone: null, website_url: null });
+    const { ctx, calls } = fake((u) => Array.from({ length: 100 }, (_, i) => b(Number(new URL(u).searchParams.get("page")) * 1000 + i)));
+    expect(await skip(by("brewery").find(q("brewery"), ctx))).toHaveLength(300);
+    expect(calls).toHaveLength(3);
   });
   it("asks FDIC for active banks and cuts by real distance", async () => {
     const d = (ID: string, LATITUDE: number) => ({ data: { ID, NAME: ID, LATITUDE, LONGITUDE: -71.41 } });
@@ -165,6 +175,23 @@ describe("merging", () => {
   });
   it("keeps two branches that share a website", () => {
     expect(mergeTargets([[T({ name: "VetCo North", website: "vetco.example", lat: 41.7, lon: -71.4, address: "1 A St" }), T({ name: "VetCo South", website: "vetco.example", lat: 41.9, lon: -71.4, address: "2 B St" })]])).toHaveLength(2);
+  });
+  it("two offices of one practice stay two, in results and in Companies", () => {
+    const o = (id: string, address: string) => T({ id, name: "CVS", website: "cvs.example", phone: "(401) 555-0100", address, zip: "02903" });
+    const two = mergeTargets([[o("1", "1 Main St"), o("2", "9 Elm St")]]);
+    expect(two).toHaveLength(2);
+    const acc = two.map((t) => targetToAccount(t, "Pharmacies"));
+    expect(new Set(acc.map((a) => a.id)).size).toBe(2);
+    expect(dedupe([], acc)).toHaveLength(2);
+    expect(dedupe(dedupe([], acc), acc)).toHaveLength(2);
+    // A plain imported row with that website still joins.
+    expect(dedupe([{ id: "x", name: "CVS", domain: "cvs.example", fields: {} }], [acc[0]!])).toHaveLength(1);
+  });
+  it("tells St Charles from St James, and survives a missing longitude", () => {
+    const c = (address: string) => T({ name: "Cafe", address, zip: "70130" });
+    expect(mergeTargets([[c("50 St Charles Ave"), c("50 St James Ave")]])).toHaveLength(2);
+    expect(mergeTargets([[c("50 St Charles Ave"), c("50 St Charles Avenue, Suite 4")]])).toHaveLength(1);
+    expect(() => targetToAccount(T({ name: "X", lat: 41.8 }), "Cafes")).not.toThrow();
   });
   it("chains aren't independent", () => {
     const l = [T({ id: "1", name: "Solo" }), T({ id: "2", name: "Tagged", brand: "Big" }), ...["3", "4", "5"].map((id) => T({ id, name: "Chain" }))];

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Copy, Download, PieChart, RefreshCw, Sparkles } from "lucide-react";
 import { channelsFor, getCategory, parseMarket, roundCount, shareFor, sizeMarket, type Channel, type MarketQuery, type MarketSize } from "@potluck/core";
-import { MARKET_HOSTS, busiestMonth, fetchBase, type SourceContext } from "@potluck/sources";
+import { MARKET_HOSTS, fetchBase, type SourceContext } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { sourceCache } from "@/lib/vault";
 import { withFeature } from "@/lib/egress";
@@ -63,14 +63,11 @@ export function Market() {
     const ctx: SourceContext = { fetch: window.fetch.bind(window), cache: sourceCache, signal: ctl.signal };
     try {
       const q = parseMarket(t);
-      const [base, month] = await withFeature("market", () => Promise.all([
-        fetchBase(q, ctx),
-        q.segment?.article ? busiestMonth(q.segment.article, ctx).catch(() => null) : null,
-      ]));
+      const base = await withFeature("market", () => fetchBase(q, ctx));
       if (ctl.signal.aborted) return;
       void sourceCache.flush().catch(() => undefined);
       const s = shareFor(q);
-      setM({ text: t, q, base, low: s ? pct(s.low) : "", high: s ? pct(s.high) : "", origin: s ? "source" : "none", month });
+      setM({ text: t, q, base, low: s ? pct(s.low) : "", high: s ? pct(s.high) : "", origin: s ? "source" : "none" });
     } catch (e) {
       if (ctl.signal.aborted) return;
       const msg = (e as Error).message;
@@ -100,14 +97,14 @@ export function Market() {
     setThinking("share");
     try {
       const g = await aiShare(ws, m.text, unitOf(m.q));
-      if (g) setM((x) => (x?.text === m.text ? { ...x, low: String(g.low), high: String(g.high), origin: "ai" } : x));
+      if (g) setM((x) => (x?.base === m.base && x.origin === "none" ? { ...x, low: String(g.low), high: String(g.high), origin: "ai" } : x));
       else toast("No guess", "info");
     } catch (e) { toast((e as Error).message, "err"); } finally { setThinking(""); }
   };
   const tailor = async () => {
     if (!m) return;
     setThinking("channels");
-    try { const c = await aiChannels(ws, m.q, channelsFor(m.q)); if (session.market?.text === m.text) setTailored(c); }
+    try { const c = await aiChannels(ws, m.q, channelsFor(m.q)); if (session.market?.base === m.base) setTailored(c); }
     catch (e) { toast((e as Error).message, "err"); } finally { setThinking(""); }
   };
   const target = (label: string) => { session.prefill = { what: label, where: m?.q.place ?? "" }; go("find"); };
@@ -157,7 +154,6 @@ export function Market() {
                   </div>
                 )}
                 {m.base.assumed && <div className="flex items-center justify-between py-3"><dt className="font-semibold">Combined filters</dt><dd className="text-mute">Assumed unrelated</dd></div>}
-                {m.month && <div className="flex items-center justify-between py-3"><dt className="font-semibold">Busiest month</dt><dd>{m.month} <Src href={`https://pageviews.wmcloud.org/?project=en.wikipedia.org&pages=${m.q.segment!.article}`}>Wikipedia, worldwide</Src></dd></div>}
               </dl>
             </Card>
 

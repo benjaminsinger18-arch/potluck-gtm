@@ -4,7 +4,9 @@ import { milesBetween } from "./util";
 
 const norm = (s?: string) => (s ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
   .replace(/\b(the|llc|inc|ltd|co|corp|pc|pllc|llp|dds|dmd|dvm|and)\b/g, " ").replace(/[^\p{L}\p{N}]+/gu, "");
-const street = (s?: string) => (s ?? "").toLowerCase().replace(/\b(street|avenue|road|boulevard|drive|lane|highway|suite|ste|unit|st|ave|rd|blvd|dr|ln|hwy)\b.*$/, "").replace(/[^a-z0-9]+/g, "");
+/** Street without the suite or the ending, so "5 Main Street" equals "5 Main St Ste 2". "St James" keeps its "St". */
+const street = (s?: string) => (s ?? "").toLowerCase().replace(/[,#].*$/, "").replace(/\b(suite|ste|unit|apt|floor|fl)\b.*$/, "").replace(/[.\s]+$/, "")
+  .replace(/\s(street|avenue|road|boulevard|drive|lane|highway|st|ave|rd|blvd|dr|ln|hwy)$/, "").replace(/[^a-z0-9]+/g, "");
 
 /** Same business? Never on the name alone: two towns can each have an "Animal Hospital". */
 export function sameTarget(a: Target, b: Target): boolean {
@@ -15,7 +17,9 @@ export function sameTarget(a: Target, b: Target): boolean {
   const gap = located ? milesBetween({ lat: a.lat!, lon: a.lon! }, { lat: b.lat!, lon: b.lon! }) : null;
   const close = gap !== null && gap < 0.3;
   const apart = gap !== null && gap > 1;
-  if (a.phone && a.phone === b.phone && !apart) return true;
+  // Without map points, two different streets with one phone are two offices.
+  const offices = gap === null && !!street(a.address) && !!street(b.address) && !sameStreet;
+  if (a.phone && a.phone === b.phone && !apart && !offices) return true;
   if (a.website && a.website === b.website && (close || sameStreet || (sameName && !apart && (!a.address || !b.address)))) return true;
   if (!sameName) return false;
   if (sameStreet || close) return true;
@@ -69,7 +73,7 @@ export function fitOf(t: Target, w: FitWeights, miles: number, independent: bool
 
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 
-export const placeId = (t: Target) => `${slug(t.name)}@${slug(t.zip ?? t.city ?? (t.lat !== undefined ? `${t.lat.toFixed(2)},${t.lon!.toFixed(2)}` : t.id))}`;
+export const placeId = (t: Target) => [`${slug(t.name)}@${slug(t.zip ?? t.city ?? (t.lat !== undefined && t.lon !== undefined ? `${t.lat.toFixed(2)},${t.lon.toFixed(2)}` : t.id))}`, street(t.address)].filter(Boolean).join("-");
 
 /** Row for Companies. `place_id` keeps same-named businesses in different places apart there. */
 export function targetToAccount(t: Target, category: string): Account {
@@ -80,5 +84,5 @@ export function targetToAccount(t: Target, category: string): Account {
   put("found_in", t.sources.join(", "));
   Object.assign(fields, t.extra?.fields);
   const lists = Object.fromEntries(Object.entries(t.extra?.lists ?? {}).filter(([, v]) => v.length));
-  return { id: t.website ?? place_id, name: t.name, ...(t.website ? { domain: t.website } : {}), fields, ...(Object.keys(lists).length ? { lists } : {}), updatedAt: new Date().toISOString() };
+  return { id: place_id, name: t.name, ...(t.website ? { domain: t.website } : {}), fields, ...(Object.keys(lists).length ? { lists } : {}), updatedAt: new Date().toISOString() };
 }

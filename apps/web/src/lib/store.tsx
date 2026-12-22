@@ -65,8 +65,8 @@ export function WorkspaceProvider({ initial, children, onLock, onElsewhere }: { 
       dirty.current = false;
       try {
         await vault.save("workspace", latest.current);
-        await vault.sourceCache.flush();
-      } catch { /* locked or vault deleted elsewhere: nothing to save into */ }
+      } catch { dirty.current = vault.isUnlocked(); /* failed: the next save tries again. Locked: nothing to save into */ }
+      await vault.sourceCache.flush().catch(() => undefined);
       if (!dirty.current) setSaving(false);
     });
     return chain.current;

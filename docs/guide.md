@@ -6,6 +6,8 @@ Everything Potluck does and how it works. For a two-minute overview, open the ap
 - [Getting started](#getting-started)
 - [Your password and privacy](#your-password-and-privacy)
 - [Setup wizard and packs](#setup-wizard-and-packs)
+- [Market](#market)
+- [Find](#find)
 - [Companies](#companies)
 - [Free data sources (Find info)](#free-data-sources-find-info)
 - [Ranking](#ranking)
@@ -43,9 +45,11 @@ It also has industry packs for telecom, manufacturing, healthcare, life sciences
 
 ### What it does
 
-1. **Ranks your list.** Import companies, score them with rules that fit your world, and sort them into groups A, B and C. See [Ranking](#ranking).
-2. **Spots who's ready.** Pull free public signals (hiring, tech stack, launches) and see what changed since last time. See [Free data sources](#free-data-sources-find-info) and [Changes](#changes).
-3. **Drafts the first email.** Emails or 5-step sequences from templates, with anything that needs a human check highlighted. See [Drafts](#drafts).
+1. **Sizes a market.** Type who you want to reach and where, and get a sourced size and the best ways to reach them. See [Market](#market).
+2. **Finds local businesses.** Pick a type and a town, and get names, phones and websites from free public sources. See [Find](#find).
+3. **Ranks your list.** Import companies, score them with rules that fit your world, and sort them into groups A, B and C. See [Ranking](#ranking).
+4. **Spots who's ready.** Pull free public signals (hiring, tech stack, launches) and see what changed since last time. See [Free data sources](#free-data-sources-find-info) and [Changes](#changes).
+5. **Drafts the first email.** Emails or 5-step sequences from templates, with anything that needs a human check highlighted. See [Drafts](#drafts).
 
 ### What it doesn't do
 
@@ -123,6 +127,59 @@ After setup, a short tour points at each screen:
 
 Switching packs later replaces the scoring rules and templates; your accounts stay. Each pack also turns on its own free data sources (the default pack too). If you changed the data sources by hand, a pack switch leaves them as you set them.
 
+## Market
+
+![Market](img/market.png)
+
+Type customers and a place in one line, then press **Size it**. Examples: `pet owners in New England`, `homeowners over $100k in Ohio`, `women over 50 in Texas`, `dentists in Ohio`, `runners near Boston, MA`. With no place, it sizes the whole US.
+
+**How the number is made:** a count × a share.
+
+- **The count** comes from the US Census. Households and people use the American Community Survey (5-year, 2024). Businesses use County Business Patterns (2022), which counts places with employees, so solo businesses without staff are missing. A town is sized by its county, and the label shows which one. If the county can't be matched, the state is used.
+- **The share** comes from published national surveys, linked next to it. Two surveys that disagree give a range. The same share is used everywhere, so local differences aren't captured. Type your own numbers to change it.
+- **Counted directly:** homeowners, renters, age groups, veterans, people working from home and business types need no survey share.
+
+**Marks**
+- **Estimate**: built from a survey share. **Your estimate**: you changed the share. **AI guess**: your AI picked it.
+- **Assumed unrelated**: two filters (such as income and owning a home) were multiplied as if one doesn't affect the other. In real life they often do.
+- **Age not counted** (or income, sex): the filter couldn't be applied, so the size ignores it. The Census groups all incomes from $200,000 up, so a higher cutoff counts everyone from there.
+- **?**: no published share was found. The count still shows. Type a share, or press **Guess** if an AI is set up.
+
+**Other countries** show total population (World Bank) and no share, because the surveys only cover the US.
+
+**Reach them** lists three ways to reach this group, each with a first step. They come from rules built into Potluck, matched to the type of customer. **Tailor** has your AI rewrite the first steps.
+
+**Find targets** opens [Find](#find) with a business type that serves this market. **Copy** and **Download** give you the result with every source.
+
+## Find
+
+![Find](img/find.png)
+
+Pick a **Business** type, a town or ZIP, and a distance. Press **Find**. Results appear as each source answers. If several towns share the name, choose the right one next to the count.
+
+| Source | What you get | What it sends, and where | Runs in |
+|:---|:---|:---|:---|
+| OpenStreetMap | Local businesses, phones, websites | The place, business type and distance, to photon.komoot.io and nominatim.openstreetmap.org | Browser |
+| OpenStreetMap, full | More of the same, when its busy server answers | The same, to overpass-api.de | Browser |
+| Federal contractors | Businesses paid by federal contracts | The town and industry code, to api.usaspending.gov | Browser |
+| Open Brewery DB | Breweries, skipping closed ones | The location, to api.openbrewerydb.org | Browser |
+| FDIC banks | Insured banks, by main office | A box around the place, to api.fdic.gov | Browser |
+| College Scorecard | Colleges | The location, to api.data.gov | Browser |
+| Health providers | Registered practices (organizations only, never people) | The town and specialty, to npiregistry.cms.hhs.gov | Helper app |
+| Nonprofits | Nonprofits that file with the IRS | The town, to projects.propublica.org | Helper app |
+
+Federal contractors, Health providers and Nonprofits search the town only, whatever the distance. Only the sources that fit the business type are asked. **busy** means a source didn't answer; the others still count. **needs helper** means it runs only with `npx potluck-gtm serve`.
+
+**Fit** is 0 to 100: has a phone, has a website, is nearby, looks independent, and appears in several sources. Hover a score to see why. Press **Fit** to change what matters. **Independent** means the map doesn't tag it as a chain and the name shows up fewer than three times nearby. It's a good hint, not proof.
+
+**Scan websites** (helper app only) reads up to 40 of the sites found, for a published phone and role inboxes such as `info@`. It follows each site's `robots.txt`.
+
+**Save** keeps a search. Run it again later and anything not seen before is marked **New**. Answers are kept for 24 hours, so check back the next day or later.
+
+**Add to Companies** copies the ticked rows, ready to [rank](#ranking) and [draft](#drafts) for. Same-named businesses in different towns stay separate. Unsaved results clear when Potluck locks.
+
+**Good to know:** free maps miss some businesses, especially trades that work from a van. Check a phone number before you rely on it, and follow the calling and email rules where you live.
+
 ## Companies
 
 ![Companies](img/accounts.png)
@@ -155,7 +212,7 @@ Turn sources on in **Settings → Data sources**. The table below says exactly w
 | Wikidata company facts | Industry, HQ, size, parent company | The company domain, to the public Wikidata SPARQL endpoint | Browser |
 | PeeringDB network footprint | Networks, exchange points, facilities | The company domain, to the public PeeringDB API | Browser |
 | New subdomains (certificates) | New subdomains, often a sign of a launch | The company domain, to crt.sh (can be slow) | Browser |
-| Website scan | Pages and keywords from the company's own site | Plain GET requests to the company's own website, from your computer | Helper app |
+| Website scan | Phone, role inboxes and keywords from the company's own site, unless its `robots.txt` says no | Plain GET requests to the company's own website, from your computer | Helper app |
 | SEC EDGAR | Facts on US public companies | One request to data.sec.gov, after matching the name locally against SEC's ticker list | Helper app |
 
 ![Settings: Data sources](img/settings-data-sources.png)
@@ -365,6 +422,18 @@ Runs the app at `http://127.0.0.1:4777` plus the local bridge, and opens your br
 - `--origin url`: let another copy of the app use this bridge.
 - `--no-open`: don't open a browser.
 
+### `find`
+```sh
+potluck find dentists --near "Dayton, OH" [--miles 25] [-o dentists.csv]
+```
+Asks every free source that fits, then writes one CSV, best fit first. See [Find](#find).
+
+### `market`
+```sh
+potluck market "pet owners in New England" [-o market.txt]
+```
+Prints the size, its sources and three ways to reach the group. See [Market](#market).
+
 ### `packs`
 Lists every pack with its id. Use the id with `--pack`.
 
@@ -447,6 +516,7 @@ From the command line, `potluck weekly accounts.csv` does steps 1 to 3 in one go
 | A source says it needs the CLI | Run `npx potluck-gtm serve` and use the app it opens. |
 | "Local bridge not running" | The bridge token is in the link `serve` opens. Open the app from that link, not from a bookmark. |
 | AI key fails | Check the error shown in Settings → AI. Gemini keys come from aistudio.google.com/apikey. |
+| Find says **busy** | That free server is overloaded or limiting requests. Wait a few minutes and search again. Colleges allow about 30 requests an hour. |
 | GitHub source stops | The free limit is 60 lookups an hour. Try again later. |
 | Website and local app show different data | They are separate vaults. Use Backup in Settings → Backup & data. |
 | A request shows as blocked | Its host isn't turned on. Turn the source on, or use `serve --allow host`. |

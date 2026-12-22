@@ -126,24 +126,25 @@ function mergeTwo(a: Account, b: Account, bWins: boolean): Account {
  */
 export function dedupe(accounts: Account[], incoming?: Account[]): Account[] {
   const out: Account[] = [];
-  const byDomain = new Map<string, number>();
+  const byDomain = new Map<string, number[]>();
   const byName = new Map<string, number[]>();
-  // Rows from Find carry a place: the same name in two places is two businesses.
+  // Rows from Find carry a place: the same name or website in two places is two businesses.
   const place = (a: Account) => String(a.fields.place_id ?? "");
+  const samePlace = (a: Account, b: Account) => !place(a) || !place(b) || place(a) === place(b);
   const add = (a: Account, wins: boolean) => {
     const dk = rootDomain(a.domain);
     const nk = normName(a.name);
-    let i = dk ? byDomain.get(dk) : undefined;
+    let i = dk ? byDomain.get(dk)?.find((j) => samePlace(a, out[j]!)) : undefined;
     // Same name: join when one side has no domain (never merge two different domains).
     if (i === undefined && nk) {
-      i = byName.get(nk)?.find((j) => (!dk || !rootDomain(out[j]!.domain)) && (!place(a) || !place(out[j]!) || place(a) === place(out[j]!)));
+      i = byName.get(nk)?.find((j) => (!dk || !rootDomain(out[j]!.domain)) && samePlace(a, out[j]!));
     }
     if (i === undefined) {
       out.push(a);
       i = out.length - 1;
     } else out[i] = mergeTwo(out[i]!, a, wins);
     const d = rootDomain(out[i]!.domain);
-    if (d && !byDomain.has(d)) byDomain.set(d, i);
+    if (d && !byDomain.get(d)?.includes(i)) byDomain.set(d, [...(byDomain.get(d) ?? []), i]);
     if (nk && !byName.get(nk)?.includes(i)) byName.set(nk, [...(byName.get(nk) ?? []), i]);
   };
   for (const a of accounts) add(a, false);

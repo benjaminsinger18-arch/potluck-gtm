@@ -11,7 +11,7 @@ import { sourceCache } from "@/lib/vault";
 import { BlockedError, withFeature } from "@/lib/egress";
 import { bridgeAlive, bridgeFetch, bridgeToken } from "@/lib/bridge";
 import { aiCategories, aiReady } from "@/lib/marketAi";
-import { session } from "@/lib/session";
+import { session, type FindSession } from "@/lib/session";
 import { go } from "@/lib/router";
 import { cn, today } from "@/lib/utils";
 import { Card, Chip, Empty, Field, HelperCommand, IconButton, Input, Modal, ScoreBar, SectionTitle, Segmented, Select } from "@/components/ui";
@@ -21,6 +21,10 @@ import { toast } from "@/components/watermelon/toast";
 const MILES = [5, 10, 25, 50] as const;
 const FIT_LABEL: Record<keyof FitWeights, string> = { phone: "Phone", website: "Website", near: "Nearby", independent: "Independent", sources: "Several sources" };
 const stateOf = (s: FindStatus) => (s.state === "ok" ? String(s.count) : s.state === "wait" ? "…" : s.state === "busy" ? "busy" : "needs helper");
+
+/** A stopped search shows its unanswered sources as busy, never as empty. */
+const stopped = (r: FindSession): FindSession => ({ ...r, status: r.status.map((s) => (s.state === "wait" ? { ...s, state: "busy" } : s)) });
+const answeredBy = (l: FindStatus[]) => l.filter((s) => s.state === "ok").map((s) => s.id);
 
 /** Toggle pill with a count. */
 function Pill({ on, onClick, children, count, disabled }: { on: boolean; onClick: () => void; children: string; count?: string | number; disabled?: boolean }) {
@@ -55,7 +59,7 @@ export function Find() {
 
   useEffect(() => { let live = true; void bridgeAlive(bridgeToken()).then((b) => { if (live) setHelper(b); }); return () => { live = false; }; }, []);
   // Leaving the screen stops the search, so an old answer can't land later.
-  useEffect(() => () => run.current?.abort(), []);
+  useEffect(() => () => { run.current?.abort(); if (session.find) session.find = stopped(session.find); }, []);
   useEffect(() => { session.find = result; }, [result]);
   useEffect(() => {
     const p = session.prefill;
@@ -99,18 +103,20 @@ export function Find() {
         if (!current()) return;
         setHelper(alive);
         const list = findersFor(cat).filter((d) => ws.finders.includes(d.id));
-        const before = o.saved ? new Set(ws.searches.find((s) => s.id === o.saved)?.seen) : null;
+        const old = o.saved ? ws.searches.find((s) => s.id === o.saved) : undefined;
+        const before = new Set(old?.seen);
+        // New means: a source that answered before didn't have it then.
+        const isNew = (t: Target) => !!old && !before.has(placeId(t)) && t.sources.some((s) => old.from.includes(s));
         const show = (targets: Target[], status: FindStatus[]) => {
           if (!current()) return;
-          setResult({ what: o.what, where: o.where || place.label, miles: o.miles, places, place, categoryId: cat.id, targets, status, fresh: before ? targets.map(placeId).filter((k) => !before.has(k)) : [] });
+          setResult({ what: o.what, where: o.where || place.label, miles: o.miles, places, place, categoryId: cat.id, targets, status, fresh: targets.filter(isNew).map(placeId) });
         };
         show([], list.map((d) => ({ id: d.id, label: d.label, state: "wait", count: 0 })));
         const r = await discover({ category: cat, place, miles: o.miles }, list, (d) => (d.browser ? ctx : alive && token ? { ...ctx, fetch: bridgeFetch(token) } : null), show);
         show(r.targets, r.status);
         if (!current()) return;
         void sourceCache.flush().catch(() => undefined);
-        // Only a complete answer updates what a saved search has seen; otherwise a busy source would look "new" next time.
-        if (o.saved) update((w) => ({ ...w, searches: w.searches.map((s) => (s.id === o.saved ? { ...s, at: today(), seen: [...new Set([...s.seen, ...r.targets.map(placeId)])] } : s)) }));
+        if (o.saved) update((w) => ({ ...w, searches: w.searches.map((s) => (s.id === o.saved ? { ...s, at: today(), seen: [...new Set([...s.seen, ...r.targets.map(placeId)])], from: [...new Set([...s.from, ...answeredBy(r.status)])] } : s)) }));
       });
     } catch (e) {
       if (!current()) return;
@@ -123,7 +129,7 @@ export function Find() {
   const submit = (e: FormEvent) => { e.preventDefault(); void search({ what, where, miles }); };
   const stop = () => {
     run.current?.abort(); run.current = null; setBusy(false);
-    setResult((r) => r && { ...r, status: r.status.map((s) => (s.state === "wait" ? { ...s, state: "busy" } : s)) });
+    setResult((r) => r && stopped(r));
   };
   const turnOn = () => {
     update((w) => ({ ...w, finders: [...new Set([...w.finders, ...DISCOVERERS.map((d) => d.id)])] }));
@@ -140,7 +146,7 @@ export function Find() {
 
   const cat = result ? getCategory(result.categoryId) : undefined;
   const indep = useMemo(() => independents(result?.targets ?? []), [result]);
-  const known = useMemo(() => new Set(ws.accounts.flatMap((a) => [String(a.fields.place_id ?? ""), a.domain ?? ""]).filter(Boolean)), [ws.accounts]);
+  const known = useMemo(() => new Set(ws.accounts.map((a) => String(a.fields.place_id ?? "") || a.domain || "")), [ws.accounts]);
   const added = (t: Target) => known.has(placeId(t)) || (!!t.website && known.has(t.website));
   const rows = useMemo(() => {
     const fresh = new Set(result?.fresh);
@@ -149,7 +155,8 @@ export function Find() {
       .filter(({ t, fresh: f }) => (!only.phone || t.phone) && (!only.website || t.website) && (!only.independent || indep.has(t.id)) && (!only.fresh || f) && (!source || t.sources.includes(source)))
       .sort((a, b) => (sort === "fit" ? b.fit.score - a.fit.score : sort === "miles" ? (a.t.miles ?? 999) - (b.t.miles ?? 999) : 0) || a.t.name.localeCompare(b.t.name));
   }, [result, ws.fit, indep, only, source, sort]);
-  const open = rows.filter(({ t }) => !added(t));
+  const shown = rows.slice(0, 500);
+  const open = shown.filter(({ t }) => !added(t));
   const chosen = open.filter(({ t }) => picked.has(t.id)).map(({ t }) => t);
   const all = open.length > 0 && chosen.length === open.length;
   const total = result?.targets.length ?? 0;
@@ -167,7 +174,7 @@ export function Find() {
   const save = () => {
     if (!result) return;
     const id = `${result.categoryId}|${result.place.label}|${result.miles}`;
-    update((w) => ({ ...w, searches: [{ id, what: result.what, place: result.place, miles: result.miles, at: today(), seen: result.targets.map(placeId) }, ...w.searches.filter((s) => s.id !== id)].slice(0, 20) }));
+    update((w) => ({ ...w, searches: [{ id, what: result.what, place: result.place, miles: result.miles, at: today(), seen: result.targets.map(placeId), from: answeredBy(result.status) }, ...w.searches.filter((s) => s.id !== id)].slice(0, 20) }));
     toast("Saved");
   };
   const isSaved = !!result && ws.searches.some((s) => s.id === `${result.categoryId}|${result.place.label}|${result.miles}`);
@@ -193,9 +200,8 @@ export function Find() {
         setScan({ done: ++done, total: scannable.length });
       }
     };
-    await withFeature("find", () => Promise.all(Array.from({ length: 4 }, worker)));
-    if (run.current === ctl) run.current = null;
-    setScan(null);
+    try { await withFeature("find", () => Promise.all(Array.from({ length: 4 }, worker))); }
+    finally { if (run.current === ctl) run.current = null; setScan(null); }
     if (!ctl.signal.aborted) toast(`${phones} phones found`, phones ? "ok" : "info");
   };
 
@@ -216,7 +222,7 @@ export function Find() {
           </div>
           <div className="min-w-0">
             <span className="mb-1.5 block text-sm font-semibold text-zinc-200">Miles</span>
-            <Segmented label="Miles" value={String(miles)} onChange={(v) => setMiles(Number(v))} options={MILES.map((m) => ({ id: String(m), label: m }))} />
+            <div className="flex min-h-[42px] items-center"><Segmented label="Miles" value={String(miles)} onChange={(v) => setMiles(Number(v))} options={MILES.map((m) => ({ id: String(m), label: m }))} /></div>
           </div>
           {busy ? <ShimmerButton variant="ghost" onClick={stop}><Square size={14} /> Stop</ShimmerButton>
             : <ShimmerButton id="find-go" type="submit"><Search size={16} /> Find</ShimmerButton>}
@@ -295,7 +301,7 @@ export function Find() {
                   <input type="checkbox" className="h-4 w-4 accent-rind" checked={all} disabled={!open.length} onChange={() => setPicked(all ? new Set() : new Set(open.map(({ t }) => t.id)))} /> All {open.length}
                 </label>
                 <ul className="divide-y divide-line">
-                  {rows.slice(0, 500).map(({ t, fit, fresh }) => {
+                  {shown.map(({ t, fit, fresh }) => {
                     const has = added(t), sub = [t.address, t.city, t.miles !== undefined ? `${t.miles} mi` : ""].filter(Boolean).join(" · ");
                     return (
                       <li key={t.id} className="flex items-center gap-3 px-4 py-3">

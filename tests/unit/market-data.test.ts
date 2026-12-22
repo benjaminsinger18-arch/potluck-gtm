@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SEGMENTS, parseMarket, shareFor } from "@potluck/core";
-import { bucketRange, busiestMonth, fetchBase, type SourceContext } from "@potluck/sources";
+import { bucketRange, fetchBase, type SourceContext } from "@potluck/sources";
 
 const st = (fips: string, name: string, o: object) => ({ "State ID": `04000US${fips}`, State: name, ...o });
 function fake(rows: (cube: string, u: URL) => unknown) {
@@ -31,6 +31,12 @@ describe("market base", () => {
   it.each([["households in Ohio", 1000], ["homeowners in Ohio", 600], ["renters in Ohio", 400], ["women over 50 in Ohio", 24], ["adults in Ohio", 131], ["veterans in Ohio", 33], ["remote workers in Ohio", 10], ["dentists in Ohio", 42], ["high-income households in Ohio", 200]])("%s = %i", async (t, n) => expect(total(await base(t))).toBe(n));
   it("uses the industry code for businesses", async () => { const b = await base("dentists in Ohio"); expect(b.urls[0]!.searchParams.get("include")).toContain("Industry:621210"); });
   it("multiplies income and ownership, and says it assumed", async () => { const b = await base("homeowners over $100k in Ohio"); expect([total(b), b.assumed]).toEqual([240, true]); });
+  it("reads an income without the dollar sign, but not a race", () => {
+    expect(parseMarket("households over 250k in Ohio").income).toEqual({ min: 250_000 });
+    expect(parseMarket("10k runners in Ohio").income).toBeUndefined();
+    expect(parseMarket("women over 50 in Ohio").income).toBeUndefined();
+  });
+  it("says so when a cutoff is above the top Census bucket", async () => { const b = await base("households over $250k in Ohio"); expect([total(b), b.ignored]).toEqual([200, ["income above $200k"]]); });
   it("marks a survey share cut by age, and names filters it can't apply", async () => {
     expect((await base("gym members over 50 in Ohio")).assumed).toBe(true);
     expect((await base("pet owners over 50 in Ohio")).ignored).toEqual(["age"]);
@@ -50,9 +56,4 @@ describe("market base", () => {
   });
   it("rejects a place it can't find", async () => { await expect(fetchBase(parseMarket("households near Zzyzxq"), fake((c) => (c === "photon.komoot.io" ? { features: [] } : [])).ctx)).rejects.toThrow("Place not found"); });
   it("reads income buckets", () => { expect([bucketRange("< $10,000"), bucketRange("$100,000-$124,999"), bucketRange("$200,000+")]).toEqual([[0, 10000], [100000, 125000], [200000, Infinity]]); });
-  it("finds the busiest month, and stays quiet with too little data", async () => {
-    const items = (n: number) => ({ items: Array.from({ length: n }, (_, i) => ({ timestamp: `2025${String(i + 1).padStart(2, "0")}0100`, views: i === 4 ? 99 : 1 })) });
-    expect(await busiestMonth("Dog", fake(() => items(12)).ctx)).toBe("May");
-    expect(await busiestMonth("Dog", fake(() => items(3)).ctx)).toBeNull();
-  });
 });

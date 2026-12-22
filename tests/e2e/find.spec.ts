@@ -111,7 +111,6 @@ test("market: size, edit the share, copy, hand over to Find", async ({ page }) =
   await page.route((u) => u.hostname !== "127.0.0.1", async (r) => {
     const u = new URL(r.request().url());
     if (u.hostname === "api.datausa.io") return json(r, { data: ["Maine:23", "Vermont:50"].flatMap((s) => { const [State, id] = s.split(":"); return ["Owner Occupied", "Renter Occupied"].map((t) => ({ State, "State ID": `04000US${id}`, "Occupied By": t, "Household Ownership": 50_000 })); }) });
-    if (u.hostname === "wikimedia.org") return json(r, { items: [] });
     return r.abort();
   });
   await page.getByLabel("Customers and place").fill("pet owners in new england area");

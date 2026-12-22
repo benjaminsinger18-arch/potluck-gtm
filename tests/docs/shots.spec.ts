@@ -49,6 +49,23 @@ test("capture screens", async ({ page }) => {
   await shot(page, "tour");
   await page.getByRole("button", { name: "Close tour" }).click();
 
+  // Find and Market use live free sources.
+  await page.goto("/#/market");
+  await page.getByLabel("Customers and place").fill("Pet owners in New England");
+  await page.getByRole("button", { name: "Size it" }).click();
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await page.getByTestId("market-size").waitFor();
+  await settle(page);
+  await shot(page, "market");
+  await page.goto("/#/find");
+  await page.getByLabel("Business").fill("Colleges");
+  await page.getByLabel("Near").fill("Boston, MA");
+  await page.locator("#find-go").click();
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await page.getByRole("checkbox", { name: /^All [1-9]/ }).waitFor({ timeout: 60_000 });
+  await settle(page);
+  await shot(page, "find");
+
   for (const r of ROUTES) {
     await page.goto(`/#/${r}`);
     await settle(page);

@@ -15,13 +15,15 @@ type Found = Place & { zip: boolean };
 export async function findPlaces(text: string, ctx: SourceContext): Promise<Place[]> {
   const q = text.trim();
   if (!q) return [];
-  let found: Found[];
-  try { found = await photonPlaces(q, withRetry(ctx, [])); }
-  catch (e) { if (ctx.signal?.aborted || (e as Error).name === "BlockedError") throw e; found = await nominatimPlaces(q, withRetry(politely(ctx))); }
   // A ZIP typed on its own should land on that ZIP, not on a town elsewhere with a similar code.
   const isZip = /^\d{5}$/.test(q);
+  const usable = (l: Found[]) => l.filter((p) => (!isZip || (p.zip && p.country === "US")) && !!p.label);
+  let found: Found[] = [];
+  try { found = usable(await photonPlaces(q, withRetry(ctx, []))); }
+  catch (e) { if (ctx.signal?.aborted || (e as Error).name === "BlockedError") throw e; }
+  if (!found.length) found = usable(await nominatimPlaces(q, withRetry(politely(ctx))));
   const seen = new Set<string>();
-  return found.filter((p) => (!isZip || (p.zip && p.country === "US")) && !!p.label && !seen.has(p.label) && !!seen.add(p.label))
+  return found.filter((p) => !seen.has(p.label) && !!seen.add(p.label))
     .sort((a, b) => Number(b.country === "US") - Number(a.country === "US")).slice(0, 5).map(({ zip: _z, ...p }) => p);
 }
 

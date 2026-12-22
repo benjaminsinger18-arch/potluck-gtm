@@ -29,10 +29,14 @@ Plus packs for 13 industries you might sell to. More in the [guide's About secti
 
 | | |
 |:---|:---|
+| **Size a market** | "Pet owners in New England": how many, from which sources, and three ways to reach them. [Market](docs/guide.md#market) |
+| **Find** | Local businesses by type and town, from free public sources. [Find](docs/guide.md#find) |
 | **Rank** | Score companies with rules that fit your world and sort them into groups A, B and C. [Ranking](docs/guide.md#ranking) |
 | **Spot** | Pull free public signals (hiring, tech stack, launches) and see what changed. [Changes](docs/guide.md#changes) |
 | **Draft** | First emails or 5-step sequences, with anything to check highlighted. Never sent. [Drafts](docs/guide.md#drafts) |
 | **Any AI or none** | Claude, OpenAI, Gemini, OpenRouter, Groq, Mistral, Ollama, LM Studio, any OpenAI-compatible URL, copy-paste, or rules only. [AI](docs/guide.md#ai-providers) |
+
+![Find: local businesses near a town](docs/img/find.png)
 
 ![Draft studio](docs/img/drafts-letter.png)
 
@@ -45,6 +49,8 @@ Plus packs for 13 industries you might sell to. More in the [guide's About secti
 ## Command line
 ```sh
 npx potluck-gtm serve                  # run the app locally + a bridge for sources browsers can't reach
+npx potluck-gtm market "pet owners in New England"
+npx potluck-gtm find dentists --near "Dayton, OH" -o dentists.csv
 npx potluck-gtm packs                  # list playbook packs
 npx potluck-gtm score accounts.csv --pack saas -o scored.csv
 npx potluck-gtm draft accounts.csv --profile me.json --eml drafts/   # unsent .eml files

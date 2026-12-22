@@ -8,12 +8,19 @@ const list = <T>(v: T[] | undefined): T[] => { if (!Array.isArray(v)) throw new 
 const within = (ts: Target[], q: Parameters<Discoverer["find"]>[0]) => ts.flatMap((t) => near(t, q.place, q.miles) ?? []);
 const def = (o: Partial<Target>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "")) as Partial<Target>;
 
+/** Up to three pages, stopping at the first short one. */
+async function pages<T>(size: number, get: (page: number) => Promise<T[]>): Promise<T[]> {
+  const out: T[] = [];
+  for (let p = 0; p < 3; p++) { const rows = await get(p); out.push(...rows); if (rows.length < size) break; }
+  return out;
+}
+
 type Brew = { id: string; name: string; brewery_type: string; address_1: string | null; city: string; state: string; postal_code: string; longitude: number | null; latitude: number | null; phone: string | null; website_url: string | null };
 export const breweryFinder: Discoverer = {
   id: "brewery", label: "Open Brewery DB", hosts: ["api.openbrewerydb.org"], browser: true,
   supports: (c) => c.special === "brewery",
   async find(q, ctx) {
-    const j = list((await cachedJson(withRetry(ctx), `https://api.openbrewerydb.org/v1/breweries?by_dist=${q.place.lat.toFixed(4)},${q.place.lon.toFixed(4)}&per_page=100`)) as Brew[]);
+    const j = await pages(100, async (p) => list((await cachedJson(withRetry(ctx), `https://api.openbrewerydb.org/v1/breweries?by_dist=${q.place.lat.toFixed(4)},${q.place.lon.toFixed(4)}&per_page=100&page=${p + 1}`)) as Brew[]));
     return within(j.filter((b) => !["closed", "planning"].includes(b.brewery_type)).map((b) => ({
       id: `brew-${b.id}`, name: b.name, sources: ["brewery"],
       ...def({ phone: cleanPhone(b.phone), website: cleanSite(b.website_url), address: b.address_1 ?? undefined, city: b.city, zip: b.postal_code?.slice(0, 5), lat: b.latitude === null ? undefined : Number(b.latitude), lon: b.longitude === null ? undefined : Number(b.longitude) }),
@@ -42,8 +49,8 @@ export const collegeFinder: Discoverer = {
   async find(q, ctx) {
     if (!inUS(q)) return [];
     const b = box(q.place, q.miles);
-    const j = (await cachedJson(withRetry(ctx), `https://api.data.gov/ed/collegescorecard/v1/schools?api_key=DEMO_KEY&school.operating=1&location.lat__range=${b.south}..${b.north}&location.lon__range=${b.west}..${b.east}&per_page=100&fields=id,school.name,school.school_url,school.city,school.state,school.zip,location.lat,location.lon`)) as { results?: School[] } | null;
-    return within(list(j?.results).map((s) => ({ id: `college-${s.id}`, name: s["school.name"], sources: ["scorecard"], ...def({ website: cleanSite(s["school.school_url"]), city: s["school.city"], state: s["school.state"], zip: s["school.zip"]?.slice(0, 5), lat: s["location.lat"] ?? undefined, lon: s["location.lon"] ?? undefined }) })), q);
+    const j = await pages(100, async (p) => list(((await cachedJson(withRetry(ctx), `https://api.data.gov/ed/collegescorecard/v1/schools?api_key=DEMO_KEY&school.operating=1&location.lat__range=${b.south}..${b.north}&location.lon__range=${b.west}..${b.east}&per_page=100&page=${p}&fields=id,school.name,school.school_url,school.city,school.state,school.zip,location.lat,location.lon`)) as { results?: School[] } | null)?.results));
+    return within(j.map((s) => ({ id: `college-${s.id}`, name: s["school.name"], sources: ["scorecard"], ...def({ website: cleanSite(s["school.school_url"]), city: s["school.city"], state: s["school.state"], zip: s["school.zip"]?.slice(0, 5), lat: s["location.lat"] ?? undefined, lon: s["location.lon"] ?? undefined }) })), q);
   },
 };
 
@@ -53,24 +60,27 @@ export const contractorFinder: Discoverer = {
   id: "usaspending", label: "Federal contractors", hosts: ["api.usaspending.gov"], browser: true,
   supports: (c) => c.naics?.length === 6 && !c.special,
   async find(q, raw) {
-    if (!inUS(q) || !q.place.city || !q.place.state) return [];
+    const { city, state } = q.place;
+    if (!inUS(q) || !city || !state) return [];
     const ctx = withRetry(raw);
     const day = (years: number) => { const d = new Date(); d.setFullYear(d.getFullYear() - years); return d.toISOString().slice(0, 10); };
-    const body = JSON.stringify({
-      filters: { naics_codes: [q.category.naics], award_type_codes: ["A", "B", "C", "D"], recipient_locations: [{ country: "USA", state: q.place.state, city: q.place.city.toUpperCase() }], time_period: [{ start_date: day(3), end_date: day(0) }] },
+    const body = (page: number) => JSON.stringify({ page,
+      filters: { naics_codes: [q.category.naics], award_type_codes: ["A", "B", "C", "D"], recipient_locations: [{ country: "USA", state, city: city.toUpperCase() }], time_period: [{ start_date: day(3), end_date: day(0) }] },
       fields: ["Recipient Name", "Recipient Location"], limit: 100,
     });
     // The shared cache keys on the URL, and here the question is in the body, so make the key ourselves.
     const key = `src:usaspending:${q.category.naics}:${q.place.state}:${q.place.city}`;
-    let j = (await ctx.cache?.get(key)) as Award | undefined;
+    let j = (await ctx.cache?.get(key)) as Award["results"];
     if (!j) {
-      const res = await ctx.fetch("https://api.usaspending.gov/api/v2/search/spending_by_award/", { method: "POST", headers: { "content-type": "application/json" }, body, signal: ctx.signal });
-      if (!res.ok) throw new Error(`api.usaspending.gov returned ${res.status}`);
-      j = (await res.json()) as Award;
+      j = await pages(100, async (p) => {
+        const res = await ctx.fetch("https://api.usaspending.gov/api/v2/search/spending_by_award/", { method: "POST", headers: { "content-type": "application/json" }, body: body(p + 1), signal: ctx.signal });
+        if (!res.ok) throw new Error(`api.usaspending.gov returned ${res.status}`);
+        return list(((await res.json()) as Award).results);
+      });
       await ctx.cache?.set(key, j);
     }
     const seen = new Map<string, Target>();
-    for (const r of list(j.results)) {
+    for (const r of j) {
       const l = r["Recipient Location"] ?? {}, name = niceName(r["Recipient Name"]);
       if (/^(redacted|miscellaneous)/i.test(name)) continue;
       const id = `usa-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
@@ -86,9 +96,10 @@ export const healthFinder: Discoverer = {
   id: "nppes", label: "Health providers", hosts: ["npiregistry.cms.hhs.gov"], browser: false,
   supports: (c) => !!c.nppes,
   async find(q, ctx) {
-    if (!inUS(q) || !q.place.city || !q.place.state) return [];
-    const j = (await cachedJson(withRetry(ctx), `https://npiregistry.cms.hhs.gov/api/?version=2.1&enumeration_type=NPI-2&city=${encodeURIComponent(q.place.city)}&state=${q.place.state}&taxonomy_description=${encodeURIComponent(q.category.nppes!)}&limit=200`)) as Npi | null;
-    return list(j?.results).flatMap((r) => {
+    const { city, state } = q.place;
+    if (!inUS(q) || !city || !state) return [];
+    const j = await pages(200, async (p) => list(((await cachedJson(withRetry(ctx), `https://npiregistry.cms.hhs.gov/api/?version=2.1&enumeration_type=NPI-2&city=${encodeURIComponent(city)}&state=${state}&taxonomy_description=${encodeURIComponent(q.category.nppes!)}&limit=200&skip=${p * 200}`)) as Npi | null)?.results));
+    return j.flatMap((r) => {
       const a = r.addresses.find((x) => x.address_purpose === "LOCATION");
       if (!r.basic.organization_name || !a) return [];
       return [{ id: `npi-${r.number}`, name: niceName(r.basic.organization_name), sources: ["nppes"], ...def({ phone: cleanPhone(a.telephone_number), address: niceName(a.address_1), city: niceName(a.city), state: a.state, zip: a.postal_code?.slice(0, 5) }) }];

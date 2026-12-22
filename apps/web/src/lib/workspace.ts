@@ -5,8 +5,8 @@ import {
 import type { ProviderConfig } from "@potluck/ai";
 import { DEFAULT_FIT, type FitWeights, type Place } from "@potluck/sources";
 
-/** A saved Find search. `seen` holds the place ids already shown, so a rerun can mark what is new. */
-export interface SavedSearch { id: string; what: string; place: Place; miles: number; at: string; seen: string[] }
+/** A saved Find search. `seen` holds the place ids already shown and `from` the sources that have answered, so a rerun marks only what is new. */
+export interface SavedSearch { id: string; what: string; place: Place; miles: number; at: string; seen: string[]; from: string[] }
 
 export interface Workspace {
   v: 1;
