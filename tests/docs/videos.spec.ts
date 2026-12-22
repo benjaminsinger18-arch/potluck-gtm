@@ -12,6 +12,8 @@ test.use({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
 
 /** A fake cursor, so viewers can follow the clicks (headless Chrome draws none). */
 const CURSOR = `
+  // A still background keeps the clips small (a style element would be stopped by the app's CSP).
+  const still = new CSSStyleSheet(); still.replaceSync(".blob { animation: none !important }"); document.adoptedStyleSheets = [still];
   addEventListener("DOMContentLoaded", () => {
     const c = document.createElement("div");
     c.id = "pw-cursor";
@@ -77,7 +79,7 @@ class Recorder {
       const out = Uint8Array.from(index);
       // Pixels that look the same as what's already on screen become transparent: much smaller files.
       if (shown) for (let j = 0; j < index.length; j++) if (index[j] === shown[j]) out[j] = T;
-      gif.writeFrame(out, d.width, d.height, { palette: i === 0 ? palette : undefined, first: i === 0, delay: Math.max(60, Math.min(paced[i]!.ms, 4000)), transparent: !!shown, transparentIndex: T });
+      gif.writeFrame(out, d.width, d.height, { palette: i === 0 ? palette : undefined, first: i === 0, delay: Math.max(60, Math.min(paced[i]!.ms, 4000)), transparent: !!shown, transparentIndex: T, dispose: 1 }); // 1 = keep the last frame on screen; the default for transparent frames wipes it
       shown = index;
     });
     gif.finish();

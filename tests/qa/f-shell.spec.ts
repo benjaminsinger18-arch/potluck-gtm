@@ -694,3 +694,20 @@ test("Playbook: long entry, to-do, mark done, filters, sharpen without AI, expor
   expect(md).toContain("Done: QQQQ");
   await page.screenshot({ path: `${SHOT}/playbook-long-entry.png`, fullPage: true });
 });
+
+test("390 px: nothing on any screen runs past the right edge", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fullVault(page);
+  for (const r of ["dashboard", "market", "find", "accounts", "drafts", "scoring", "lookalike", "signals", "playbook", "settings"]) {
+    await page.goto(`/#/${r}`);
+    await page.waitForTimeout(900);
+    const past = await page.locator("main").evaluate((m) => [...m.querySelectorAll("button, input, h1, h2, h3, textarea, select")].filter((e) => {
+      const b = e.getBoundingClientRect();
+      if (!b.width || b.right <= innerWidth + 1) return false;
+      // Rows that scroll sideways on purpose (tables, tab strips) are fine.
+      for (let p = e.parentElement; p && p !== m; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return false;
+      return true;
+    }).map((e) => e.getAttribute("aria-label") || e.textContent?.slice(0, 40)));
+    expect.soft(past, r).toEqual([]);
+  }
+});

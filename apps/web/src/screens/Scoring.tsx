@@ -122,7 +122,7 @@ export function Scoring() {
         {(["A", "B", "C", "other"] as const).map((t) => {
           const n = tally(preview, t), d = n - tally(baseline, t);
           return (
-            <div key={t} className="glass flex items-center justify-between gap-2 rounded-2xl px-4 py-2.5">
+            <div key={t} className="glass-pop flex items-center justify-between gap-2 rounded-2xl px-4 py-2.5">
               {t === "other" ? <span className="text-xs font-semibold text-mute">Other</span> : <TierBadge tier={t} />}
               <span className="flex items-baseline gap-1.5">
                 <AnimatePresence>{d !== 0 && (
@@ -171,8 +171,8 @@ export function Scoring() {
         </div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-        <div className="space-y-2.5">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0 space-y-2.5">
           <h2 className="font-display font-bold">Rules</h2>
           {!draft.rules.length && <Empty icon="⚖️" title="No rules yet"><ShimmerButton className="mt-2" onClick={addRule}><Plus size={16} /> Add rule</ShimmerButton></Empty>}
           <AnimatePresence initial={false}>
