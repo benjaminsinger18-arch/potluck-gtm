@@ -249,6 +249,16 @@ describe("website scan", () => {
 });
 
 describe("network footprint", () => {
+  it("a source that never answers is given up on, and the rest goes on", async () => {
+    const real = AbortSignal.timeout.bind(AbortSignal), spy = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => real(20));
+    const f = ((u: string, i: RequestInit) => u.includes("wikidata")
+      ? new Promise((_, no) => i.signal!.addEventListener("abort", () => no(new DOMException("x", "AbortError"))))
+      : Promise.resolve(new Response('{"Answer":[]}'))) as typeof fetch;
+    const r = await enrich([{ id: "a", name: "A", domain: "a.example", fields: {} }], [getSource("wikidata")!, getSource("dns")!], { fetch: f });
+    spy.mockRestore();
+    expect(r.errors).toEqual([{ account: "A", source: "wikidata", error: "query.wikidata.org took too long" }]);
+    expect(r.accounts[0]!.fields.email_provider).toBe("None");
+  });
   it("asks three times for any number of companies, and names each new port", async () => {
     const urls: string[] = [];
     const f = (async (u: string) => {

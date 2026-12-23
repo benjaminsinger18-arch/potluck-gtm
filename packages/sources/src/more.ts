@@ -60,9 +60,12 @@ export const wikidataSource: Source = {
   browser: true,
   async run(a, ctx) {
     if (!a.domain) return {};
-    const d = a.domain.replace(/["\\]/g, "");
+    // Exact addresses: searching inside every website on Wikidata takes about a minute.
+    const d = a.domain.toLowerCase().replace(/[^a-z0-9.-]/g, "").replace(/^www\./, "");
+    const sites = ["https://", "http://"].flatMap((p) => ["www.", ""].flatMap((w) => ["/", ""].map((e) => `<${p}${w}${d}${e}>`))).join(" ");
     const q = `SELECT ?item ?employees ?industryLabel ?countryLabel ?inception ?parentLabel ?dissolved WHERE {
-  ?item wdt:P856 ?site . FILTER(CONTAINS(LCASE(STR(?site)), "//${d}") || CONTAINS(LCASE(STR(?site)), ".${d}"))
+  VALUES ?site { ${sites} }
+  ?item wdt:P856 ?site .
   OPTIONAL { ?item wdt:P1128 ?employees }
   OPTIONAL { ?item wdt:P452 ?industry }
   OPTIONAL { ?item wdt:P17 ?country }
@@ -86,7 +89,7 @@ export const wikidataSource: Source = {
         ...(first("countryLabel") ? { country: first("countryLabel")!.toLowerCase() } : {}),
         ...(first("inception") ? { founded: Number(first("inception")!.slice(0, 4)) } : {}),
         ...(first("parentLabel") ? { parent: first("parentLabel")! } : {}),
-        stale: Boolean(first("dissolved")),
+        ...(first("dissolved") ? { stale: true } : {}),
       },
       notes,
     };
