@@ -80,8 +80,9 @@ export function applyLookalike(scored: ScoredAccount[], lifts: Lift[], defs: Fea
     const below = lowerBound(r, true), above = sorted.length - lowerBound(r, false);
     const pct = below + above > 0 ? Math.round((below / (below + above)) * 100) : 50;
     const move = Math.round((pct - 50) * weight);
-    // The score moves too, but stays in its group's range.
+    // The score moves too, inside its group's range: part its own place there, part how alike it is.
     const [lo, hi] = s.fit >= 80 ? [80, 99] : s.fit >= 50 ? [50, 79] : [0, 49];
-    return { ...s, lookalikePct: pct, blend: s.score + move, fit: Math.max(lo, Math.min(hi, s.fit + move)) };
+    const w = Math.max(0, Math.min(1, weight));
+    return { ...s, lookalikePct: pct, blend: s.score + move, fit: Math.round(lo + (1 - w) * (s.fit - lo) + (w * (hi - lo) * pct) / 100) };
   });
 }

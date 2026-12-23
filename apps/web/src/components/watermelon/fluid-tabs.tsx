@@ -18,7 +18,7 @@ export function FluidTabs({ tabs, active, onChange, className }: { tabs: TabItem
   };
   return (
     // The outer box scrolls; its padding leaves room for the lens to swell.
-    <div className={cn("-m-2 w-fit max-w-[calc(100%+1rem)] overflow-x-auto p-2 [scrollbar-width:none]", className)}>
+    <div className={cn("-m-2 w-fit max-w-[calc(100%+1rem)] overflow-x-auto overflow-y-hidden p-2 [scrollbar-width:none]", className)}>
       <div role="tablist" data-glass-host="" onKeyDown={onKey} className="relative isolate flex w-max items-center gap-0.5 rounded-full bg-seed/6 p-1 dark:bg-white/8">
         <GlassLens value={active} orientation="horizontal" />
         {tabs.map((t) => {

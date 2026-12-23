@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-export type Route = "dashboard" | "market" | "find" | "accounts" | "scoring" | "lookalike" | "signals" | "drafts" | "playbook" | "settings" | "onboarding";
-const ROUTES: Route[] = ["dashboard", "market", "find", "accounts", "scoring", "lookalike", "signals", "drafts", "playbook", "settings", "onboarding"];
+export type Route = "dashboard" | "market" | "find" | "prospects" | "accounts" | "scoring" | "lookalike" | "signals" | "drafts" | "playbook" | "settings" | "onboarding";
+const ROUTES: Route[] = ["dashboard", "market", "find", "prospects", "accounts", "scoring", "lookalike", "signals", "drafts", "playbook", "settings", "onboarding"];
 
 const parse = (): Route => {
   const r = location.hash.replace(/^#\/?/, "").split(/[?/]/)[0] as Route;

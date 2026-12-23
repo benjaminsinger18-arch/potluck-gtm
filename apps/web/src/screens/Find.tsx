@@ -176,7 +176,7 @@ function LocalFind({ onBack }: { onBack: () => void }) {
   const add = () => {
     if (!cat || !chosen.length) return;
     const list = chosen.map((t) => targetToAccount(t, cat.label));
-    update((w) => ({ ...w, accounts: dedupe(w.accounts, list) }));
+    update((w) => ({ ...w, accounts: dedupe(w.accounts, list.map((a) => ({ ...a, prospect: true }))) }));
     note(`Added ${list.length} ${cat.label.toLowerCase()} near ${result!.place.label} from Find`);
     toast(`${list.length} added`);
     setPicked(new Set());
@@ -341,11 +341,11 @@ function LocalFind({ onBack }: { onBack: () => void }) {
           <span className="pl-2 text-sm font-semibold tabular-nums">{chosen.length} picked</span>
           <div className="flex gap-2">
             <IconButton label="Clear" onClick={() => setPicked(new Set())}><X size={16} /></IconButton>
-            <ShimmerButton onClick={add}><Plus size={16} /> Add to Companies</ShimmerButton>
+            <ShimmerButton onClick={add}><Plus size={16} /> Add to Prospects</ShimmerButton>
           </div>
         </motion.div>
       )}
-      {!chosen.length && result && result.targets.some(added) && <div className="mt-4"><ShimmerButton variant="ghost" onClick={() => go("accounts")}>Companies <ArrowRight size={15} /></ShimmerButton></div>}
+      {!chosen.length && result && result.targets.some(added) && <div className="mt-4"><ShimmerButton variant="ghost" onClick={() => go("prospects")}>Prospects <ArrowRight size={15} /></ShimmerButton></div>}
 
       <Modal open={weights} onClose={() => setWeights(false)} title="Fit">
         <div className="space-y-4">

@@ -8,6 +8,7 @@ Everything Potluck does and how it works. For a two-minute overview, open the ap
 - [Setup wizard and packs](#setup-wizard-and-packs)
 - [Market](#market)
 - [Find](#find)
+- [Prospects](#prospects)
 - [Companies](#companies)
 - [Free data sources (Find info)](#free-data-sources-find-info)
 - [Ranking](#ranking)
@@ -172,6 +173,7 @@ Find lists every US network and data center on [PeeringDB](https://www.peeringdb
 
 - **Narrow it down** by name, city, ASN, state, type or group. **New ports** means exchange ports added in about the last six months. **100G** and **400G** go by the fastest exchange port.
 - **Companies you already have** never show up, and neither do your customers. They are matched by website or exact name, on your device.
+- **Click a row** to see its type, exchanges, ports and the reasons behind its score.
 - **Most like yours** appears once five of your companies are matched. It moves up networks that share their type, size, port speed and state.
 - **Fill in** adds the website and network details to companies you already have. What you entered stays.
 - **Rank Companies this way** replaces your ranking rules with the network ones, so Companies uses the same scores. Your templates stay.
@@ -206,11 +208,19 @@ Federal contractors, Health providers and Nonprofits search the town only, whate
 
 **Save** keeps a search. Run it again later and anything not seen before is marked **New**. Answers are kept for 24 hours, so check back the next day or later.
 
-**Add to Companies** copies the ticked rows, ready to [rank](#ranking) and [draft](#drafts) for. Same-named businesses in different towns stay separate. Unsaved results clear when Potluck locks.
+**Add to Prospects** copies the ticked rows to [Prospects](#prospects), ready to [rank](#ranking) and [draft](#drafts) for. Same-named businesses in different towns stay separate. Unsaved results clear when Potluck locks.
 
 **Good to know:** free maps miss some businesses, especially trades that work from a van. Check a phone number before you rely on it, and follow the calling and email rules where you live.
 
+## Prospects
+
+Companies you want to win: everything you save from [Find](#find), plus lists you add here with **Add**. They are scored and drafted like the rest, but stay out of [Companies](#companies).
+
+Won one? Open it and press **Customer**. It moves to Companies and gets no more drafts. A company on your customer list is never shown as a prospect.
+
 ## Companies
+
+Your own companies.
 
 ![Companies](img/accounts.png)
 
@@ -339,7 +349,7 @@ Learn which traits your existing customers share.
 1. Paste your customers' domains (one per line), or a CSV with company and domain columns. They must also be in your account list.
 2. Pick the traits to compare (fields and lists). Numbers are grouped into ranges automatically.
 3. Press **Find similar**. It needs at least 2 customers. Potluck computes the lift of each trait: how much more common it is among customers than among everyone else. Traits with fewer than 3 customers are ignored.
-4. **Weight in ranking** sets how much this counts. Each account gets a **lookalike percentile**, and a **blend** score: `points + (percentile − 50) × weight`. The 0 to 99 score moves by the same amount, but stays in its group's range.
+4. **Weight in ranking** sets how much this counts. Each account gets a **lookalike percentile**, and a **blend** score: `points + (percentile − 50) × weight`. The 0 to 99 score moves too, but stays in its group's range.
 
 ![Similar with results](img/lookalike-results.png)
 
@@ -379,11 +389,17 @@ Press **Draft** (or ⌘K → Write drafts). Potluck picks the next batch: tier A
 The count at the top tells you how many are left to check.
 
 **Templates and merge fields:**
+A template shows its merge fields as tags, such as **First name** or **Company**. Delete a tag like a letter. To add one, type its code; it turns into a tag when you click away.
 - `{{name}}`: the account name. Any field works: `{{industry}}`, `{{city}}`.
 - `{{list:jobs}}`: the first items of a list.
 - `{{field | fallback}}`: use the fallback if the field is empty.
 - A missing field with no fallback becomes `[verify: field]`, never a blank.
 - The first template whose conditions match the account is used.
+
+**Columns drafts understand** (when you add a spreadsheet):
+- `contact`: the person. Their first name goes in the greeting.
+- `trigger`: the reason to write now, such as "opened a second warehouse". It replaces **Reason to write**.
+- `email_subject` and `email_body`: an email you already wrote for that company. It is used as it is. Your signature lines are added unless the email already has your postal address.
 
 ![Templates](img/drafts-templates.png)
 

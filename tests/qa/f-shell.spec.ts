@@ -9,8 +9,8 @@ import { freshVault, fullVault, guard } from "./helpers";
 import { TEST_PASSPHRASE } from "../e2e/fixtures";
 
 const SHOT = "qa-out/f";
-const ROUTES = ["dashboard", "market", "find", "accounts", "drafts", "scoring", "lookalike", "signals", "playbook", "settings"] as const;
-const TITLES: Record<string, string> = { dashboard: "Dashboard", market: "Market", find: "Find", accounts: "Companies", drafts: "Drafts", scoring: "Ranking", lookalike: "Similar", signals: "Changes", playbook: "Playbook", settings: "Settings" };
+const ROUTES = ["dashboard", "market", "find", "prospects", "accounts", "drafts", "scoring", "lookalike", "signals", "playbook", "settings"] as const;
+const TITLES: Record<string, string> = { dashboard: "Dashboard", market: "Market", find: "Find", prospects: "Prospects", accounts: "Companies", drafts: "Drafts", scoring: "Ranking", lookalike: "Similar", signals: "Changes", playbook: "Playbook", settings: "Settings" };
 
 const PROVIDERS = [
   { label: "OpenAI", host: "api.openai.com" },
@@ -704,7 +704,7 @@ test("Playbook: long entry, to-do, mark done, filters, sharpen without AI, expor
 test("390 px: nothing on any screen runs past the right edge", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fullVault(page);
-  for (const r of ["dashboard", "market", "find", "accounts", "drafts", "scoring", "lookalike", "signals", "playbook", "settings"]) {
+  for (const r of ["dashboard", "market", "find", "prospects", "accounts", "drafts", "scoring", "lookalike", "signals", "playbook", "settings"]) {
     await page.goto(`/#/${r}`);
     await page.waitForTimeout(900);
     const past = await page.locator("main").evaluate((m) => [...m.querySelectorAll("button, input, h1, h2, h3, textarea, select")].filter((e) => {

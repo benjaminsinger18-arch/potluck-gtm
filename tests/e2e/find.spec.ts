@@ -68,11 +68,11 @@ test("find: turn on, search, pick a place, filter, add, save, rerun marks new", 
 
   await results.getByRole("button", { name: "Save", exact: true }).click();
   await results.getByRole("checkbox", { name: /^All/ }).check();
-  await page.getByRole("button", { name: "Add to Companies" }).click();
+  await page.getByRole("button", { name: "Add to Prospects" }).click();
   // What you already have is never offered again.
   await expect(results.getByRole("listitem")).toHaveCount(0);
   await expect(results.getByText("Nothing new")).toBeVisible();
-  await page.goto("/#/accounts");
+  await page.goto("/#/prospects");
   await expect(page.getByText("Same Name", { exact: true })).toHaveCount(2);
 
   // Leaving and coming back keeps the results; a rerun marks only the new one.
@@ -250,8 +250,20 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
   await expect(results.getByRole("listitem")).toContainText("Beta Carrier");
   await page.getByLabel("Search networks").fill("");
   await page.getByRole("button", { name: /^400G 1/ }).click();
+  // A click anywhere on a row opens it; the tick box only ticks.
+  await results.getByRole("listitem").first().click({ position: { x: 500, y: 20 } });
+  const panel = page.getByRole("dialog", { name: "Beta Carrier" });
+  await expect(panel.getByText("400G", { exact: true }).first()).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: "qa-out/find-panel.png" });
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
   await results.getByRole("checkbox", { name: "Beta Carrier" }).check();
-  await page.getByRole("button", { name: "Add to Companies" }).click();
+  await expect(panel).toHaveCount(0);
+  await results.getByRole("checkbox", { name: "Beta Carrier" }).uncheck();
+  await results.getByRole("button", { name: "Open Beta Carrier" }).press("Enter");
+  await panel.getByRole("button", { name: "Add to Prospects" }).click();
+  await expect(panel).toHaveCount(0);
   await expect(results.getByRole("listitem")).toHaveCount(0);
   await page.getByRole("button", { name: /^400G/ }).click();
   await expect(page.getByRole("button", { name: /^Already yours/ })).toHaveCount(0);
@@ -282,8 +294,20 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
   await expect(results.getByText("Alpha Fiber")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // Found ones are prospects, not companies of yours, until you win them.
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/#/accounts");
   await expect(page.getByText("net4.example").first()).toBeVisible();
+  await expect(page.getByRole("row", { name: /^Beta Carrier/ })).toHaveCount(0);
+  await page.goto("/#/prospects");
+  await expect(page.getByRole("row", { name: /^Delta Broadband/ })).toHaveCount(0);
+  await page.getByRole("row", { name: /^Beta Carrier/ }).click();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: "qa-out/prospects.png" });
+  await page.getByRole("button", { name: "Customer", exact: true }).click();
+  await expect(page.getByText("No prospects yet")).toBeVisible();
+  await page.goto("/#/accounts");
+  await expect(page.getByRole("row", { name: /^Beta Carrier.*customer/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

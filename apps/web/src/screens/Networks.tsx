@@ -1,5 +1,5 @@
-import { motion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Globe, MapPin, Plus, RefreshCw, Search, Sparkles, X } from "lucide-react";
 import { STATES, applyLookalike, computeLift, dedupe, getPack, scoreAll, type Account, type FeatureDef, type ScoredAccount } from "@potluck/core";
 import { NETWORK_HOSTS, NETWORK_TYPES, TooSoon, fillFrom, loadNetworks, matchOwn } from "@potluck/sources";
@@ -10,6 +10,7 @@ import { session, type NetworkSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Card, Chip, Empty, IconButton, Input, ScoreBar, SectionTitle, Segmented, Select, TierBadge } from "@/components/ui";
 import { TurnOn } from "@/components/TurnOn";
+import { CompanyPanel, H3 } from "@/components/CompanyPanel";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
@@ -39,6 +40,15 @@ const facts = (a: Account) => {
   return [TYPE.get(String(f.net_type)) ?? f.net_type, [f.city, f.state].filter(Boolean).join(", "), n(f.footprint, "site"), Number(f.max_port_g) > 0 ? `${f.max_port_g}G` : ""].filter(Boolean).join(" · ");
 };
 
+const details = (a: Account): [string, string][] => {
+  const f = a.fields, g = (v: unknown) => (Number(v) > 0 ? `${Number(v).toLocaleString()}G` : "");
+  return ([
+    ["Type", TYPE.get(String(f.net_type)) ?? String(f.net_type ?? "")], ["Place", [f.city, f.state].filter(Boolean).join(", ")],
+    ["Exchanges", String(f.ix_count || "")], ["Data centers", String(f.fac_count || f.data_centers || "")],
+    ["Fastest port", g(f.max_port_g)], ["All fast ports", g(f.total_port_g)], ["New ports, 6 months", String(f.new_ports || "")], ["Traffic", String(f.traffic ?? "")],
+  ] as [string, string][]).filter(([, v]) => v);
+};
+
 export function Networks({ onLocal }: { onLocal: () => void }) {
   const { ws, update, note } = useWs();
   const [list, setList] = useState<Account[] | null>(session.networks?.list ?? null);
@@ -48,6 +58,7 @@ export function Networks({ onLocal }: { onLocal: () => void }) {
   const [error, setError] = useState("");
   const [ask, setAsk] = useState(false);
   const [limit, setLimit] = useState(100);
+  const [seen, setSeen] = useState<string | null>(null);
   const run = useRef<AbortController | null>(null);
   const on = ws.finders.includes("networks");
   const set = (p: Partial<typeof f>) => { setF((x) => ({ ...x, ...p })); setLimit(100); };
@@ -76,15 +87,17 @@ export function Networks({ onLocal }: { onLocal: () => void }) {
   }, [on, list, load]);
 
   const own = useMemo(() => matchOwn(list ?? [], ws.accounts), [list, ws.accounts]);
-  const like = own.size >= ENOUGH;
+  // "Like yours" compares with your companies, not with prospects you saved.
+  const yours = useMemo(() => { const p = new Set(ws.accounts.filter((a) => a.prospect).map((a) => a.id)); return new Set([...own].filter(([, id]) => !p.has(id)).map(([n]) => n)); }, [own, ws.accounts]);
+  const like = yours.size >= ENOUGH;
   /** Every network, scored. `fit` is without the lookalike part. */
   const [scored, fit] = useMemo((): [ScoredAccount[], Map<string, number>] => {
     if (!list) return [[], new Map()];
     const s = scoreAll(list, ws.packId === PACK.id ? ws.config : PACK.scoring, { customers: ws.customers, excludes: ws.excludes }).filter((x) => x.tier !== "EXCLUDED");
     const plain = new Map(s.map((x) => [x.account.id, x.fit]));
     if (!like) return [s, plain];
-    return [applyLookalike(s, computeLift(list.filter((a) => own.has(a.id)), list.filter((a) => !own.has(a.id)), TRAITS), TRAITS), plain];
-  }, [list, ws.customers, ws.excludes, ws.packId, ws.config, own, like]);
+    return [applyLookalike(s, computeLift(list.filter((a) => yours.has(a.id)), list.filter((a) => !yours.has(a.id)), TRAITS), TRAITS), plain];
+  }, [list, ws.customers, ws.excludes, ws.packId, ws.config, yours, like]);
   const sort = f.sort === "like" && !like ? "fit" : f.sort;
   const value = (s: ScoredAccount) => (sort === "like" ? s.fit : fit.get(s.account.id) ?? s.fit);
 
@@ -107,15 +120,16 @@ export function Networks({ onLocal }: { onLocal: () => void }) {
   const chosen = shown.filter((s) => picked.has(s.account.id));
   const all = shown.length > 0 && chosen.length === shown.length;
   const clear = () => { set({ ...EMPTY, sort: f.sort }); };
+  const look = seen ? rows.find((s) => s.account.id === seen) : undefined;
   const filtered = !!(f.q || f.type || f.state || f.signal || f.tier);
 
-  const add = () => {
-    const l = chosen.map((s) => s.account);
-    update((w) => ({ ...w, accounts: dedupe(w.accounts, l) }));
+  const save = (l: Account[]) => {
+    update((w) => ({ ...w, accounts: dedupe(w.accounts, l.map((a) => ({ ...a, prospect: true }))) }));
     note(`Added ${l.length} networks from Find`);
     toast(`${l.length} added`);
     setPicked(new Set());
   };
+  const add = () => save(chosen.map((s) => s.account));
   // Your companies that PeeringDB knows more about than you do.
   const thin = useMemo(() => {
     const mine = new Map(ws.accounts.map((a) => [a.id, a]));
@@ -190,13 +204,13 @@ export function Networks({ onLocal }: { onLocal: () => void }) {
                   {shown.map((s) => {
                     const a = s.account, fresh = Number(a.fields.new_ports);
                     return (
-                      <li key={a.id} className="flex items-center gap-3 px-4 py-3">
+                      <li key={a.id} className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-rind/6" onClick={(e) => { if (!(e.target as Element).closest("input, a")) setSeen(a.id); }}>
                         <input type="checkbox" aria-label={a.name} className="h-4 w-4 shrink-0 accent-rind" checked={picked.has(a.id)} onChange={() => setPicked((p) => { const n = new Set(p); if (!n.delete(a.id)) n.add(a.id); return n; })} />
                         <span className="hidden w-10 shrink-0 sm:block"><TierBadge static tier={s.tier === "ENTERPRISE" ? "Huge" : s.tier} /></span>
-                        <div className="min-w-0 flex-1">
+                        <button type="button" aria-label={`Open ${a.name}`} className="min-w-0 flex-1 rounded-md text-left">
                           <div className="flex items-center gap-2"><span className="truncate font-semibold">{a.name}</span>{fresh > 0 && <Chip className="shrink-0 bg-lime text-seed">+{fresh} {fresh === 1 ? "port" : "ports"}</Chip>}</div>
                           <div className="truncate text-xs text-mute">{facts(a)}</div>
-                        </div>
+                        </button>
                         {a.domain ? <a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" title={a.domain} aria-label={`${a.name} website`} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-mute hover:bg-ink-3 hover:text-rind"><Globe size={16} /></a> : <span className="w-8 shrink-0" />}
                         <div className="w-14 shrink-0 text-right" title={s.why.join(", ")}><span className="font-mono text-sm font-bold tabular-nums">{value(s)}</span><ScoreBar score={value(s)} groups /></div>
                       </li>
@@ -216,10 +230,22 @@ export function Networks({ onLocal }: { onLocal: () => void }) {
           <span className="pl-2 text-sm font-semibold tabular-nums">{chosen.length} picked</span>
           <div className="flex gap-2">
             <IconButton label="Clear" onClick={() => setPicked(new Set())}><X size={16} /></IconButton>
-            <ShimmerButton onClick={add}><Plus size={16} /> Add to Companies</ShimmerButton>
+            <ShimmerButton onClick={add}><Plus size={16} /> Add to Prospects</ShimmerButton>
           </div>
         </motion.div>
       )}
+      <AnimatePresence>{look && (
+        <CompanyPanel key={look.account.id} s={look} score={value(look)} onClose={() => setSeen(null)}>
+          <H3>Network</H3>
+          <dl className="mb-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+            {details(look.account).map(([k, v]) => <Fragment key={k}><dt className="text-mute">{k}</dt><dd className="min-w-0 truncate" title={v}>{v}</dd></Fragment>)}
+          </dl>
+          <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-4">
+            <ShimmerButton size="sm" onClick={() => { save([look.account]); setSeen(null); }}><Plus size={14} /> Add to Prospects</ShimmerButton>
+            {look.account.fields.asn && <a className="inline-flex items-center px-2 text-sm text-mute hover:text-rind hover:underline" href={`https://bgp.he.net/AS${look.account.fields.asn}`} target="_blank" rel="noreferrer noopener">AS{String(look.account.fields.asn)}</a>}
+          </div>
+        </CompanyPanel>
+      )}</AnimatePresence>
     </div>
   );
 }

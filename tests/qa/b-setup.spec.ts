@@ -215,7 +215,7 @@ test.describe("packs", () => {
       if (p.channels?.length) await expect.soft(page.getByText(p.channels[0]!, { exact: true }).first(), `${p.id} channel`).toBeVisible();
       await route(page, "drafts");
       await page.getByRole("tab", { name: /Templates/i }).or(page.getByRole("button", { name: /Templates/i })).first().click();
-      for (const t of p.templates) await expect.soft(page.getByLabel(`${t.label} subject`).first(), `${p.id} template ${t.label}`).toHaveValue(t.subject);
+      for (const t of p.templates) await expect.soft(page.getByLabel(`${t.label} subject`).first(), `${p.id} template ${t.label}`).toHaveAttribute("data-raw", t.subject);
     }
     expect(g.errors).toEqual([]);
   });

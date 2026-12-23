@@ -10,6 +10,7 @@ const STEPS: { route: Route; title: string; text: string }[] = [
   { route: "dashboard", title: "Dashboard", text: "Best companies. What changed." },
   { route: "market", title: "Market", text: "Describe customers. Get size and reach." },
   { route: "find", title: "Find", text: "Pick a business and a town. Add the best." },
+  { route: "prospects", title: "Prospects", text: "Who you want to win." },
   { route: "accounts", title: "Companies", text: "Drop in a spreadsheet. Find info free." },
   { route: "drafts", title: "Drafts", text: "Write, fix the highlights, copy out. Nothing sends." },
   { route: "scoring", title: "Ranking", text: "Drag sliders. List re-sorts." },

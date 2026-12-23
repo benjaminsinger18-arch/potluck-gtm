@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, Check, Radar, PenLine, Upload, SlidersHorizontal, Lock, Cpu, Globe, Timer, Building2, Trophy, Medal, MapPin, type LucideIcon } from "lucide-react";
-import { groupOf, sortByGroup } from "@potluck/core";
+import { ArrowRight, Check, Radar, PenLine, Upload, SlidersHorizontal, Lock, Cpu, Globe, Timer, Building2, Target, Trophy, Medal, MapPin, type LucideIcon } from "lucide-react";
+import { groupOf, sortByGroup, isProspect, type ScoredAccount } from "@potluck/core";
 import { CAN_APOLLO } from "@/lib/meta";
 import { useWs } from "@/lib/store";
 import { go, type Route } from "@/lib/router";
@@ -31,18 +31,24 @@ function H2({ children, to, label = "All" }: { children: ReactNode; to?: () => v
 }
 
 export function Dashboard() {
-  const { ws, scored } = useWs();
+  const { ws, scored: everyone } = useWs();
+  const prospects = everyone.filter(isProspect);
+  const scored = everyone.filter((s) => !isProspect(s));
   const counts = new Map<string, number>();
   // Same groups as Companies: customers sit in A, B or C by score.
   for (const s of scored) counts.set(groupOf(s), (counts.get(groupOf(s)) ?? 0) + 1);
   const count = (t: string) => counts.get(t) ?? 0;
   const tiers = TIER_ORDER.map((t) => ({ t, n: count(t) })).filter((x) => x.n > 0);
 
-  const tierOf = new Map(scored.map((s) => [s.account.id, s.tier]));
+  const tierOf = new Map(everyone.map((s) => [s.account.id, s.tier]));
   const draftedIds = new Set(ws.drafts.map((d) => d.accountId));
-  const top = sortByGroup(scored.filter((s) => ["A", "B"].includes(groupOf(s)))).slice(0, 6);
+  // Prospects first: they are the ones to write to.
+  const best = (l: ScoredAccount[]) => sortByGroup(l.filter((s) => ["A", "B"].includes(groupOf(s)))).slice(0, 6);
+  const topIsProspects = prospects.length > 0;
+  const top = best(topIsProspects ? prospects : scored);
+  const list = topIsProspects ? "prospects" : "accounts";
   // Only non-customers get drafts.
-  const ab = scored.filter((s) => s.tier === "A" || s.tier === "B");
+  const ab = everyone.filter((s) => s.tier === "A" || s.tier === "B");
   const undrafted = ab.filter((s) => !draftedIds.has(s.account.id)).length;
   const hot = ws.events.filter((e) => ["A", "B"].includes(tierOf.get(e.accountId) ?? "") && !draftedIds.has(e.accountId) && HOT_KINDS.includes(e.kind)).length;
   const enriched = ws.accounts.some((a) => a.updatedAt);
@@ -69,10 +75,10 @@ export function Dashboard() {
     : { title: "All caught up", sub: "Every A/B has a draft.", cta: "See changes", icon: Radar, run: () => go("signals") };
 
   const stats: { label: string; v: number; icon: LucideIcon; tone: string; run: () => void; wide?: boolean }[] = [
-    { label: "Companies", v: ws.accounts.length, icon: Building2, tone: "text-sky bg-sky/14", run: () => openAccounts("all"), wide: true },
+    { label: "Companies", v: scored.length, icon: Building2, tone: "text-sky bg-sky/14", run: () => openAccounts("all"), wide: true },
     { label: "Group A", v: count("A"), icon: Trophy, tone: "text-rind bg-rind/14", run: () => openAccounts("A") },
     { label: "Group B", v: count("B"), icon: Medal, tone: "text-peach bg-lime/45 dark:bg-peach/14", run: () => openAccounts("B") },
-    { label: "Changes", v: ws.events.length, icon: Radar, tone: "text-flesh bg-flesh/12", run: () => go("signals") },
+    { label: "Prospects", v: prospects.length, icon: Target, tone: "text-flesh bg-flesh/12", run: () => openAccounts("all", undefined, "prospects") },
     { label: "Drafted", v: draftedIds.size, icon: PenLine, tone: "text-grape bg-grape/14", run: () => go("drafts") },
   ];
 
@@ -117,7 +123,7 @@ export function Dashboard() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <Card>
-          <H2 to={() => openAccounts("all")}>Top companies</H2>
+          <H2 to={() => openAccounts("all", undefined, list)}>{topIsProspects ? "Top prospects" : "Top companies"}</H2>
           {top.length === 0 ? (
             <div className="flex flex-col items-center gap-4 py-12 text-center">
               <PotOfGold className="h-20 w-24" />
@@ -128,7 +134,7 @@ export function Dashboard() {
             <ul className="-mx-2">
               {top.map((s, i) => (
                 <motion.li key={s.account.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.04, type: "spring", stiffness: 300, damping: 28 }}>
-                  <button onClick={() => openAccounts("all", s.account.id)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-rind/6 focus-visible:ring-2 focus-visible:ring-rind/40 focus-visible:outline-none">
+                  <button onClick={() => openAccounts("all", s.account.id, list)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-rind/6 focus-visible:ring-2 focus-visible:ring-rind/40 focus-visible:outline-none">
                     <CompanyIcon name={s.account.name} domain={s.account.domain} on={CAN_APOLLO && !!ws.icons} className="h-10 w-10" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">

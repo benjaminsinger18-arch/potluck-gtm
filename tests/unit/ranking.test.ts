@@ -101,3 +101,13 @@ describe("fit score", () => {
     expect(scoreAll([{ id: "x", name: "x", fields: {} }], { ...cfg, rules: [] })[0]!.fit).toBe(0);
   });
 });
+
+it("likeness spreads companies inside their group instead of piling them up at 99", () => {
+  const list = Array.from({ length: 200 }, (_, i) => ({ account: { id: `n${i}`, name: `N${i}`, fields: { n: i } }, score: 70, fit: 80 + (i % 20), tier: "A" as const, why: [] }));
+  const defs = [{ field: "n", buckets: [20, 40, 60, 80, 100, 120, 140, 160, 180] }];
+  const lifts = [20, 40, 60, 80, 100, 120, 140, 160, 180].map((b, i) => ({ feature: `n=${b}+`, customers: 5, others: 5, lift: (i + 1) / 10 }));
+  const out = applyLookalike(list, lifts, defs);
+  expect(out.filter((s) => s.fit === 99).length).toBeLessThan(10);
+  expect(new Set(out.map((s) => s.fit)).size).toBeGreaterThan(12);
+  for (const s of out) { expect(s.fit).toBeGreaterThanOrEqual(80); expect(s.fit).toBeLessThanOrEqual(99); }
+});

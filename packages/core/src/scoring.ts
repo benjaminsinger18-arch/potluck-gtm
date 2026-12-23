@@ -176,6 +176,7 @@ function mergeTwo(a: Account, b: Account, bWins: boolean): Account {
   };
   if (Object.keys(lists).length) out.lists = lists;
   if (uniq.length) out.contacts = uniq;
+  if (bWins && b.prospect !== undefined) out.prospect = b.prospect;
   return out;
 }
 
@@ -211,6 +212,9 @@ export function dedupe(accounts: Account[], incoming?: Account[]): Account[] {
   if (incoming) for (const a of dedupe(incoming)) add(a, true);
   return out;
 }
+
+/** On the Prospects list. Customers never are, whatever they were saved as. */
+export const isProspect = (s: ScoredAccount): boolean => !!s.account.prospect && s.tier !== "CUSTOMER";
 
 /** Diff two configs into dated log entries, so every weight change is on record. */
 export function diffConfig(before: ScoringConfig, after: ScoringConfig, at = new Date().toISOString().slice(0, 10)): LogEntry[] {

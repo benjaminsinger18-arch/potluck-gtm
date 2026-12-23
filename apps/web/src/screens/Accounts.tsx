@@ -1,9 +1,9 @@
-import { AnimatePresence, motion } from "motion/react";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Image as ImageIcon, Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2, Pencil, ArrowUp, ArrowDown } from "lucide-react";
+import { AnimatePresence } from "motion/react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Image as ImageIcon, Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2, Pencil, ArrowUp, ArrowDown, Check, MapPin } from "lucide-react";
 import { CAN_APOLLO } from "@/lib/meta";
 import confetti from "canvas-confetti";
-import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, groupOf, guessColumns, parseCsv, sortByGroup, toCsv, validDomain, type Account, type ScoredAccount } from "@potluck/core";
+import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, groupOf, guessColumns, isProspect, parseCsv, sortByGroup, toCsv, validDomain, type ScoredAccount } from "@potluck/core";
 import { enrich, SOURCES } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { sourceCache } from "@/lib/vault";
@@ -13,6 +13,7 @@ import { download, today, cn } from "@/lib/utils";
 import { SHEET_TYPES, readSheet } from "@/lib/sheet";
 import { go } from "@/lib/router";
 import { Card, Chip, CompanyIcon, Empty, Field, Input, Modal, ScoreBar, SectionTitle, Select, Textarea, TierBadge, HelperCommand } from "@/components/ui";
+import { CompanyPanel, H3 } from "@/components/CompanyPanel";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { LabeledProgress } from "@/components/watermelon/progress";
@@ -21,18 +22,16 @@ import { toast } from "@/components/watermelon/toast";
 const OPEN_KEY = "potluck:acct-open";
 const PAGE = 100;
 
-/** Jump to Companies on a group tab, optionally with one company open. */
-export function openAccounts(tab: "all" | "A" | "B" | "C" | "other" = "all", id?: string) {
+/** Jump to Companies or Prospects on a group tab, optionally with one company open. */
+export function openAccounts(tab: "all" | "A" | "B" | "C" | "other" = "all", id?: string, list: "accounts" | "prospects" = "accounts") {
   try { sessionStorage.setItem(OPEN_KEY, JSON.stringify({ tab, id })); } catch { /* storage off */ }
-  go("accounts");
+  go(list);
 }
 function readOpen(): { tab?: string; id?: string } {
   try { const v = sessionStorage.getItem(OPEN_KEY); return v ? JSON.parse(v) : {}; } catch { return {}; }
 }
 
-const H3 = ({ children }: { children: ReactNode }) => <h3 className="mb-2 text-xs font-semibold text-mute">{children}</h3>;
-
-function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+function ImportModal({ open, onClose, prospects }: { open: boolean; onClose: () => void; prospects: boolean }) {
   const { ws, update, note } = useWs();
   const [mode, setMode] = useState("csv");
   const [text, setText] = useState("");
@@ -62,20 +61,20 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
   // An order export lists one customer many times.
   const same = useMemo(() => Array.isArray(preview) && preview.length > 1 && dedupe([], preview).length === 1, [preview]);
   // How many are actually new after merging duplicates with what's already here.
-  const fresh = Array.isArray(preview) ? Math.max(0, dedupe(ws.accounts, preview).length - ws.accounts.length) : 0;
+  const fresh = Array.isArray(preview) ? Math.max(0, dedupe(ws.accounts, preview).length - dedupe(ws.accounts).length) : 0;
 
   const close = () => { reading.current++; setBusy(false); setBad(""); setText(""); setFile(""); setCol(-1); if (fileRef.current) fileRef.current.value = ""; onClose(); };
 
   const doImport = () => {
     if (!Array.isArray(preview) || !preview.length) return;
-    update((w) => ({ ...w, accounts: dedupe(w.accounts, preview) }));
+    update((w) => ({ ...w, accounts: dedupe(w.accounts, preview.map((a) => ({ ...a, prospect: prospects }))) }));
     note(`Imported ${preview.length} rows, ${fresh} new (${mode === "csv" ? "CSV" : "domain list"})`);
     toast(fresh ? `${fresh} added${preview.length > fresh ? `, ${preview.length - fresh} merged` : ""}` : `${preview.length} merged, none new`);
     close();
   };
 
   return (
-    <Modal open={open} onClose={close} title="Add companies" wide>
+    <Modal open={open} onClose={close} title={prospects ? "Add prospects" : "Add companies"} wide>
       <FluidTabs active={mode} onChange={setMode} tabs={[{ id: "csv", label: "Spreadsheet", icon: <FileText size={15} /> }, { id: "domains", label: "Domains", icon: <Globe size={15} /> }]} />
       <div className="mt-4 space-y-3">
         {mode === "csv" && (
@@ -229,10 +228,13 @@ function SortTh({ k, label, sort, onSort, className }: { k: SortKey; label: stri
   );
 }
 
+/** Kept with the company, but not worth a line: an id, and the email, which has its own place in Drafts. */
+const HIDDEN = new Set(["place_id", "email_subject", "email_body"]);
+
 function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
   const { ws, update, note } = useWs();
   const a = s.account;
-  const fields = Object.entries(a.fields).filter(([k, v]) => !k.startsWith("_src_") && k !== "place_id" && v !== "" && v != null);
+  const fields = Object.entries(a.fields).filter(([k, v]) => !k.startsWith("_src_") && !HIDDEN.has(k) && v !== "" && v != null);
   const excludedBy = ws.excludes.filter((e) => buildMatcher([e])(a.name, a.domain));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ name: a.name, domain: a.domain ?? "", fields: fields.map(([k, v]) => [k, String(v)] as [string, string]) });
@@ -259,17 +261,18 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
     onClose();
   };
 
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
-
   const exclude = () => {
     if (excludedBy.length) return;
     update((w) => ({ ...w, excludes: [...w.excludes, { name: a.name, domain: a.domain }] }));
     note(`Excluded ${a.name}`, "decision");
     toast(`${a.name} excluded`);
+    onClose();
+  };
+  const prospect = isProspect(s);
+  const won = () => {
+    update((w) => ({ ...w, accounts: w.accounts.map((x) => (x.id === a.id ? { ...x, prospect: false } : x)), customers: buildMatcher(w.customers)(a.name, a.domain)?.kind === "exact" ? w.customers : [...w.customers, { name: a.name, domain: a.domain }] }));
+    note(`${a.name} is a customer now`, "decision");
+    toast(`${a.name} moved to Companies`);
     onClose();
   };
   const include = () => {
@@ -280,21 +283,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
   };
 
   return (
-    <>
-      <motion.div className="fixed inset-0 z-40 bg-seed/20" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} aria-hidden />
-      <motion.aside role="dialog" aria-modal aria-label={a.name}
-        initial={{ x: 420, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 420, opacity: 0 }} transition={{ type: "spring", stiffness: 300, damping: 32 }}
-        className="glass-pop fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto rounded-l-3xl p-6 outline-none">
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2"><TierBadge tier={groupOf(s)} />{s.grade && <TierBadge tier={s.tier} />}<span className="font-mono text-sm font-bold tabular-nums">{s.fit}</span><span className="font-mono text-sm text-mute tabular-nums">{s.score} pts</span></div>
-            <h2 className="mt-2 line-clamp-2 font-display text-2xl font-bold break-words" title={a.name}>{a.name}</h2>
-            {a.domain && <a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" className="text-sm text-mute hover:text-rind hover:underline">{a.domain}</a>}
-          </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-mute hover:bg-ink-3 hover:text-zinc-100" aria-label="Close"><X size={18} /></button>
-        </div>
-        <H3>Why</H3>
-        <ul className="mb-5 space-y-1 text-sm">{s.why.length ? s.why.map((w, i) => <li key={`${i}-${w}`} className={cn(w.startsWith("-") ? "text-flesh-2" : w.startsWith("+") ? "text-rind" : "text-peach")}>{w}</li>) : <li className="text-mute">No rules matched.</li>}</ul>
+    <CompanyPanel s={s} onClose={onClose}>
         {s.lookalikePct !== undefined && <p className="mb-5 text-sm text-zinc-300">Like your customers: <b className="tabular-nums">{s.lookalikePct}th</b> pct</p>}
         {editing ? (
           <form className="mb-5 space-y-3" onSubmit={(e) => { e.preventDefault(); saveEdit(); }}>
@@ -321,20 +310,23 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
             <div className="flex flex-wrap gap-1.5">{l.slice(0, 30).map((x, i) => <Chip key={`${i}-${x}`}>{x}</Chip>)}{l.length > 30 && <Chip>+{l.length - 30}</Chip>}</div>
           </div>
         ))}
-        <div className="mt-6 flex gap-2 border-t border-line pt-4">
+        <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-4">
+          {prospect && <ShimmerButton size="sm" onClick={won}><Check size={14} /> Customer</ShimmerButton>}
           {excludedBy.length
             ? <ShimmerButton variant="ghost" size="sm" onClick={include}><Undo2 size={14} /> Include</ShimmerButton>
             : <ShimmerButton variant="danger" size="sm" onClick={exclude}><Ban size={14} /> Exclude</ShimmerButton>}
           {!editing && <ShimmerButton variant="ghost" size="sm" onClick={() => setEditing(true)}><Pencil size={14} /> Edit</ShimmerButton>}
           <ShimmerButton variant="danger" size="sm" className="ml-auto" onClick={remove} onBlur={() => setConfirmDel(false)}><Trash2 size={14} /> {confirmDel ? "Delete? Click again" : "Delete"}</ShimmerButton>
         </div>
-      </motion.aside>
-    </>
+    </CompanyPanel>
   );
 }
 
-export function Accounts() {
-  const { ws, scored, update, note } = useWs();
+/** Companies (yours) and Prospects (to win) are the same screen over two halves of one list. */
+export function Accounts({ prospects = false }: { prospects?: boolean }) {
+  const { ws, scored: everyone, update, note } = useWs();
+  const scored = useMemo(() => everyone.filter((s) => isProspect(s) === prospects), [everyone, prospects]);
+  const mine = useMemo(() => scored.map((s) => s.account), [scored]);
   const [initial] = useState(readOpen);
   useEffect(() => { try { sessionStorage.removeItem(OPEN_KEY); } catch { /* storage off */ } }, []);
   const [tab, setTab] = useState(initial.tab ?? "all");
@@ -377,27 +369,27 @@ export function Accounts() {
     return [...rows].sort((x, y) => sort.dir * cmp[sort.key](x, y) || x.account.name.localeCompare(y.account.name));
   }, [rows, sort]);
   const selected = sel ? scored.find((s) => s.account.id === sel) : undefined;
-  const has = ws.accounts.length > 0;
+  const has = mine.length > 0;
   const longTier = scored.some((s) => groupOf(s).length > 2); // ENTERPRISE and friends need a wider column
 
   const filtered = sorted.length !== scored.length;
   const exportCsv = () => {
     // Same shape the importer reads: fields as columns, lists joined with "; ", computed columns prefixed so import skips them.
-    const keys = [...new Set(ws.accounts.flatMap((a) => Object.keys(a.fields)).filter((k) => !k.startsWith("_src_") && !["name", "domain"].includes(k.toLowerCase())))].sort();
-    const listKeys = [...new Set(ws.accounts.flatMap((a) => Object.keys(a.lists ?? {})))].filter((k) => !keys.includes(k)).sort();
+    const keys = [...new Set(mine.flatMap((a) => Object.keys(a.fields)).filter((k) => !k.startsWith("_src_") && !["name", "domain"].includes(k.toLowerCase())))].sort();
+    const listKeys = [...new Set(mine.flatMap((a) => Object.keys(a.lists ?? {})))].filter((k) => !keys.includes(k)).sort();
     const computed = ["tier", "score", "points", "blend", "why"].map((k) => COMPUTED_PREFIX + k);
     // Export what's on screen: the open tab, search and sort.
     const out = [["name", "domain", ...keys, ...listKeys, ...computed], ...sorted.map((s) => [s.account.name, s.account.domain ?? "", ...keys.map((k) => s.account.fields[k] ?? ""), ...listKeys.map((k) => (s.account.lists?.[k] ?? []).join("; ")), s.tier, s.fit, s.score, s.blend ?? "", s.why.join("; ")])];
-    download(`potluck-companies-${today()}.csv`, toCsv(out), "text/csv");
+    download(`potluck-${prospects ? "prospects" : "companies"}-${today()}.csv`, toCsv(out), "text/csv");
     toast(`Exported ${sorted.length}`);
   };
 
   const clearAll = () => {
-    if (!ws.accounts.length) return;
+    if (!mine.length) return;
     if (!confirmClear) { setConfirmClear(true); return; }
-    const total = ws.accounts.length;
-    update((w) => ({ ...w, accounts: [] as Account[], drafts: [] }));
-    note(`Removed all ${total} accounts`, "decision");
+    const total = mine.length, gone = new Set(mine.map((a) => a.id));
+    update((w) => ({ ...w, accounts: w.accounts.filter((a) => !gone.has(a.id)), drafts: w.drafts.filter((d) => !gone.has(d.accountId)) }));
+    note(`Removed all ${total} ${prospects ? "prospects" : "accounts"}`, "decision");
     toast(`Removed ${total}`);
     setConfirmClear(false);
     setSel(null);
@@ -407,14 +399,22 @@ export function Accounts() {
 
   return (
     <div>
-      <SectionTitle title="Companies" doc="companies" sub={has ? `${ws.accounts.length.toLocaleString()} total, ${n("A")} in A` : undefined}
+      <SectionTitle title={prospects ? "Prospects" : "Companies"} doc={prospects ? "prospects" : "companies"} sub={has ? `${mine.length.toLocaleString()} total, ${n("A")} in A` : undefined}
         right={has && <div className="flex flex-wrap gap-2">
           <ShimmerButton variant="ghost" onClick={() => setImp(true)}><Upload size={16} /> Add</ShimmerButton>
           <ShimmerButton variant="ghost" onClick={exportCsv} disabled={!sorted.length} aria-label={filtered ? `Export ${sorted.length} shown as CSV` : "Export CSV"} title={filtered ? `Export the ${sorted.length} shown` : "Export CSV"}><Download size={16} /><span className="hidden sm:inline">{filtered ? `Export ${sorted.length}` : "Export"}</span></ShimmerButton>
-          {CAN_APOLLO && !ws.icons && ws.accounts.some((a) => a.domain) && <ShimmerButton variant="ghost" onClick={() => { update((w) => ({ ...w, icons: true })); note("Company icons turned on", "decision"); }}><ImageIcon size={16} /> Icons</ShimmerButton>}
+          {CAN_APOLLO && !ws.icons && mine.some((a) => a.domain) && <ShimmerButton variant="ghost" onClick={() => { update((w) => ({ ...w, icons: true })); note("Company icons turned on", "decision"); }}><ImageIcon size={16} /> Icons</ShimmerButton>}
           <ShimmerButton variant="rind" onClick={() => setEnr(true)}><Radar size={16} /> Find info</ShimmerButton>
         </div>} />
       {!has ? (
+        prospects ? (
+          <Empty icon="🎯" title="No prospects yet">
+            <div className="flex flex-wrap justify-center gap-2">
+              <ShimmerButton onClick={() => go("find")}><MapPin size={16} /> Find</ShimmerButton>
+              <ShimmerButton variant="ghost" onClick={() => setImp(true)}><Upload size={16} /> Add prospects</ShimmerButton>
+            </div>
+          </Empty>
+        ) :
         <Empty icon="🪙" title="No companies yet">
           <p className="mb-4">Drop a CSV or paste domains.</p>
           <ShimmerButton onClick={() => setImp(true)}><Upload size={16} /> Add companies</ShimmerButton>
@@ -430,7 +430,7 @@ export function Accounts() {
             </div>
             <div className="relative w-full sm:ml-auto sm:max-w-64">
               <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-mute" aria-hidden />
-              <Input type="search" aria-label="Search companies" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} placeholder="Search name or domain" className="py-2 pr-9 pl-9" />
+              <Input type="search" aria-label={prospects ? "Search prospects" : "Search companies"} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} placeholder="Search name or domain" className="py-2 pr-9 pl-9" />
               {q && <button onClick={() => setQ("")} aria-label="Clear search" className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-mute hover:text-zinc-100"><X size={14} /></button>}
             </div>
           </div>
@@ -468,12 +468,12 @@ export function Accounts() {
             <span className="tabular-nums">{Math.min(limit, rows.length).toLocaleString()} of {rows.length.toLocaleString()}</span>
             <button onClick={clearAll} onBlur={() => setConfirmClear(false)}
               className={cn("flex items-center gap-1.5 rounded-md px-2 py-1 transition-colors", confirmClear ? "bg-flesh/15 font-semibold text-flesh" : "hover:text-flesh")}>
-              <Trash2 size={13} aria-hidden /> {confirmClear ? `Remove all ${ws.accounts.length}? Click again` : "Remove all"}
+              <Trash2 size={13} aria-hidden /> {confirmClear ? `Remove all ${mine.length}? Click again` : "Remove all"}
             </button>
           </div>
         </Card>
       )}
-      <ImportModal open={imp} onClose={() => setImp(false)} />
+      <ImportModal prospects={prospects} open={imp} onClose={() => setImp(false)} />
       <EnrichModal open={enr} onClose={() => setEnr(false)} />
       <AnimatePresence>{selected && <Detail key={selected.account.id} s={selected} onClose={() => setSel(null)} />}</AnimatePresence>
     </div>

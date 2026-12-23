@@ -8,7 +8,8 @@ import { useWs } from "@/lib/store";
 import { runPrompt, previewPrompt, splitSubject } from "@/lib/ai";
 import { download, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
-import { Card, Chip, Empty, Input, Label, Modal, SectionTitle, Switch, Textarea, TierBadge } from "@/components/ui";
+import { Card, Chip, Empty, Label, Modal, SectionTitle, Switch, Textarea, TierBadge } from "@/components/ui";
+import { TemplateBox } from "@/components/TemplateBox";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { toast } from "@/components/watermelon/toast";
@@ -253,9 +254,9 @@ export function Drafts() {
               <div className="grid gap-3 lg:grid-cols-2">
                 {ws[group].map((t, idx) => (
                   <Card key={t.id}>
-                    <div className="mb-2 flex flex-wrap items-center gap-2"><span className="font-semibold">{group === "sequence" ? `${idx + 1}. ` : ""}{t.label}</span>{t.when && <Chip>if {t.when.list ? `${t.when.list} found` : t.when.field}</Chip>}</div>
-                    <Input value={t.subject} onChange={(e) => update((w) => ({ ...w, [group]: w[group].map((x, j) => (j === idx ? { ...x, subject: e.target.value } : x)) }))} className="mb-2" aria-label={`${t.label} subject`} />
-                    <Textarea value={t.body} onChange={(e) => update((w) => ({ ...w, [group]: w[group].map((x, j) => (j === idx ? { ...x, body: e.target.value } : x)) }))} className="min-h-36" aria-label={`${t.label} body`} />
+                    <div className="mb-2 flex flex-wrap items-center gap-2"><span className="font-semibold">{group === "sequence" ? `${idx + 1}. ${t.label.replace(/^\d+\s*[·.]\s*/, "")}` : t.label}</span>{t.when && <Chip>if {t.when.list ? `${t.when.list} found` : t.when.field}</Chip>}</div>
+                    <div className="mb-2"><TemplateBox line value={t.subject} onChange={(v) => update((w) => ({ ...w, [group]: w[group].map((x, j) => (j === idx ? { ...x, subject: v } : x)) }))} label={`${t.label} subject`} /></div>
+                    <TemplateBox value={t.body} onChange={(v) => update((w) => ({ ...w, [group]: w[group].map((x, j) => (j === idx ? { ...x, body: v } : x)) }))} label={`${t.label} body`} />
                   </Card>
                 ))}
               </div>

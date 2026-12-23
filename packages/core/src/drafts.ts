@@ -89,7 +89,7 @@ export function pickTemplate(a: Account, templates: Template[]): Template {
     if (t.when.list && (a.lists?.[t.when.list]?.length ?? 0) > 0) return t;
     if (t.when.field) {
       const v = getField(a, t.when.field);
-      const has = v !== undefined && v !== null && v !== "" && v !== false;
+      const has = v !== undefined && v !== null && v !== "" && v !== false && v !== 0;
       if (has === (t.when.present ?? true)) return t;
     }
   }
@@ -109,20 +109,33 @@ export function contextFrom(icp: Record<string, string | undefined> = {}): Recor
   return out;
 }
 
-/** Turn score reasons into a flagged "why now" line a human rewrites, never raw points. */
-export function whyNow(why: string[]): string {
-  const top = why.filter((w) => w.startsWith("+")).slice(0, 2)
-    .map((w) => w.replace(/^[+-]\d+\s*/, "").replace(/\s*\([^)]*\)/g, "").trim().toLowerCase()).filter(Boolean);
-  return `[hypothesis: why now${top.length ? `, ${top.join(", ")}` : ""}]`;
+/** The reason to write: the company's "trigger" column, else a mark for a human to fill in. */
+export function whyNow(account?: Account): string {
+  return fieldText(account, "trigger") || "[hypothesis: why now]";
+}
+
+const fieldText = (a: Account | undefined, k: string) => { const v = a?.fields[k]; return typeof v === "string" ? v.trim() : ""; };
+const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** "Smith Networks's" reads wrong. */
+const possessive = (t: string) => t.replace(/s's\b/g, "s'");
+/** The person to greet: a first_name column, else the first word of the contact. Never a role inbox or a technical contact. */
+function firstName(a: Account): string {
+  const who = fieldText(a, "contact") || a.contacts?.find((c) => c.name && c.kind !== "technical" && c.kind !== "role")?.name?.trim() || "";
+  const words = who.split(/\s+/);
+  return words.length > 1 && !/@/.test(who) ? words[0]!.replace(/^(?:dr|mr|mrs|ms|prof)\.?$/i, "") || words[1]! : "";
 }
 
 export function draftFor(s: ScoredAccount, templates: Template[], p: SenderProfile, step = 1, context: Record<string, string> = {}): Draft {
-  const t = pickTemplate(s.account, templates);
   const tr = (x?: string) => x?.trim() ?? "";
-  const extra = { product: tr(p.product), company: tr(p.company), valueProp: tr(p.valueProp), sender: tr(p.senderName), why: whyNow(s.why) };
-  const defaults = contextFrom(context);
-  const subj = render(t.subject, s.account, extra, defaults);
-  const body = render(t.body, s.account, extra, defaults);
+  const own = step === 1 ? fieldText(s.account, "email_body") : "";
+  const t = own ? { id: "own", label: "Own", subject: "", body: "" } : pickTemplate(s.account, templates);
+  const extra = { product: tr(p.product), company: tr(p.company), valueProp: tr(p.valueProp), sender: tr(p.senderName), why: whyNow(s.account) };
+  const first = firstName(s.account);
+  const defaults = { ...contextFrom(context), ...(first ? { first_name: first } : {}) };
+  // An email written for this company is used as it is.
+  const subj = own ? { text: fieldText(s.account, "email_subject"), missing: [] } : render(t.subject, s.account, extra, defaults);
+  const body = own ? { text: own, missing: [] as string[] } : render(t.body, s.account, extra, defaults);
+  if (!own) { subj.text = possessive(subj.text); body.text = possessive(body.text); }
   if (!body.text.trim()) { body.text = "[verify: body]"; body.missing.push("body"); }
   const flags = [...new Set([...subj.missing, ...body.missing])].map((m) => `verify:${m}`);
   if (!subj.text.trim()) flags.push("missing-subject");
@@ -130,7 +143,7 @@ export function draftFor(s: ScoredAccount, templates: Template[], p: SenderProfi
   if (p.euWarning) flags.push("eu-check-lawful-basis");
   const cleanContacts = (s.account.contacts ?? []).filter((c) => c.kind !== "technical" && c.kind !== "role");
   if ((s.account.contacts?.length ?? 0) > 0 && cleanContacts.length === 0) flags.push("only-technical-or-role-contacts: do not market to them");
-  return { accountId: s.account.id, accountName: s.account.name, templateId: t.id, step, subject: subj.text, body: body.text + footer(p), flags };
+  return { accountId: s.account.id, accountName: s.account.name, templateId: t.id, step, subject: subj.text, body: body.text + (own && tr(p.postalAddress) && plain(own).includes(plain(p.postalAddress)) ? "" : footer(p)), flags };
 }
 
 /** A 5-touch sequence. Each step uses a different angle, so follow-ups don't repeat. */

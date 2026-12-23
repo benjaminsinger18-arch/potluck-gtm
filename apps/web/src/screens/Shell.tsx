@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Building2, SlidersHorizontal, Sparkles, Radar, PenLine, BookOpen, Settings, Lock, Search,
+  LayoutDashboard, Building2, Target, SlidersHorizontal, Sparkles, Radar, PenLine, BookOpen, Settings, Lock, Search,
   ShieldCheck, Wand2, Download, Menu, X, Compass, FileText, PieChart, MapPin,
 } from "lucide-react";
 import { FaGithub as Github } from "react-icons/fa";
@@ -34,6 +34,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "market", label: "Market", icon: PieChart },
     { id: "find", label: "Find", icon: MapPin },
+    { id: "prospects", label: "Prospects", icon: Target },
     { id: "accounts", label: "Companies", icon: Building2 },
     { id: "drafts", label: "Drafts", icon: PenLine },
   ] },
@@ -50,7 +51,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
 const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
 
 const SCREENS: Record<Route, () => ReactNode> = {
-  dashboard: () => <Dashboard />, market: () => <Market />, find: () => <Find />, accounts: () => <Accounts />, scoring: () => <Scoring />, lookalike: () => <Lookalike />,
+  dashboard: () => <Dashboard />, market: () => <Market />, find: () => <Find />, prospects: () => <Accounts key="prospects" prospects />, accounts: () => <Accounts key="accounts" />, scoring: () => <Scoring />, lookalike: () => <Lookalike />,
   signals: () => <Signals />, drafts: () => <Drafts />, playbook: () => <Playbook />, settings: () => <SettingsScreen />, onboarding: () => <Onboarding />,
 };
 

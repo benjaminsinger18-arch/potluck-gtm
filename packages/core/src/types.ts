@@ -9,6 +9,8 @@ export interface Account {
   /** Lists collected by sources, e.g. tech stack, open roles, subdomains. */
   lists?: Record<string, string[]>;
   contacts?: Contact[];
+  /** Saved from Find or imported on Prospects: someone to win, not a company of yours. */
+  prospect?: boolean;
   updatedAt?: string;
 }
 

@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  accountsFromCsv, accountsFromDomains, applyLookalike, buildMatcher, computeLift, dedupe, diffConfig, diffSnapshots,
-  draftFor, exportVault, render, getPack, groupOf, importVault, nextBatch, norm, parseCsv, rootDomain, scoreAll, shield, toCsv, toEml, unshield,
-  type Account, type ScoringConfig,
-} from "@potluck/core";
+import { accountsFromCsv, accountsFromDomains, applyLookalike, buildMatcher, computeLift, dedupe, diffConfig, diffSnapshots, draftFor, exportVault, render, getPack, groupOf, importVault, nextBatch, norm, parseCsv, rootDomain, scoreAll, shield, toCsv, toEml, unshield, type Account, type ScoringConfig, isProspect } from "@potluck/core";
 
 const cfg: ScoringConfig = {
   name: "t", tiers: { A: 60, B: 40 },
@@ -221,12 +217,42 @@ describe("csv lists and numbers", () => {
 
 import { whyNow } from "../../packages/core/src/drafts";
 describe("whyNow", () => {
-  it("never puts raw points in an email", () => {
-    const out = whyNow(["+25 Sweet-spot size (50–1000)", "-10 Too small", "+20 Target industry"]);
-    expect(out).toBe("[hypothesis: why now, sweet-spot size, target industry]");
-    expect(out).not.toMatch(/\+\d/);
+  const acc = (fields: Account["fields"]): Account => ({ id: "x", name: "Acme Networks", fields });
+  const me = { company: "Testco", product: "Fakeflow", valueProp: "cuts close time", senderName: "Pat Tester", postalAddress: "1 Fake St, Reno, NV 89501", optOutLine: "", euWarning: false };
+  const tpl = [{ id: "port", label: "New port", when: { field: "new_ports", present: true }, subject: "{{name}}'s new ports", body: "Hi {{first_name | there}}, {{why}}." }, { id: "default", label: "Default", subject: "Idea for {{name}}", body: "Hi {{first_name | there}}." }];
+  const draft = (fields: Account["fields"], step = 1) => draftFor({ account: acc(fields), score: 5, fit: 90, tier: "A", why: ["+25 Carrier or ISP"] }, tpl, me, step);
+  it("uses the company's own reason, never rule names or points", () => {
+    expect(whyNow(acc({ trigger: "New 100G port" }))).toBe("New 100G port");
+    expect(whyNow(acc({}))).toBe("[hypothesis: why now]");
+    const d = draft({ new_ports: 2, trigger: "New 100G port", contact: "Dana Example" });
+    expect(d.subject).toBe("Acme Networks' new ports");
+    expect(d.body).toContain("Hi Dana, New 100G port.");
+    expect(draft({ new_ports: 2 }).body).not.toMatch(/carrier|\+\d/i);
   });
-  it("still flags when nothing matched", () => { expect(whyNow([])).toBe("[hypothesis: why now]"); });
+  it("no new ports is not a new-port email, and an inbox is not a first name", () => {
+    expect(draft({ new_ports: 0 }).subject).toBe("Idea for Acme Networks");
+    for (const contact of ["info@acme.example", "Sales", ""]) expect(draft({ contact }).body).toContain("Hi there.");
+    expect(draft({ contact: "Dr. Dana Example" }).body).toContain("Hi Dana.");
+  });
+  it("an email written for the company is used as it is, signed once", () => {
+    const own = draft({ email_subject: "Your step", email_body: "Hi Dana,\n\nHello." });
+    expect(own).toMatchObject({ templateId: "own", subject: "Your step", flags: [] });
+    expect(own.body).toMatch(/^Hi Dana,\n\nHello\.\n\nPat Tester, Testco\n1 Fake St/);
+    const signed = "Hi Dana,\n\nHello.\n\nPat\n1 Fake St, Reno, NV, 89501\nReply no";
+    expect(draft({ email_body: signed }).body).toBe(signed);
+    expect(draft({ email_body: signed }).flags).toContain("missing-subject");
+    expect(draft({ email_body: signed }, 2).templateId).toBe("default");
+  });
+  it("prospects: an import can set or clear the mark, enriching keeps it, customers never are", () => {
+    const a = { ...acc({}), domain: "acme.example" };
+    const p = dedupe([a], [{ ...a, prospect: true }])[0]!;
+    expect(p.prospect).toBe(true);
+    expect(dedupe([p], [a])[0]!.prospect).toBe(true);
+    expect(dedupe([p], [{ ...a, prospect: false }])[0]!.prospect).toBe(false);
+    const row = { account: p, score: 1, fit: 1, tier: "A" as const, why: [] };
+    expect(isProspect(row)).toBe(true);
+    expect(isProspect({ ...row, tier: "CUSTOMER", grade: "A" })).toBe(false);
+  });
 });
 
 describe("regex safety (CodeQL fixes)", () => {
