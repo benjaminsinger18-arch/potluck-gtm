@@ -41,6 +41,27 @@ export async function deriveKey(passphrase: string, salt: Uint8Array, iterations
   );
 }
 
+/** The same key as deriveKey, as bytes. Only for wrapping it, so a reset code can open the vault. */
+export async function deriveRaw(passphrase: string, salt: Uint8Array, iterations = PBKDF2_ITERATIONS, normalize = true): Promise<Uint8Array> {
+  if (!iterationsOk(iterations)) throw new Error("Bad iteration count");
+  const base = await crypto.subtle.importKey("raw", enc.encode(normalize ? passphrase.normalize("NFC") : passphrase), "PBKDF2", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: salt as BufferSource, iterations }, base, 256));
+}
+
+export const rawKey = (raw: Uint8Array): Promise<CryptoKey> => crypto.subtle.importKey("raw", raw as BufferSource, "AES-GCM", false, ["encrypt", "decrypt"]);
+
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+/** 80 random bits as 16 letters and digits. */
+export const newCode = () => [...randomBytes(16)].map((b) => B32[b & 31]).join("");
+/** What someone typed or pasted, as a code. 0, 1 and 8 aren't in the alphabet, so they are read as O, I and B. */
+export const cleanCode = (t: string) => t.toUpperCase().replace(/0/g, "O").replace(/1/g, "I").replace(/8/g, "B").replace(/[^A-Z2-7]/g, "");
+
+/** A key that needs both halves: 32 bytes kept in this browser, and the code that comes by email. */
+export async function halvesKey(half: Uint8Array, code: string): Promise<CryptoKey> {
+  const base = await crypto.subtle.importKey("raw", enc.encode(code), "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: half as BufferSource, info: enc.encode("potluck reset") }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+
 export interface Sealed { v: 1; iv: string; ct: string }
 
 export async function seal(key: CryptoKey, data: unknown): Promise<Sealed> {

@@ -7,6 +7,7 @@ import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { download, today, cn } from "@/lib/utils";
 import { Card, Chip, CountUp, Empty, Input, Modal, SectionTitle, Select, Switch, Textarea, TierBadge } from "@/components/ui";
+import { LookUp } from "@/components/LookUp";
 import { AiRules } from "@/components/AiRules";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
@@ -118,6 +119,7 @@ export function Scoring() {
           <ShimmerButton size="sm" variant="ghost" onClick={() => { const c = structuredClone(getPack(ws.packId).scoring); setDraft(c); commit(c); toast("Reset", "info"); }}><RotateCcw size={14} /> Reset</ShimmerButton>
         </div>} />
 
+      <LookUp />
       <AiRules config={draft} onRules={(c) => { setDraft(c); commit(c); setEditing(null); }} />
 
       {/* Live tier counts. The small number is the change since you opened this screen. */}

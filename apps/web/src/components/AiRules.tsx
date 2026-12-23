@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, RefreshCw, Undo2, Wand2 } from "lucide-react";
+import { RefreshCw, Undo2, Wand2 } from "lucide-react";
 import { asPlainPrompt, readJson, rulesPrompt } from "@potluck/ai";
 import { getPack, readRules, ruleFields, scoreAll, shield, unshield, withRules, type ScoringConfig } from "@potluck/core";
-import { AI_APPS, appLink } from "@/lib/aiApps";
 import { runPrompt } from "@/lib/ai";
 import { aiReady } from "@/lib/marketAi";
 import { useWs } from "@/lib/store";
 import { Card, Textarea } from "@/components/ui";
+import { ChatApps } from "@/components/ChatApps";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
@@ -75,20 +75,7 @@ export function AiRules({ config, onRules }: { config: ScoringConfig; onRules: (
       </div>
       <Textarea value={want} onChange={(e) => setWant(e.target.value)} disabled={busy} aria-label="What makes a good customer" placeholder="What makes a good customer?" className="min-h-16" />
       {ready && <ShimmerButton onClick={() => void make()} disabled={busy}>{busy ? <RefreshCw size={16} className="animate-spin" /> : <Wand2 size={16} />} {busy ? "Writing" : "Make rules"}</ShimmerButton>}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6" role="group" aria-label="Chat apps">
-        {AI_APPS.map((a) => (
-          <a key={a.id} href={appLink(a.at, handoff.text)} target="_blank" rel="noopener noreferrer"
-            onClick={() => {
-              setSent(handoff.map); setErr("");
-              navigator.clipboard?.writeText(handoff.text).then(() => toast("Prompt copied"), () => {});
-            }}
-            className="group inline-flex min-h-10 min-w-0 items-center gap-2 rounded-xl border border-line bg-ink-2 px-3 text-sm font-semibold transition-colors hover:border-rind">
-            <img src={`./ai/${a.id}.svg`} alt="" aria-hidden className="size-4 shrink-0 object-contain" />
-            <span className="truncate">{a.name}</span>
-            <ArrowUpRight size={14} className="ml-auto shrink-0 text-mute" aria-hidden />
-          </a>
-        ))}
-      </div>
+      <ChatApps prompt={handoff.text} onOpen={() => { setSent(handoff.map); setErr(""); }} />
       {sent && <Textarea value={answer} onChange={(e) => paste(e.target.value)} aria-label="Paste answer" placeholder="Paste answer" className="min-h-16 font-mono text-xs" />}
       {err && <p role="alert" className="text-sm text-flesh">{err}</p>}
     </Card>

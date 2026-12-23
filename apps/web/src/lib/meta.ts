@@ -1,4 +1,7 @@
 export const REPO_URL = "https://github.com/benjaminsinger18-arch/potluck-gtm";
+/** Set at build time, when the site has its own small server with a mailbox to send from. */
+declare const __RESET__: boolean;
+export const CAN_RESET: boolean = __RESET__;
 export const VERSION = "0.1.10";
 export const GUIDE_URL = `${REPO_URL}/blob/main/docs/guide.md`;
 

@@ -285,3 +285,27 @@ test("API key box is hidden but is not a password box, so browsers don't fill or
   expect(await key.evaluate((e) => getComputedStyle(e).getPropertyValue("-webkit-text-security"))).toBe("disc");
   await expect(page.locator("input[type=password]")).toHaveCount(0);
 });
+
+test("look up on Ranking: PeeringDB fills in your networks after one Turn on", async ({ page }) => {
+  await open(page, "accounts");
+  await page.route((u) => u.hostname !== "127.0.0.1", async (r) => {
+    const what = new URL(r.request().url()).pathname.split("/").pop();
+    return json(r, { data: what === "net" ? [{ id: 1, org_id: 1, name: "Alpha", asn: 64501, website: "https://alpha.example", info_type: "NSP", info_traffic: "", info_prefixes4: 40, ix_count: 4, fac_count: 4 }] : what === "org" ? [{ id: 1, name: "Alpha Fiber", website: "", city: "Reno", state: "NV" }] : [] });
+  });
+  await page.getByRole("button", { name: "Add companies", exact: true }).click();
+  await page.getByLabel("CSV text").fill("company\nAlpha Fiber Inc\nBakery");
+  await page.getByRole("button", { name: "Add 2" }).click();
+  await page.goto("/#/find");
+  await page.getByRole("button", { name: "Show them" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Turn on" }).click();
+  await page.getByRole("button", { name: "Rank Companies this way" }).click();
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: "Data sources" }).or(page.getByRole("tab", { name: "Data sources" })).first().click();
+  await page.getByRole("switch", { name: "US networks" }).click();
+  await page.goto("/#/scoring");
+  await expect(page.getByText("2 to go")).toBeVisible();
+  await page.getByRole("button", { name: "Check PeeringDB" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByText("1 to go")).toBeVisible();
+  await expect(page.getByText("1 hit", { exact: true }).first()).toBeVisible();
+});

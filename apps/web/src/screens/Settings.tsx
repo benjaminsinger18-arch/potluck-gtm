@@ -12,12 +12,13 @@ import { useWs, allowedHosts } from "@/lib/store";
 import { onEgress, clearEgress, withFeature, type EgressEvent } from "@/lib/egress";
 import { bridgeAlive, bridgeToken } from "@/lib/bridge";
 import * as vault from "@/lib/vault";
+import { clearReset, resetHint, setReset } from "@/lib/vault";
 import type { Workspace } from "@/lib/workspace";
 import { parseBackup } from "@/lib/backup";
 import { download, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
 import { Chip, HelperCommand, InfoLink, Input, KeyInput, Modal, SectionTitle, Select, Switch, onRadioKeys, radioTabIndex } from "@/components/ui";
-import type { DocId } from "@/lib/meta";
+import { CAN_RESET, type DocId } from "@/lib/meta";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 import { hintsFor } from "@/lib/hints";
@@ -252,6 +253,34 @@ function SourcesSection() {
   );
 }
 
+/** Where password reset codes go. */
+function ResetRow() {
+  const [hint, setHint] = useState<string | null | undefined>(undefined);
+  const [email, setEmail] = useState("");
+  const [pass, setPass] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void resetHint().then(setHint, () => setHint(null)); }, []);
+  if (hint === undefined) return null;
+  if (hint) return <Row title="Password reset" hint={hint}><ConfirmButton onConfirm={() => void clearReset().then(() => { setHint(null); toast("Reset emails off", "info"); })}>Turn off</ConfirmButton></Row>;
+  const save = async () => {
+    setBusy(true);
+    try {
+      if (!(await setReset(pass, email))) { toast("Wrong password", "err"); return; }
+      setHint(await resetHint()); setEmail(""); setPass(""); toast("Saved");
+    } catch (e) { toast((e as Error).message, "err"); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Row stack title="Password reset" hint="Off">
+      <form className="flex flex-col gap-2 sm:flex-row" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <Input type="email" autoComplete="email" aria-label="Reset email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input type="password" autoComplete="current-password" aria-label="Current password" placeholder="Current password" value={pass} onChange={(e) => setPass(e.target.value)} />
+        <ShimmerButton type="submit" size="sm" disabled={busy || !email.trim() || !pass}>Turn on</ShimmerButton>
+      </form>
+    </Row>
+  );
+}
+
 function PrivacySection() {
   const { ws, update } = useWs();
   const [ev, setEv] = useState<EgressEvent[]>([]);
@@ -267,6 +296,7 @@ function PrivacySection() {
           <input type="range" min={0} max={120} step={5} value={ws.autoLockMin} onChange={(e) => update((w) => ({ ...w, autoLockMin: Number(e.target.value) }))}
             className="w-full accent-rind" aria-label="Auto-lock minutes" />
         </Row>
+        {CAN_RESET && <ResetRow />}
         <Row stack title="Allowed to reach" hint={hosts.length ? `${hosts.length} host${hosts.length === 1 ? "" : "s"}` : "Nothing"}>
           {hosts.length > 0 && <div className="flex flex-wrap gap-1.5">{hosts.map((h) => <Chip key={h} className="max-w-full border-rind/30 break-all">{h}</Chip>)}</div>}
         </Row>

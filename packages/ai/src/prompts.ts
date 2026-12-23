@@ -46,6 +46,22 @@ How to write them:
   };
 }
 
+/** Asks an AI with web search about a batch of companies. `lines` are numbered from 1. */
+export function lookupPrompt(o: { lines: string[]; netTypes?: string[] }): PromptPack {
+  return {
+    system: "You research companies on the web. Search for every company. Use only what you find on a page, never a guess: leave a field out when you can't find it. Reply with JSON only, no other text.",
+    messages: [{ role: "user", content: `Companies (name | website | place):
+${o.lines.join("\n")}
+
+Return one item per company, in order, also when you find nothing:
+[{"n":1,"name":"as written above","website":"example.com","employees":120,"industry":"two or three words","city":"","state":"US state code",${o.netTypes ? `"net_type":"one of: ${o.netTypes.join(", ")}",` : ""}"expanding":"yes or no","news":"one short line","source":"https://page you used"}]
+
+- employees: one number, the best estimate a page gives.
+- expanding: yes only if in the last 12 months it opened a site, upgraded its network, raised money or is hiring a lot. Say what in news.
+- Same name, other company? Use the place to pick the right one, else leave the fields out.` }],
+  };
+}
+
 /** One text block for copy-paste mode. */
 export function asPlainPrompt(p: PromptPack): string {
   return [p.system, "", ...p.messages.map((m) => m.content)].join("\n");

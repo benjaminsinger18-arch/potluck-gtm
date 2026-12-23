@@ -85,3 +85,63 @@ test("AI rules through a connected AI: one button, undo, clear error", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: "qa-out/ai-rules-phone.png" });
 });
+
+test("look up companies in a chat app: details land, rules get hits, card goes away", async ({ page, context }) => {
+  await start(page);
+  await context.route(/grok\.com/, (r) => r.fulfill({ status: 200, contentType: "text/html", body: "ok" }));
+  await page.goto("/#/accounts");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByLabel("CSV text").fill("company,City,Email\nNorth Fiber,Reno,a@b.example\nSouth Net,Tulsa,c@d.example");
+  await page.getByRole("button", { name: "Add 2" }).click();
+  await page.goto("/#/scoring");
+  await expect(page.getByText("2 to go")).toBeVisible();
+  const [popup] = await Promise.all([page.waitForEvent("popup"), page.getByRole("group", { name: "Look up with" }).getByRole("link", { name: "Grok" }).click()]);
+  const q = new URL(popup.url()).searchParams.get("q")!;
+  expect(q).toContain("1. North Fiber | Reno\n2. South Net | Tulsa");
+  expect(q).not.toMatch(/@|Hidden/);
+  await popup.close();
+  const box = page.getByLabel("Paste companies");
+  await box.fill("I can't browse the web");
+  await expect(page.getByRole("alert")).toHaveText("No companies in that answer");
+  await page.screenshot({ path: "qa-out/lookup.png" });
+  await box.fill('[{"n":1,"website":"north.example","employees":200,"industry":"software"},{"n":2,"website":"south.example"}]');
+  await expect(page.getByText("Look up companies")).toHaveCount(0);
+  await page.goto("/#/accounts");
+  await expect(page.getByText("north.example").first()).toBeVisible();
+  await expect(page.getByRole("row", { name: /^North Fiber, group [AB], score (?!0)/ })).toBeVisible();
+});
+
+
+test("look up with a connected AI: every company in one press, keeps what it got when the limit hits", async ({ page }) => {
+  await start(page);
+  const asked: string[] = [];
+  await page.route((u) => u.hostname !== "127.0.0.1", async (r) => {
+    const h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, req = r.request();
+    if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: h });
+    if (req.url().endsWith("/models")) return r.fulfill({ status: 200, headers: h, contentType: "application/json", body: '{"data":[{"id":"openai/gpt-oss-120b"}]}' });
+    const body = req.postDataJSON() as { tools?: unknown; messages: { content: string }[] };
+    expect(body.tools).toEqual([{ type: "browser_search" }]);
+    asked.push(body.messages.at(-1)!.content);
+    if (asked.length === 2) return r.fulfill({ status: 401, headers: h, contentType: "application/json", body: '{"error":{"message":"no"}}' });
+    return r.fulfill({ status: 200, headers: h, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content: '[{"n":1,"website":"p1.example","employees":70},{"n":2},{"n":3,"employees":80}]' } }] }) });
+  });
+  await page.goto("/#/accounts");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByLabel("CSV text").fill("company\nPlain One\nPlain Two\nPlain Three\nPlain Four");
+  await page.getByRole("button", { name: "Add 4" }).click();
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: "AI", exact: true }).or(page.getByRole("tab", { name: "AI", exact: true })).first().click();
+  await page.getByRole("radio", { name: /Groq/ }).click();
+  await page.getByLabel("API key").fill("gsk_test_not_real");
+  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  await page.goto("/#/scoring");
+  await expect(page.getByText("4 to go")).toBeVisible();
+  await page.getByRole("button", { name: "Look up", exact: true }).click();
+  await expect(page.getByText("1 to go")).toBeVisible();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Look up", exact: true })).toBeVisible();
+  expect(asked).toHaveLength(2);
+  expect(asked[0]).toContain("3. Plain Three");
+  await page.goto("/#/accounts");
+  await expect(page.getByText("p1.example").first()).toBeVisible();
+});

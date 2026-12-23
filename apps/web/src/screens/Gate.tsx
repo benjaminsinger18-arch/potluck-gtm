@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Eye, EyeOff, Gift, ShieldCheck, Cpu, ListOrdered, Radar, PenLine, Info } from "lucide-react";
 import { FaGithub as Github } from "react-icons/fa";
 import { passwordOk, strength } from "@potluck/core";
@@ -9,7 +9,7 @@ import { Input, Modal } from "@/components/ui";
 import { toast } from "@/components/watermelon/toast";
 import { cn } from "@/lib/utils";
 import { PotOfGold } from "./PotOfGold";
-import { REPO_URL, docUrl } from "@/lib/meta";
+import { CAN_RESET, REPO_URL, docUrl } from "@/lib/meta";
 
 const USES = [
   { icon: ListOrdered, text: "Rank who to contact" },
@@ -36,6 +36,10 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
   const closeNuke = () => { setNukeOpen(false); setTyped(""); };
   const [nuking, setNuking] = useState(false);
   const isNew = mode === "new";
+  const [email, setEmail] = useState("");
+  const [hint, setHint] = useState<string | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
+  useEffect(() => { if (CAN_RESET && !isNew) void vault.resetHint().then(setHint, () => undefined); }, [isNew]);
   const s = strength(pass);
 
   const fail = (msg: string) => { setErr(msg); setShake((x) => x + 1); };
@@ -49,7 +53,11 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
     }
     setBusy(true);
     try {
-      if (isNew) { await vault.createVault(pass); await onOpen(); }
+      if (isNew) {
+        await vault.createVault(pass);
+        if (email.trim()) await vault.setReset(pass, email).catch((e: Error) => toast(`Reset email not saved: ${e.message}`, "err"));
+        await onOpen();
+      }
       else if (await vault.unlock(pass)) await onOpen();
       else { fail("Wrong password"); setPass(""); }
     } catch (e) {
@@ -91,7 +99,7 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
           <motion.div key={shake} animate={shake ? { x: [0, -8, 8, -5, 5, 0] } : {}} transition={{ duration: 0.35 }}
             className="glass relative rounded-3xl p-6 shadow-xl shadow-rind/5">
             <h2 className="font-display text-2xl font-bold">{isNew ? "Set a password" : "Welcome back"}</h2>
-            {isNew && <p className="mt-1 text-sm text-mute">No reset. Write it down.</p>}
+            {isNew && !CAN_RESET && <p className="mt-1 text-sm text-mute">No reset. Write it down.</p>}
             <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="mt-5 space-y-3" noValidate>
               <div className="relative">
                 <Input type={show ? "text" : "password"} autoFocus autoComplete={isNew ? "new-password" : "current-password"} placeholder="Password"
@@ -101,6 +109,7 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
               {isNew && (
                 <>
                   <Input type={show ? "text" : "password"} autoComplete="new-password" placeholder="Repeat password" value={pass2} onChange={(e) => { setPass2(e.target.value); setErr(""); }} aria-label="Repeat password" />
+                  {CAN_RESET && <Input type="email" autoComplete="email" placeholder="Reset email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Reset email" />}
                   <div className="flex gap-1.5" role="img" aria-label={`Strength ${s} of 4`}>
                     {[0, 1, 2, 3].map((i) => (
                       <div key={i} className={cn("h-1 flex-1 rounded-full transition-colors", i < s ? STRENGTH[s - 1] : "bg-ink-3")} />
@@ -114,15 +123,16 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
               </ShimmerButton>
             </form>
             {!isNew && (
-              <button type="button" onClick={() => setNukeOpen(true)} className="mx-auto mt-4 block text-xs text-mute hover:text-flesh">Forgot it?</button>
+              <button type="button" onClick={() => (hint ? setResetOpen(true) : setNukeOpen(true))} className="mx-auto mt-4 block text-xs text-mute hover:text-flesh">Forgot it?</button>
             )}
           </motion.div>
           <a href={REPO_URL} target="_blank" rel="noreferrer noopener" className="mx-auto mt-4 flex w-fit items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-100"><Github size={13} /> Source</a>
         </motion.div>
       </div>
 
+      {hint && <ResetModal open={resetOpen} hint={hint} onClose={() => setResetOpen(false)} onDone={onOpen} onStartOver={() => { setResetOpen(false); setNukeOpen(true); }} />}
       <Modal open={nukeOpen} onClose={closeNuke} title="Start over?">
-        <p className="mb-3 text-sm text-zinc-400">No reset. Type <b>delete</b> to confirm.</p>
+        <p className="mb-3 text-sm text-zinc-400">{!hint && "No reset. "}Type <b>delete</b> to confirm.</p>
         <form onSubmit={(e) => { e.preventDefault(); if (typedOk && !nuking) void nuke(); }}>
           <Input autoFocus aria-label="Type delete to confirm" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="delete" />
           <div className="mt-4 flex justify-end gap-2">
@@ -132,5 +142,42 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
         </form>
       </Modal>
     </div>
+  );
+}
+
+/** Email a code, then set a new password with it. */
+function ResetModal({ open, hint, onClose, onDone, onStartOver }: { open: boolean; hint: string; onClose: () => void; onDone: () => Promise<void> | void; onStartOver: () => void }) {
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [code, setCode] = useState("");
+  const [pass, setPass] = useState("");
+  const [pass2, setPass2] = useState("");
+  const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); setErr(""); try { await f(); } catch (e) { setErr((e as Error).message || "Try again"); } finally { setBusy(false); } };
+  const send = () => run(async () => { await vault.sendReset(); setSent(true); toast("Code sent"); });
+  const save = () => run(async () => {
+    if (!passwordOk(pass)) throw new Error("8+ characters");
+    if (pass !== pass2) throw new Error("Passwords don't match");
+    if (!(await vault.resetPassword(code, pass))) throw new Error("Wrong code");
+    toast("Password changed");
+    await onDone();
+  });
+  return (
+    <Modal open={open} onClose={onClose} title="Reset password">
+      <form className="space-y-3" noValidate onSubmit={(e) => { e.preventDefault(); void (sent ? save() : send()); }}>
+        <p className="text-sm text-mute">{sent ? `Sent to ${hint}` : hint}</p>
+        {sent && <>
+          <Input autoFocus autoComplete="one-time-code" spellCheck={false} aria-label="Code" placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} className="font-mono" />
+          <Input type="password" autoComplete="new-password" aria-label="New password" placeholder="New password" value={pass} onChange={(e) => setPass(e.target.value)} />
+          <Input type="password" autoComplete="new-password" aria-label="Repeat new password" placeholder="Repeat password" value={pass2} onChange={(e) => setPass2(e.target.value)} />
+        </>}
+        {err && <p role="alert" className="text-sm text-flesh">{err}</p>}
+        <ShimmerButton type="submit" className="w-full" disabled={busy || (sent && (!code.trim() || !pass || !pass2))}>{sent ? "Change password" : "Email me a code"}</ShimmerButton>
+        <div className="flex justify-between text-xs text-mute">
+          {sent ? <button type="button" onClick={() => void send()} disabled={busy} className="hover:text-fg">Send again</button> : <span />}
+          <button type="button" onClick={onStartOver} className="hover:text-flesh">Start over</button>
+        </div>
+      </form>
+    </Modal>
   );
 }

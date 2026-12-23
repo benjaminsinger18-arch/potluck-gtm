@@ -73,13 +73,14 @@ export function installEgressGuard() {
   const real = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
-    if (url.origin === location.origin) return real(input, init);
+    const own = url.origin === location.origin;
+    if (own && !url.pathname.startsWith("/api/")) return real(input, init); // the app's own files
     const host = url.host.toLowerCase();
     const ev: EgressEvent = { id: ++seq, at: Date.now(), host, method: (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), bytes: bodySize(init?.body), status: "blocked", feature };
     events.unshift(ev);
     if (events.length > 500) events.pop();
     // Blocked when the user hasn't turned the host on, or the page's CSP would refuse it anyway.
-    if (!allowed.has(host) || !cspAllows(url, cspConnectSources(), location.origin)) { emit(); throw new BlockedError(`Blocked: ${host}`); }
+    if (!own && (!allowed.has(host) || !cspAllows(url, cspConnectSources(), location.origin))) { emit(); throw new BlockedError(`Blocked: ${host}`); }
     try {
       const res = await real(input, init);
       ev.status = res.status;

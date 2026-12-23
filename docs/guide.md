@@ -251,6 +251,20 @@ Turn sources on in **Settings → Data sources**. The table below says exactly w
 
 Every account gets points from rules. The total sets the tier.
 
+### Look up companies
+
+Rules can only score what Potluck knows. A list with just names scores 0, so look the companies up first.
+
+1. **Telecom, ISPs & data centers:** press **Check PeeringDB**. It matches your companies by name on your device and fills in website, network type, sites and port speeds. No company name is sent.
+2. **Everyone else:** pick a chat app. It opens with up to 25 companies and asks the AI to search the web for website, staff, industry, place, and whether they are expanding.
+3. Paste the answer back. Repeat until the card is gone.
+
+With a free [Groq](#ai-providers) key, **Look up** does all of it in one press, three companies at a time. It stops when the free daily limit is used up and picks up there next time.
+
+**What is sent:** company name, website and place. Not contacts, money or anything else from your file. The chat app handles it under its own terms.
+
+AI answers can be wrong. Potluck fills blanks only, never changes what you entered, and keeps the page the AI used under **source**. Check it before you rely on it.
+
 ### Rules by AI
 
 Say what a good customer looks like and let an AI write the rules. Leave the box empty to use your answers from setup.

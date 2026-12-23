@@ -6,13 +6,13 @@ import type { Account, Op, Rule, ScoringConfig } from "./types";
 export interface RuleField { field: string; list: boolean; facts: string }
 
 /** Columns about people, contact details, accounts or money never go to an AI. */
-const PRIVATE = /mail|phone|fax|address|street|contact|admin|manager|owner|partner|person(?!al$)|gender|\bvat\b|\btax\b|(^|[\s_])id$|name|comment|note|url|link|zip|postcode|place|balance|credit|payment/i;
+const PRIVATE = /^(news|source)$|mail|phone|fax|address|street|contact|admin|manager|owner|partner|person(?!al$)|gender|\bvat\b|\btax\b|(^|[\s_])id$|name|comment|note|url|link|zip|postcode|place|balance|credit|payment/i;
 /** What Potluck's own fields mean, so the AI doesn't guess. */
 const MEANS: Record<string, string> = {
   net_type: "kind of network; NSP is a carrier, Content is hosting or streaming", footprint: "how many exchanges and data centers it is in", new_ports: "exchange ports added in the last 6 months",
   max_port_g: "fastest exchange port in Gbps", total_port_g: "all fast exchange ports in Gbps", traffic: "traffic range as text; Tbps means very large", personal: "yes for a hobby network",
   home_port_share: "share of ports in the home market, 0 to 1", ix_count: "exchanges it is in", fac_count: "data centers it is in", data_centers: "data centers it runs",
-  employees: "staff", jobs: "open roles", tech: "software it uses",
+  employees: "staff", expanding: "yes when it recently opened a site, upgraded, raised money or is hiring a lot", jobs: "open roles", tech: "software it uses",
 };
 const MIN_GROUP = 2, MAX_VALUES = 12;
 
