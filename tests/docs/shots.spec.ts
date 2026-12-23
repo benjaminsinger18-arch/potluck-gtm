@@ -1,5 +1,15 @@
 import { test, type Page } from "@playwright/test";
 import { addSample, TEST_PASSPHRASE } from "../e2e/fixtures";
+import { groq, world, type Firms } from "../e2e/world";
+
+const FIRMS: Firms = {
+  "alderav.example": { name: "Alder AV", people: "Dana Reyes, Director of Engineering", need: "high", city: "Reno" },
+  "birchlight.example": { name: "Birchlight Systems", people: "Sam Okafor, Vice President", need: "high", city: "Elko" },
+  "cedarstage.example": { name: "Cedar Stage", need: "medium", city: "Sparks" },
+  "dovetailsound.example": { name: "Dovetail Sound", people: "Priya Nair, Owner", need: "high", city: "Henderson" },
+  "elmbroadcast.example": { name: "Elm Broadcast", need: "high", city: "Las Vegas" },
+  "fernvideo.example": { name: "Fern Video", need: "medium", city: "Carson City" },
+};
 
 const OUT = "docs/img";
 const ROUTES = ["dashboard", "accounts", "scoring", "lookalike", "signals", "playbook", "settings"] as const;
@@ -59,10 +69,15 @@ test("capture screens", async ({ page }) => {
   await page.getByTestId("market-size").waitFor();
   await settle(page);
   await shot(page, "market");
+  // Find uses made-up companies: no real ones in the guide.
+  await world(page, FIRMS);
+  await groq(page);
   await page.goto("/#/find");
-  await page.getByRole("button", { name: "Show them" }).click();
+  for (const t of ["AV integrators", "Data centers"]) { await page.getByLabel("Who are you looking for").fill(t); await page.getByLabel("Who are you looking for").press("Enter"); }
+  await page.getByRole("button", { name: "Find prospects" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Turn on" }).click();
-  await page.getByRole("region", { name: "Results" }).waitFor({ timeout: 60_000 });
+  await page.getByRole("row", { name: /^Alder AV/ }).waitFor({ timeout: 60_000 });
+  await page.getByRole("status", { name: "Searching" }).or(page.getByLabel("Searching")).first().waitFor({ state: "hidden", timeout: 90_000 });
   await settle(page);
   await shot(page, "find");
 
