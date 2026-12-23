@@ -258,9 +258,30 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
   await page.getByRole("button", { name: "Fill in 1 of yours" }).click();
   await expect(page.getByRole("button", { name: /^Fill in/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Rank Companies this way" }).click();
+
+  // Find follows the user's own rules.
+  await page.goto("/#/scoring");
+  await page.getByRole("button", { name: "Import / export" }).click();
+  await page.getByLabel("Ranking rules JSON").fill(JSON.stringify({ name: "Mine", tiers: { A: 20, B: 10 }, overrides: [], rules: [{ id: "nv", label: "In Nevada", field: "state", op: "eq", value: "NV", points: 30 }] }));
+  await page.getByRole("button", { name: "Load", exact: true }).click();
+  await expect(page.getByLabel("Rule name")).toHaveCount(1);
+  await page.goto("/#/find");
+  await page.getByRole("button", { name: /^Already yours/ }).click();
+  await expect(results.getByRole("listitem").first()).toContainText("Colo Barn");
+  await expect(results.getByRole("listitem").first()).toContainText("30");
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.goto("/#/accounts");
   await expect(page.getByText("net4.example").first()).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("API key box is hidden but is not a password box, so browsers don't fill or save it", async ({ page }) => {
+  await open(page, "settings");
+  await page.getByRole("button", { name: "AI", exact: true }).first().click();
+  await page.getByRole("radio", { name: /^Groq/ }).click();
+  const key = page.getByLabel("API key");
+  await expect(key).toHaveAttribute("type", "text");
+  expect(await key.evaluate((e) => getComputedStyle(e).getPropertyValue("-webkit-text-security"))).toBe("disc");
+  await expect(page.locator("input[type=password]")).toHaveCount(0);
 });

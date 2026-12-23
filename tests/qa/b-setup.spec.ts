@@ -207,7 +207,7 @@ test.describe("packs", () => {
       await page.getByRole("radio", { name: p.name, exact: true }).click();
       await expect(page.getByRole("radio", { name: p.name, exact: true })).toHaveAttribute("aria-checked", "true");
       await route(page, "scoring");
-      await expect(page.getByRole("heading", { name: "Rules" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Rules", exact: true })).toBeVisible();
       const labels = await page.getByRole("textbox", { name: "Rule name" }).evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
       expect.soft(labels.sort(), `${p.id} rules`).toEqual(p.scoring.rules.map((r) => r.label).sort());
       await route(page, "playbook");

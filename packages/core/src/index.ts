@@ -16,3 +16,4 @@ export * from "./regions";
 export * from "./segments";
 export * from "./market";
 export * from "./channels";
+export * from "./ai-rules";

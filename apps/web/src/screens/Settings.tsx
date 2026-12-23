@@ -16,7 +16,7 @@ import type { Workspace } from "@/lib/workspace";
 import { parseBackup } from "@/lib/backup";
 import { download, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
-import { Chip, HelperCommand, InfoLink, Input, Modal, SectionTitle, Select, Switch, onRadioKeys, radioTabIndex } from "@/components/ui";
+import { Chip, HelperCommand, InfoLink, Input, KeyInput, Modal, SectionTitle, Select, Switch, onRadioKeys, radioTabIndex } from "@/components/ui";
 import type { DocId } from "@/lib/meta";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
@@ -177,7 +177,7 @@ function AiSection() {
         <>
           {(p.needsKey || ws.ai.kind === "custom") && (
             <Row stack title="API key" hint={p.keyUrl ? <a href={p.keyUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-rind hover:underline">{p.free ? "Get a free key" : "Get a key"} <ExternalLink size={11} /></a> : undefined}>
-              <Input type="password" autoComplete="off" aria-label="API key" value={ws.ai.apiKey ?? ""} onChange={(e) => set({ apiKey: e.target.value.trim(), verified: undefined })} />
+              <KeyInput aria-label="API key" value={ws.ai.apiKey ?? ""} onChange={(e) => set({ apiKey: e.target.value.trim(), verified: undefined })} />
             </Row>
           )}
           {(ws.ai.kind === "custom" || p.local) && (

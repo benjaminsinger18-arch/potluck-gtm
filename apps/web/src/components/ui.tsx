@@ -98,6 +98,14 @@ export function Label({ children, hint, htmlFor }: { children: ReactNode; hint?:
 }
 
 /** Label + control, wired together. `children` gets the generated id. */
+/**
+ * For API keys. Hidden like a password, but not a password box: browsers fill those with the saved Potluck password
+ * (which would then be sent to the AI provider) and offer to save the key over it.
+ */
+export function KeyInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  return <Input type="text" name="potluck-api-key" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} data-1p-ignore="" data-lpignore="true" data-bwignore="" {...props} className={cn("[-webkit-text-security:disc]", props.className)} />;
+}
+
 export function Field({ label, hint, className, children }: { label: ReactNode; hint?: ReactNode; className?: string; children: (id: string) => ReactNode }) {
   const id = useId();
   return <div className={cn("min-w-0", className)}><Label htmlFor={id} hint={hint}>{label}</Label>{children(id)}</div>;

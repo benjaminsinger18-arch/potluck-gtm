@@ -11,7 +11,7 @@ import { marketAi } from "@/lib/ai";
 import { session, type MarketSession } from "@/lib/session";
 import { go } from "@/lib/router";
 import { cn, download, today } from "@/lib/utils";
-import { Card, Chip, Empty, Input, SectionTitle } from "@/components/ui";
+import { Card, Chip, Empty, Input, KeyInput, SectionTitle } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 import { TurnOn } from "@/components/TurnOn";
@@ -241,7 +241,7 @@ function Connect() {
       <div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Connect free AI</h2>
         <a href={p.keyUrl} target="_blank" rel="noreferrer noopener" className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-rind hover:underline">Get a free Groq key <ExternalLink size={12} /></a></div>
       <form onSubmit={(e) => void save(e)} className="flex gap-2">
-        <Input type="password" autoComplete="off" aria-label="Groq key" placeholder="gsk_…" value={key} onChange={(e) => { setKey(e.target.value); setState(""); }} />
+        <KeyInput aria-label="Groq key" placeholder="gsk_…" value={key} onChange={(e) => { setKey(e.target.value); setState(""); }} />
         <ShimmerButton type="submit" disabled={state === "busy"}>{state === "busy" && <RefreshCw size={14} className="animate-spin" />} Connect</ShimmerButton>
       </form>
       {state && state !== "busy" && <p role="alert" className="mt-2 text-sm text-flesh">{state}</p>}

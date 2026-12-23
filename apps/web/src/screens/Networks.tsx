@@ -79,10 +79,10 @@ export function Networks({ onLocal }: { onLocal: () => void }) {
   const like = own.size >= ENOUGH;
   const scored = useMemo(() => {
     if (!list) return [];
-    const s = scoreAll(list, PACK.scoring, { customers: ws.customers, excludes: ws.excludes }).filter((x) => x.tier !== "EXCLUDED");
+    const s = scoreAll(list, ws.packId === PACK.id ? ws.config : PACK.scoring, { customers: ws.customers, excludes: ws.excludes }).filter((x) => x.tier !== "EXCLUDED");
     if (!like) return s;
     return applyLookalike(s, computeLift(list.filter((a) => own.has(a.id)), list.filter((a) => !own.has(a.id)), TRAITS), TRAITS);
-  }, [list, ws.customers, ws.excludes, own, like]);
+  }, [list, ws.customers, ws.excludes, ws.packId, ws.config, own, like]);
   const sort = f.sort === "like" && !like ? "fit" : f.sort;
   const value = (s: ScoredAccount) => Math.max(0, Math.min(100, (sort === "like" ? s.blend : undefined) ?? s.score));
 

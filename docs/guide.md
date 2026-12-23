@@ -251,6 +251,22 @@ Turn sources on in **Settings → Data sources**. The table below says exactly w
 
 Every account gets points from rules. The total sets the tier.
 
+### Rules by AI
+
+Say what a good customer looks like and let an AI write the rules. Leave the box empty to use your answers from setup.
+
+1. Type what you want, for example "100G ports in the US, no universities".
+2. If an AI is connected in [Settings](#settings), press **Make rules**. If not, pick ChatGPT, Claude, Copilot, Perplexity, Grok or Le Chat: it opens with the request filled in, and a copy is on your clipboard in case it opens empty.
+3. Paste the answer back. The rules and cutoffs change at once. **Undo** puts the old ones back.
+
+To adjust, ask again: "count new ports more". The other rules stay.
+
+**What the AI sees:** the text you type, your setup answers, your current rules, and totals for each column, such as "country: US (40), DE (12)". It never sees company names, contacts or rows. Columns about people, contact details, tax ids or money are left out, and a value shows only when at least two companies share it. With a chat app, this text goes to that app under its own terms.
+
+If you picked **Telecom, ISPs & data centers** in setup, [Find](#find) ranks networks with these rules too.
+
+### Change rules by hand
+
 - **Drag a weight** and every account re-scores right away. Tier counts animate as they change.
 - **Turn rules on or off** with the switch next to each one.
 - **Tier cut-offs** (A and B) are sliders.

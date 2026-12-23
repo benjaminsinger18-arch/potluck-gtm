@@ -25,6 +25,27 @@ export function researchPrompt(o: { account: string; signals: string[] }): Promp
   };
 }
 
+/** Asks for ranking rules. `fields` holds totals only: no company or contact is in it. */
+export function rulesPrompt(o: { want: string; seller: Record<string, string>; fields: { field: string; facts: string }[]; current: unknown[] }): PromptPack {
+  const about = Object.entries(o.seller).filter(([, v]) => v.trim()).map(([k, v]) => `${k}: ${v.trim().slice(0, 300)}`);
+  return {
+    system: "You write lead scoring rules. A company gets a rule's points when the rule matches. Reply with JSON only, no other text: {\"rules\":[{\"label\":\"…\",\"field\":\"…\",\"op\":\"…\",\"value\":…,\"points\":10}]}",
+    messages: [{ role: "user", content: [
+      o.want.trim() ? `What I want: ${o.want.trim().slice(0, 1000)}` : "Write the best rules for finding companies like my ideal customer.",
+      about.length ? `\nAbout my business:\n${about.join("\n")}` : "",
+      `\nFields you can use (exact names):\n${o.fields.map((f) => `- ${f.field}: ${f.facts}`).join("\n")}`,
+      o.want.trim() && o.current.length ? `\nRules now:\n${JSON.stringify(o.current)}\nIf I asked for a change, keep the other rules. Always return the full list.` : "",
+      `
+How to write them:
+- 4 to 10 rules. Only the fields above. Prefer filled-in fields and ones that tell companies apart; skip any where nearly all companies share one value.
+- ops: eq, in (value is a list), gte, lte, between (value is [min, max]), contains, exists, missing, truthy. For lists: listHas (value is a list), listCount (value is a minimum).
+- points: -50 to 50, whole numbers. Strongest signs 20 to 30, weak ones 5 to 10, bad fits below 0.
+- To avoid something, match it and take points away: {"op":"eq","value":"Education","points":-20}. Don't also reward it in another rule.
+- label: up to 6 plain words.`,
+    ].filter(Boolean).join("\n") }],
+  };
+}
+
 /** One text block for copy-paste mode. */
 export function asPlainPrompt(p: PromptPack): string {
   return [p.system, "", ...p.messages.map((m) => m.content)].join("\n");
