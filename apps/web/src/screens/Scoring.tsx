@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, RotateCcw, Download, ArrowLeftRight, ChevronDown } from "lucide-react";
 import confetti from "canvas-confetti";
-import { describeRule, getPack, round2, ruleMatches, scoreAll, validateConfig, MAX_POINTS, type Op, type Rule, type ScoringConfig } from "@potluck/core";
+import { autoCuts, describeRule, getPack, groupOf, round2, ruleMatches, scoreAll, validateConfig, MAX_POINTS, type Op, type Rule, type ScoringConfig } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { download, today, cn } from "@/lib/utils";
@@ -53,9 +53,10 @@ export function Scoring() {
   const fields = useMemo(() => [...new Set(["name", "domain", ...ws.accounts.flatMap((a) => [...Object.keys(a.fields), ...Object.keys(a.lists ?? {})])].filter((k) => !k.startsWith("_src_")))].sort(), [ws.accounts]);
 
   const preview = useMemo(() => scoreAll(ws.accounts, draft, opts), [ws.accounts, draft, ws.customers, ws.excludes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cuts = useMemo(() => autoCuts(ws.accounts, draft), [ws.accounts, draft]);
   // Baseline = how things stood when the screen opened, so every tweak shows its effect.
   const [baseline] = useState(() => scoreAll(ws.accounts, ws.config, opts));
-  const tally = (list: typeof preview, t: string) => list.filter((s) => (t === "other" ? !["A", "B", "C"].includes(s.tier) : s.tier === t)).length;
+  const tally = (list: typeof preview, t: string) => list.filter((s) => (t === "other" ? !["A", "B", "C"].includes(groupOf(s)) : groupOf(s) === t)).length;
   const committedA = useMemo(() => new Set(scoreAll(ws.accounts, ws.config, opts).filter((s) => s.tier === "A").map((s) => s.account.id)), [ws.accounts, ws.config, ws.customers, ws.excludes]); // eslint-disable-line react-hooks/exhaustive-deps
   const fieldsFound = (f: string) => f === "name" || f === "domain" || ws.accounts.some((a) => a.fields[f] !== undefined || a.lists?.[f] !== undefined);
 
@@ -144,7 +145,9 @@ export function Scoring() {
       <Card className="mb-6">
         <div className="mb-3 flex items-baseline justify-between gap-2">
           <h2 className="font-display font-bold">Score spread</h2>
-          <span className="text-xs text-mute">{preview.length} companies</span>
+          <span className="flex items-center gap-3 text-xs text-mute">{preview.length} companies
+            {cuts && <ShimmerButton size="sm" variant="ghost" aria-label="Auto cutoffs" disabled={cuts.A === draft.tiers.A && cuts.B === draft.tiers.B} onClick={() => setDraft((d) => ({ ...d, tiers: cuts }))}>Auto</ShimmerButton>}
+          </span>
         </div>
         <div className="relative h-24" aria-hidden>
           <div className="flex h-full items-end gap-[3px]">

@@ -46,7 +46,7 @@ export function AiRules({ config, onRules }: { config: ScoringConfig; onRules: (
     const rules = readRules(readJson(text), fields, config.rules);
     if (!rules) return false;
     setBefore(config); setErr(""); setAnswer(""); setSent(null);
-    onRules(withRules(config, rules));
+    onRules(withRules(config, rules, ws.accounts));
     note(`AI wrote ${rules.length} ranking rules${want.trim() ? `: ${want.trim().slice(0, 80)}` : ""}`, "decision");
     toast(`${rules.length} rules`);
     return true;

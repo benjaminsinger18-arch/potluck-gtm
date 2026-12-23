@@ -1,6 +1,6 @@
 import { tiersFor } from "./industry-packs";
 import type { Pack } from "./packs";
-import { MAX_POINTS } from "./scoring";
+import { MAX_POINTS, scoreAccount } from "./scoring";
 import type { Account, Op, Rule, ScoringConfig } from "./types";
 
 export interface RuleField { field: string; list: boolean; facts: string }
@@ -102,8 +102,20 @@ export function readRules(answer: unknown, fields: RuleField[], now: Rule[] = []
   return rules.some((r) => r.points > 0) ? rules : null;
 }
 
+const ENOUGH = 20;
+/** Cutoffs that fit these companies: about the top 10% in A and the next 30% in B. Null when there are too few, or their scores are too alike. */
+export function autoCuts(accounts: Account[], rules: ScoringConfig): ScoringConfig["tiers"] | null {
+  if (accounts.length < ENOUGH) return null;
+  const s = accounts.map((a) => scoreAccount(a, rules).score).sort((x, y) => y - x);
+  const up = [...new Set(s)].filter((v) => v > 0).reverse(); // positive scores, lowest first
+  if (up.length < 2) return null;
+  const at = (part: number) => s[Math.ceil(s.length * part) - 1]!;
+  const B = Math.min(Math.max(at(0.4), up[0]!), up[up.length - 2]!);
+  return { A: Math.max(at(0.1), up.find((v) => v > B)!), B };
+}
+
 /** New rules with cutoffs to match. The "Always" groups stay. */
-export function withRules(c: ScoringConfig, rules: Rule[]): ScoringConfig {
-  const t = tiersFor(rules), B = Math.max(1, t.B);
-  return { ...c, rules, tiers: { A: Math.max(B, t.A), B } };
+export function withRules(c: ScoringConfig, rules: Rule[], accounts: Account[] = []): ScoringConfig {
+  const t = tiersFor(rules), B = Math.max(1, t.B), next = { ...c, rules, tiers: { A: Math.max(B, t.A), B } };
+  return { ...next, tiers: autoCuts(accounts, next) ?? next.tiers };
 }

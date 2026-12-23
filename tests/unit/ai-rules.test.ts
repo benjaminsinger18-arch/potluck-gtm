@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { asPlainPrompt, readJson, rulesPrompt } from "@potluck/ai";
-import { buildMatcher, getPack, readRules, ruleFields, scoreAll, withRules, type Account } from "@potluck/core";
+import { autoCuts, buildMatcher, getPack, readRules, ruleFields, scoreAll, withRules, type Account } from "@potluck/core";
 
 const accounts: Account[] = Array.from({ length: 10 }, (_, i) => ({
   id: `a${i}`, name: `Secret Co ${i}`, domain: `secret${i}.example`,
@@ -57,5 +57,22 @@ describe("AI ranking rules", () => {
   it("a name with a slash matches itself", () => {
     const m = buildMatcher([{ name: "Blue Harbor / BHS" }]);
     expect(["Blue Harbor / BHS", "BHS", "Blue Harbor Inc"].map((n) => m(n)?.kind)).toEqual(["exact", "exact", "exact"]);
+  });
+});
+
+describe("automatic cutoffs", () => {
+  const cfg = { name: "t", overrides: [], tiers: { A: 999, B: 500 }, rules: [1, 2, 3, 4].map((n) => ({ id: `r${n}`, label: "x", field: "n", op: "gte" as const, value: n, points: 10 })) };
+  const list = (ns: number[]): Account[] => ns.map((n, i) => ({ id: String(i), name: `C${i}`, fields: { n }, updatedAt: "" }));
+  const split = (ns: number[]) => { const a = list(ns), t = autoCuts(a, cfg)!; const r = scoreAll(a, { ...cfg, tiers: t }); return ["A", "B", "C"].map((g) => r.filter((x) => x.tier === g).length); };
+  it("spreads a list over A, B and C", () => {
+    expect(split([...Array(3).fill(4), ...Array(9).fill(2), ...Array(18).fill(0)])).toEqual([3, 9, 18]);
+    expect(split([4, ...Array(29).fill(1)])).toEqual([1, 29, 0]);
+    expect(split([4, 3, ...Array(28).fill(0)])).toEqual([1, 1, 28]); // nobody with zero points gets into B
+    expect(split([...Array(25).fill(4), ...Array(5).fill(1)])).toEqual([25, 5, 0]);
+  });
+  it("leaves the cutoffs alone when there is too little to go on", () => {
+    expect(autoCuts(list([1, 2, 3]), cfg)).toBeNull();
+    expect(autoCuts(list(Array(40).fill(2)), cfg)).toBeNull();
+    expect(autoCuts(list(Array(40).fill(0)), cfg)).toBeNull();
   });
 });

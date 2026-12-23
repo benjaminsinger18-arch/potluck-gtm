@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2, Pencil, ArrowUp, ArrowDown } from "lucide-react";
 import confetti from "canvas-confetti";
-import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, guessColumns, parseCsv, toCsv, validDomain, type Account, type ScoredAccount } from "@potluck/core";
+import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, groupOf, guessColumns, parseCsv, sortByGroup, toCsv, validDomain, type Account, type ScoredAccount } from "@potluck/core";
 import { enrich, SOURCES } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { sourceCache } from "@/lib/vault";
@@ -286,7 +286,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
         className="glass-pop fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto rounded-l-3xl p-6 outline-none">
         <div className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2"><TierBadge tier={s.tier} /><span className="font-mono text-sm text-mute tabular-nums">{s.score} pts</span>{s.blend !== undefined && <span className="font-mono text-sm text-mute tabular-nums">Blend {s.blend}</span>}</div>
+            <div className="flex items-center gap-2"><TierBadge tier={groupOf(s)} />{s.grade && <TierBadge tier={s.tier} />}<span className="font-mono text-sm text-mute tabular-nums">{s.score} pts</span>{s.blend !== undefined && <span className="font-mono text-sm text-mute tabular-nums">Blend {s.blend}</span>}</div>
             <h2 className="mt-2 line-clamp-2 font-display text-2xl font-bold break-words" title={a.name}>{a.name}</h2>
             {a.domain && <a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" className="text-sm text-mute hover:text-rind hover:underline">{a.domain}</a>}
           </div>
@@ -358,18 +358,18 @@ export function Accounts() {
 
   const counts = useMemo(() => {
     const m = new Map<string, number>();
-    for (const s of scored) m.set(s.tier, (m.get(s.tier) ?? 0) + 1);
+    for (const s of scored) m.set(groupOf(s), (m.get(groupOf(s)) ?? 0) + 1);
     return m;
   }, [scored]);
   const n = (t: string) => counts.get(t) ?? 0;
   const needle = q.trim().toLowerCase();
-  const rows = useMemo(() => scored.filter((s) =>
-    (tab === "all" || s.tier === tab || (tab === "other" && !["A", "B", "C"].includes(s.tier)))
+  const rows = useMemo(() => sortByGroup(scored).filter((s) =>
+    (tab === "all" || groupOf(s) === tab || (tab === "other" && !["A", "B", "C"].includes(groupOf(s))))
     && (!needle || `${s.account.name} ${s.account.domain ?? ""}`.toLowerCase().includes(needle))), [scored, tab, needle]);
   const sorted = useMemo(() => {
     if (!sort) return rows;
     const cmp: Record<SortKey, (x: ScoredAccount, y: ScoredAccount) => number> = {
-      group: (x, y) => (TIER_RANK[x.tier] ?? 9) - (TIER_RANK[y.tier] ?? 9),
+      group: (x, y) => (TIER_RANK[groupOf(x)] ?? 9) - (TIER_RANK[groupOf(y)] ?? 9),
       name: (x, y) => x.account.name.localeCompare(y.account.name),
       score: (x, y) => x.score - y.score,
     };
@@ -377,7 +377,7 @@ export function Accounts() {
   }, [rows, sort]);
   const selected = sel ? scored.find((s) => s.account.id === sel) : undefined;
   const has = ws.accounts.length > 0;
-  const longTier = scored.some((s) => s.tier.length > 2); // ENTERPRISE and friends need a wider column
+  const longTier = scored.some((s) => groupOf(s).length > 2); // ENTERPRISE and friends need a wider column
 
   const filtered = sorted.length !== scored.length;
   const exportCsv = () => {
@@ -444,11 +444,11 @@ export function Accounts() {
               </thead>
               <tbody>
                 {sorted.slice(0, limit).map((s) => (
-                  <tr key={s.account.id} tabIndex={0} aria-label={`${s.account.name}, group ${s.tier}, score ${s.score}`}
+                  <tr key={s.account.id} tabIndex={0} aria-label={`${s.account.name}, group ${groupOf(s)}${s.grade ? `, ${s.tier.toLowerCase()}` : ""}, score ${s.score}`}
                     onClick={() => open(s.account.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(s.account.id); } }}
                     className={cn("cursor-pointer border-t border-line/60 transition-colors hover:bg-rind/6 focus-visible:bg-rind/10 focus-visible:outline-none", sel === s.account.id && "bg-ink-3")}>
-                    <td className="py-3 pr-1 pl-3 sm:px-4"><TierBadge tier={s.tier} /></td>
-                    <td className="min-w-0 px-3 sm:px-4"><div className="flex items-center gap-3"><Monogram name={s.account.name} className="hidden sm:grid" /><div className="min-w-0"><div className="truncate font-semibold">{s.account.name}</div>{s.account.domain && <div className="truncate text-xs text-mute">{s.account.domain}</div>}</div></div></td>
+                    <td className="py-3 pr-1 pl-3 sm:px-4"><TierBadge tier={groupOf(s)} /></td>
+                    <td className="min-w-0 px-3 sm:px-4"><div className="flex items-center gap-3"><Monogram name={s.account.name} className="hidden sm:grid" /><div className="min-w-0"><div className="flex items-center gap-2"><span className="truncate font-semibold">{s.account.name}</span>{s.grade && <TierBadge tier={s.tier} />}</div>{s.account.domain && <div className="truncate text-xs text-mute">{s.account.domain}</div>}</div></div></td>
                     <td className="px-3 sm:px-4"><div className="mb-1 font-mono text-xs tabular-nums">{s.score}{s.blend !== undefined && <span className="ml-1.5 hidden text-mute sm:inline">Blend {s.blend}</span>}</div><ScoreBar score={s.score} /></td>
                     <td className="hidden truncate px-4 text-xs text-mute md:table-cell">{s.why.slice(0, 3).join(", ")}</td>
                   </tr>

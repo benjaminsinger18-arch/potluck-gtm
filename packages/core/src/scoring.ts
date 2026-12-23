@@ -59,6 +59,13 @@ export function scoreAccount(a: Account, cfg: ScoringConfig): { score: number; w
 
 const TIER_ORDER: Record<string, number> = { A: 0, B: 1, C: 2, ENTERPRISE: 3, OFFSHORE: 4, CHECK: 5, CUSTOMER: 6, EXCLUDED: 7 };
 
+/** The group a company is listed under: customers go in A, B or C by score, like everyone else. */
+export const groupOf = (s: ScoredAccount): ScoredAccount["tier"] => s.grade ?? s.tier;
+
+/** By group, then score. For lists that show customers among the rest. */
+export const sortByGroup = (list: ScoredAccount[]): ScoredAccount[] => [...list].sort((x, y) =>
+  (TIER_ORDER[groupOf(x)] ?? 9) - (TIER_ORDER[groupOf(y)] ?? 9) || (y.blend ?? y.score) - (x.blend ?? x.score) || x.account.name.localeCompare(y.account.name) || x.account.id.localeCompare(y.account.id));
+
 /** Deterministic sort: tier, then score (or blend) desc, then name, then id. */
 export function sortScored(list: ScoredAccount[]): ScoredAccount[] {
   return [...list].sort((x, y) =>
@@ -80,6 +87,7 @@ export function scoreAll(accounts: Account[], cfg: ScoringConfig, opts: ScoreOpt
     const cu = isCustomer(account.name, account.domain);
     if (cu) {
       row.matchedCustomer = cu.entry.name;
+      row.grade = s.tier;
       row.tier = cu.kind === "exact" ? "CUSTOMER" : "CHECK";
       row.why = [cu.kind === "exact" ? `existing customer (${cu.entry.name})` : `maybe customer "${cu.entry.name}": a human must confirm`, ...s.why];
       return row;

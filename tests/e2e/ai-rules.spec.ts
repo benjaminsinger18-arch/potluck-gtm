@@ -177,3 +177,42 @@ test("Apollo: shows the credits, bad key keeps nothing, never asks twice", async
   expect(calls[1]!.details).toHaveLength(10);
   expect(Object.keys(calls[1]!.details[0]!)).toEqual(["name"]);
 });
+
+test("customers sit in A, B or C by score, with a tag, and stay out of Other", async ({ page }) => {
+  await start(page);
+  await page.goto("/#/lookalike");
+  await page.getByLabel("Customer domains").fill("one.example\nthree.example");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.goto("/#/accounts");
+  const row = page.getByRole("row", { name: /^Hidden One, group [ABC], customer, score/ });
+  await expect(row).toContainText("CUSTOMER");
+  await expect(page.getByRole("row", { name: /^Hidden Three, group [ABC], customer, score/ })).toBeVisible();
+  await expect(page.getByText("Other 0")).toBeVisible();
+  const letter = (await row.getAttribute("aria-label"))!.match(/group ([ABC])/)![1]!;
+  await page.getByText(new RegExp(`^${letter} \\d+$`)).first().click();
+  await expect(row).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.screenshot({ path: "qa-out/groups-390.png" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("Auto cutoffs spread a list over A, B and C", async ({ page }) => {
+  await start(page);
+  await expect(page.getByRole("button", { name: "Auto cutoffs" })).toHaveCount(0); // 3 companies is too few
+  await page.goto("/#/accounts");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByLabel("CSV text").fill("company,domain,employees,country\n" + Array.from({ length: 30 }, (_, i) => `Firm ${i},f${i}.example,${i < 3 ? 100 : 9000},${i < 12 ? "US" : "DE"}`).join("\n"));
+  await page.getByRole("button", { name: "Add 30" }).click();
+  await page.goto("/#/scoring");
+  await page.getByRole("group", { name: "Chat apps" }).getByRole("link", { name: "Grok" }).evaluate((a) => a.addEventListener("click", (e) => e.preventDefault()));
+  await page.getByRole("group", { name: "Chat apps" }).getByRole("link", { name: "Grok" }).click();
+  await page.getByLabel("Paste answer").fill(RULES);
+  await expect(page.getByRole("slider", { name: "Tier A cutoff" })).toHaveValue("50");
+  await expect(page.getByRole("slider", { name: "Tier B cutoff" })).toHaveValue("30");
+  const auto = page.getByRole("button", { name: "Auto cutoffs" });
+  await expect(auto).toBeDisabled();
+  await page.getByRole("slider", { name: "Tier A cutoff" }).fill("90");
+  await auto.click();
+  await expect(page.getByRole("slider", { name: "Tier A cutoff" })).toHaveValue("50");
+  await page.screenshot({ path: "qa-out/auto.png", fullPage: true });
+});

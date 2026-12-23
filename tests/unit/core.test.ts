@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   accountsFromCsv, accountsFromDomains, applyLookalike, buildMatcher, computeLift, dedupe, diffConfig, diffSnapshots,
-  draftFor, exportVault, render, getPack, importVault, nextBatch, norm, parseCsv, rootDomain, scoreAll, shield, toCsv, toEml, unshield,
+  draftFor, exportVault, render, getPack, groupOf, importVault, nextBatch, norm, parseCsv, rootDomain, scoreAll, shield, toCsv, toEml, unshield,
   type Account, type ScoringConfig,
 } from "@potluck/core";
 
@@ -45,6 +45,7 @@ describe("scoring", () => {
   it("applies overrides, customers and exclusions", () => {
     expect(by("mega.com").tier).toBe("ENTERPRISE");
     expect(by("cust.com").tier).toBe("CUSTOMER");
+    expect(["A", "B", "C"]).toContain(groupOf(by("cust.com"))); // listed by score too
     expect(by("maybe.io").tier).toBe("CHECK");
     expect(by("nope.com").tier).toBe("EXCLUDED");
   });

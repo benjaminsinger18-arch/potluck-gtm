@@ -279,6 +279,8 @@ Say what a good customer looks like and let an AI write the rules. Leave the box
 2. If an AI is connected in [Settings](#settings), press **Make rules**. If not, pick ChatGPT, Claude, Copilot, Perplexity, Grok or Le Chat: it opens with the request filled in, and a copy is on your clipboard in case it opens empty.
 3. Paste the answer back. The rules and cutoffs change at once. **Undo** puts the old ones back.
 
+With 20 or more companies, the cutoffs fit your list: about the top 10% go in A and the next 30% in B. **Auto**, next to Score spread, does the same after you change rules or companies yourself.
+
 To adjust, ask again: "count new ports more". The other rules stay.
 
 **What the AI sees:** the text you type, your setup answers, your current rules, and totals for each column, such as "country: US (40), DE (12)". It never sees company names, contacts or rows. Columns about people, contact details, tax ids or money are left out, and a value shows only when at least two companies share it. With a chat app, this text goes to that app under its own terms.
@@ -317,8 +319,8 @@ A rule looks like this:
 Negative points push an account down.
 
 **Override tiers** pull accounts out of A/B/C into their own lane:
-- **Customer**: matches your customer list. Never drafted.
-- **Check**: might be a customer (a fuzzy name match). A human decides.
+- **Customer**: matches your customer list. Listed in A, B or C by score, with a tag. Never drafted.
+- **Check**: might be a customer (a fuzzy name match). Also listed by score. A human decides.
 - **Excluded**: on your exclude list. Never drafted.
 - **Enterprise / Offshore**: set by pack rules, for accounts that need a different motion.
 

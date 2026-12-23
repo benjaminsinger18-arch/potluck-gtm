@@ -55,6 +55,8 @@ export interface ScoredAccount {
   account: Account;
   score: number;
   tier: Tier | OverrideTier;
+  /** What the score alone says. Set for customers and maybes, whose tier says that instead. */
+  grade?: Tier;
   why: string[];
   blend?: number;
   lookalikePct?: number;
