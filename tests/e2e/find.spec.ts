@@ -38,11 +38,12 @@ async function fakes(page: Page, vets: () => unknown[]) {
 test("find: turn on, search, pick a place, filter, add, save, rerun marks new", async ({ page }) => {
   let list = [vet(1, "One Vet"), vet(2, "Two Vet"), vet(3, "Same Name"), vet(4, "Same Name", { city: "Chicopee", postcode: "01020" })];
   await open(page, "find");
+  await page.getByRole("button", { name: "Local businesses" }).click();
   const seen = await fakes(page, () => list);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  await page.getByLabel("Business").fill("dentists");
+  await page.getByLabel("Business", { exact: true }).fill("dentists");
   await page.getByLabel("Near").fill("Springfield");
   await page.getByRole("button", { name: "Find", exact: true }).last().click();
   const ask = page.getByRole("dialog", { name: "Turn on free sources?" });
@@ -88,9 +89,10 @@ test("find: turn on, search, pick a place, filter, add, save, rerun marks new", 
 test("find: unknown type, missing place, and 390 px without sideways scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "find");
+  await page.getByRole("button", { name: "Local businesses" }).click();
   await fakes(page, () => [vet(1, "A Very Long Veterinary Hospital Name That Goes On And On")]);
   const go = page.getByRole("button", { name: "Find", exact: true }).last();
-  await page.getByLabel("Business").fill("vets");
+  await page.getByLabel("Business", { exact: true }).fill("vets");
   await go.click();
   await expect(page.getByRole("alert")).toHaveText("Add a town or ZIP");
   await page.getByLabel("Near").fill("Springfield");
@@ -101,7 +103,7 @@ test("find: unknown type, missing place, and 390 px without sideways scroll", as
   await page.waitForTimeout(3500); // confetti and dialog gone
   await page.screenshot({ path: "test-results/find-390.png", fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.getByLabel("Business").fill("qqqzzz");
+  await page.getByLabel("Business", { exact: true }).fill("qqqzzz");
   await go.click();
   await expect(page.getByRole("alert")).toContainText("Unknown type");
 });
@@ -134,7 +136,7 @@ test("market: size, edit the share, copy, hand over to Find", async ({ page }) =
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByRole("heading", { name: "Find targets" }).locator("xpath=..").getByRole("button").first().click();
   await expect(page).toHaveURL(/#\/find/);
-  await expect(page.getByLabel("Business")).not.toHaveValue("");
+  await expect(page.getByLabel("Business", { exact: true })).not.toHaveValue("");
 });
 
 test("market: any wording with a free AI, web search upgrades the first answer", async ({ page }) => {
@@ -195,4 +197,70 @@ test("market: used-up free AI says how long to wait, and the count still shows",
   await page.getByRole("button", { name: "Connect" }).click();
   await expect(page.getByRole("alert")).toHaveText("Free AI is used up. Try again in 7 min");
   await expect(page.getByTestId("market-size")).toHaveText("5M");
+});
+
+test("networks: no place needed, filters, yours set apart, fill in, add, busy server", async ({ page }) => {
+  const net = (id: number, o = {}) => ({ id, org_id: id, name: `Net ${id}`, asn: 64500 + id, website: `https://net${id}.example`, info_type: "Cable/DSL/ISP", info_traffic: "", info_prefixes4: 40, ix_count: 4, fac_count: 4, ...o });
+  const org = (id: number, name: string, state: string) => ({ id, name, website: "", city: "Town", state });
+  const orgs = [org(1, "Alpha Fiber", "CA"), org(2, "Beta Carrier", "NY"), org(3, "Gamma University", "CA"), org(4, "Delta Broadband", "TX")];
+  const nets = [net(1), net(2, { info_type: "NSP" }), net(3, { info_type: "Educational/Research" }), net(4)];
+  let down = 429;
+  const seen: string[] = [], errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await open(page, "accounts");
+  await page.route((u) => u.hostname !== "127.0.0.1", async (r) => {
+    const u = new URL(r.request().url());
+    seen.push(u.href);
+    if (u.hostname !== "www.peeringdb.com") return r.abort();
+    if (down) return json(r, { message: "Request was throttled. Expected available in 52 minutes. Authenticate" }, down);
+    const what = u.pathname.split("/").pop();
+    return json(r, { data: what === "net" ? nets : what === "org" ? orgs : what === "fac" ? [{ org_id: 9, org_name: "Colo Barn", website: "", city: "Reno", state: "NV" }] : u.search.includes("speed__gte") ? [{ net_id: 2, speed: 400000, created: "2020-01-01" }] : [{ net_id: 1, speed: 100000, created: "2026-12-01" }] });
+  });
+  await page.getByRole("button", { name: /^(Add companies|Add)$/ }).first().click();
+  await page.getByLabel("CSV text").fill("company\nDelta Broadband Inc\nNot A Network");
+  await page.getByRole("button", { name: "Add 2" }).click();
+
+  await page.goto("/#/find");
+  await page.getByRole("button", { name: "Show them" }).click();
+  expect(seen).toEqual([]);
+  await page.getByRole("dialog").getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByText("PeeringDB's hourly limit. Try again in 52 min")).toBeVisible();
+  expect(seen).toHaveLength(5);
+  down = 500;
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("No answer", { exact: true })).toBeVisible();
+  down = 0;
+  await page.getByRole("button", { name: "Retry" }).click();
+  const results = page.getByRole("region", { name: "Results" });
+  await expect(results.getByRole("heading")).toHaveText("4 companies");
+  await expect(results.getByRole("listitem").first()).toContainText("Alpha Fiber");
+  await expect(results.getByText("Delta Broadband")).toHaveCount(0);
+  expect(seen.join()).not.toMatch(/delta|not.a.network/i);
+
+  await page.getByLabel("State").selectOption("CA");
+  await expect(results.getByRole("listitem")).toHaveCount(2);
+  await page.getByRole("button", { name: /^Universities 1/ }).click();
+  await expect(results.getByRole("listitem")).toHaveCount(1);
+  await page.getByLabel("Search networks").fill("zzz");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByLabel("Search networks").fill("AS64502");
+  await expect(results.getByRole("listitem")).toHaveCount(1);
+  await expect(results.getByRole("listitem")).toContainText("Beta Carrier");
+  await page.getByLabel("Search networks").fill("");
+  await page.getByRole("button", { name: /^400G 1/ }).click();
+  await results.getByRole("checkbox", { name: "Beta Carrier" }).check();
+  await page.getByRole("button", { name: "Add to Companies" }).click();
+  await expect(results.getByRole("listitem")).toHaveCount(0);
+  await page.getByRole("button", { name: /^400G/ }).click();
+  await page.getByRole("button", { name: /^Already yours 2/ }).click();
+  await expect(results.getByRole("listitem")).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Fill in 1 of yours" }).click();
+  await expect(page.getByRole("button", { name: /^Fill in/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Rank Companies this way" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.goto("/#/accounts");
+  await expect(page.getByText("net4.example").first()).toBeVisible();
+  expect(errors).toEqual([]);
 });

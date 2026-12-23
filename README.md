@@ -30,13 +30,13 @@ Plus packs for 13 industries you might sell to. More in the [guide's About secti
 | | |
 |:---|:---|
 | **Size a market** | "Guitar players in Houston", in any wording: how many, from which sources, and where to reach them. [Market](docs/guide.md#market) |
-| **Find** | Local businesses by type and town, from free public sources. [Find](docs/guide.md#find) |
+| **Find** | Every US network and data center, ranked, or local businesses by town. Free public sources. [Find](docs/guide.md#find) |
 | **Rank** | Score companies with rules that fit your world and sort them into groups A, B and C. [Ranking](docs/guide.md#ranking) |
 | **Spot** | Pull free public signals (hiring, tech stack, launches) and see what changed. [Changes](docs/guide.md#changes) |
 | **Draft** | First emails or 5-step sequences, with anything to check highlighted. Never sent. [Drafts](docs/guide.md#drafts) |
 | **Any AI or none** | Claude, OpenAI, Gemini, OpenRouter, Groq, Mistral, Ollama, LM Studio, any OpenAI-compatible URL, copy-paste, or rules only. [AI](docs/guide.md#ai-providers) |
 
-![Find: local businesses near a town](docs/img/find.png)
+![Find: US networks and data centers, best first](docs/img/find.png)
 
 ![Draft studio](docs/img/drafts-letter.png)
 

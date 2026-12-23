@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, Bookmark, Check, Globe, Phone, Plus, RefreshCw, ScanSearch, Search, SlidersHorizontal, Square, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bookmark, Check, Globe, Phone, Plus, RefreshCw, ScanSearch, Search, SlidersHorizontal, Square, X } from "lucide-react";
 import { CATEGORIES, dedupe, getCategory, matchCategory, type Category } from "@potluck/core";
 import {
   DEFAULT_FIT, DISCOVERERS, PLACE_HOSTS, discover, findPlaces, findersFor, fitOf, getSource, independents, placeId, targetToAccount,
@@ -15,6 +15,8 @@ import { session, type FindSession } from "@/lib/session";
 import { go } from "@/lib/router";
 import { cn, today } from "@/lib/utils";
 import { Card, Chip, Empty, Field, HelperCommand, IconButton, Input, Modal, ScoreBar, SectionTitle, Segmented, Select } from "@/components/ui";
+import { Networks } from "@/screens/Networks";
+import { TurnOn } from "@/components/TurnOn";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
@@ -37,7 +39,15 @@ function Pill({ on, onClick, children, count, disabled }: { on: boolean; onClick
   );
 }
 
+/** Networks first; the town search opens from Market, or on request. */
 export function Find() {
+  const [local, setLocal] = useState(session.local || !!session.prefill);
+  const show = (v: boolean) => { session.local = v; setLocal(v); };
+  useEffect(() => { session.local = local; }, [local]);
+  return local ? <LocalFind onBack={() => show(false)} /> : <Networks onLocal={() => show(true)} />;
+}
+
+function LocalFind({ onBack }: { onBack: () => void }) {
   const { ws, update, note } = useWs();
   const kept = session.find;
   const [what, setWhat] = useState(kept?.what ?? "");
@@ -73,7 +83,7 @@ export function Find() {
     setError(""); setClose(null);
     if (!o.what.trim()) { setError("Add a business type"); return; }
     if (!o.place && !o.where.trim()) { setError("Add a town or ZIP"); return; }
-    if (!ws.finders.some((id) => id !== "market")) { setAskOn(true); return; }
+    if (!ws.finders.some((id) => DISCOVERERS.some((d) => d.id === id))) { setAskOn(true); return; }
     run.current?.abort();
     const ctl = new AbortController();
     run.current = ctl;
@@ -210,7 +220,7 @@ export function Find() {
 
   return (
     <div className={cn(chosen.length > 0 && "pb-20")}>
-      <SectionTitle title="Find" doc="find" />
+      <SectionTitle title="Local businesses" doc="find" right={<ShimmerButton size="sm" variant="ghost" onClick={onBack}><ArrowLeft size={14} /> Networks</ShimmerButton>} />
 
       <Card className="mb-5">
         <form onSubmit={submit} className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
@@ -347,15 +357,5 @@ export function Find() {
         </div>
       </Modal>
     </div>
-  );
-}
-
-/** One tap to allow a feature's sites, with every site listed. */
-export function TurnOn({ open, onClose, onOk, hosts }: { open: boolean; onClose: () => void; onOk: () => void; hosts: string[] }) {
-  return (
-    <Modal open={open} onClose={onClose} title="Turn on free sources?">
-      <ul className="mb-5 flex flex-wrap gap-1.5">{hosts.map((h) => <li key={h}><Chip>{h}</Chip></li>)}</ul>
-      <div className="flex justify-end gap-2"><ShimmerButton variant="ghost" onClick={onClose}>Not now</ShimmerButton><ShimmerButton onClick={onOk}><Check size={16} /> Turn on</ShimmerButton></div>
-    </Modal>
   );
 }

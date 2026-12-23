@@ -14,7 +14,7 @@ import { cn, download, today } from "@/lib/utils";
 import { Card, Chip, Empty, Input, SectionTitle } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
-import { TurnOn } from "./Find";
+import { TurnOn } from "@/components/TurnOn";
 
 const EXAMPLES = ["Pet owners in New England", "Homeowners over $100k in Ohio", "Dentists in Texas", "Runners near Boston, MA"];
 const range = (a: number, b: number) => (roundCount(a) === roundCount(b) ? roundCount(a) : `${roundCount(a)} – ${roundCount(b)}`);

@@ -111,7 +111,7 @@ const BASE_PACKS: Pack[] = [
       tiers: { A: 0, B: 0 }, // set from the rules below (tiersFor)
       rules: [
         { id: "nsp", label: "Network type: NSP", field: "net_type", op: "eq", value: "NSP", points: 25 },
-        { id: "isp", label: "Network type: ISP / Content / Enterprise / R&E", field: "net_type", op: "in", value: ["Cable/DSL/ISP", "Content", "Enterprise", "Educational/Research"], points: 20 },
+        { id: "isp", label: "Network type: ISP / Content / Enterprise / R&E / Data center", field: "net_type", op: "in", value: ["Cable/DSL/ISP", "Content", "Enterprise", "Educational/Research", "Data center"], points: 20 },
         { id: "gov", label: "Network type: Government / Non-profit", field: "net_type", op: "in", value: ["Government", "Non-Profit"], points: 10 },
         { id: "fp-l", label: "Footprint: 10+ IX/facilities", field: "footprint", op: "gte", value: 10, points: 20 },
         { id: "fp-m", label: "Footprint: 3–9 IX/facilities", field: "footprint", op: "between", value: [3, 9], points: 15 },
@@ -126,6 +126,7 @@ const BASE_PACKS: Pack[] = [
       ],
       overrides: [
         { tier: "ENTERPRISE", label: "100+ IX/facilities: enterprise motion", rule: { field: "footprint", op: "gte", value: 100 } },
+        { tier: "ENTERPRISE", label: "2+ Tbps of ports: enterprise motion", rule: { field: "total_port_g", op: "gte", value: 2000 } },
         { tier: "OFFSHORE", label: "Most IX ports outside home market", rule: { field: "home_port_share", op: "lte", value: 0.25 } },
       ],
     },

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { applyLookalike, diffConfig, scoreAll, type ScoredAccount, type ScoringConfig } from "@potluck/core";
 import { presetFor } from "@potluck/ai";
-import { DISCOVERERS, MARKET_HOSTS, PLACE_HOSTS, SOURCES } from "@potluck/sources";
+import { DISCOVERERS, MARKET_HOSTS, NETWORK_HOSTS, PLACE_HOSTS, SOURCES } from "@potluck/sources";
 import { freshWorkspace, type Workspace } from "./workspace";
 import * as vault from "./vault";
 import { setAllowedHosts } from "./egress";
@@ -35,6 +35,7 @@ export function allowedHosts(ws: Workspace): string[] {
   }
   for (const id of ws.finders) {
     if (id === "market") { MARKET_HOSTS.forEach((h) => hosts.add(h)); continue; }
+    if (id === "networks") { NETWORK_HOSTS.forEach((h) => hosts.add(h)); continue; }
     const d = DISCOVERERS.find((x) => x.id === id);
     if (!d) continue;
     PLACE_HOSTS.forEach((h) => hosts.add(h));

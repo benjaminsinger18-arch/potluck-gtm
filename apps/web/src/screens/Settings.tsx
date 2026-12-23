@@ -237,7 +237,7 @@ function SourcesSection() {
         );
       })}
       <h3 className="pt-5 pb-1 font-display text-sm font-bold">Find and Market</h3>
-      {[...DISCOVERERS, { id: "market", label: "Market size", browser: true }].map((d) => (
+      {[{ id: "networks", label: "US networks", browser: true }, ...DISCOVERERS, { id: "market", label: "Market size", browser: true }].map((d) => (
         <div key={d.id} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-semibold">{d.label}
             {d.browser ? <Chip className="border-rind/30 text-rind">Browser</Chip> : <Chip className="border-peach/30 text-peach">Helper</Chip>}

@@ -46,7 +46,7 @@ It also has industry packs for telecom, manufacturing, healthcare, life sciences
 ### What it does
 
 1. **Sizes a market.** Type who you want to reach and where, and get a sourced size and the best ways to reach them. See [Market](#market).
-2. **Finds local businesses.** Pick a type and a town, and get names, phones and websites from free public sources. See [Find](#find).
+2. **Finds companies.** Every US network and data center, ranked, or local businesses by type and town, from free public sources. See [Find](#find).
 3. **Ranks your list.** Import companies, score them with rules that fit your world, and sort them into groups A, B and C. See [Ranking](#ranking).
 4. **Spots who's ready.** Pull free public signals (hiring, tech stack, launches) and see what changed since last time. See [Free data sources](#free-data-sources-find-info) and [Changes](#changes).
 5. **Drafts the first email.** Emails or 5-step sequences from templates, with anything that needs a human check highlighted. See [Drafts](#drafts).
@@ -164,7 +164,24 @@ Groq's free plan covers roughly 5 to 10 web checks a day. They have their own al
 
 ![Find](img/find.png)
 
-Pick a **Business** type, a town or ZIP, and a distance. Press **Find**. Results appear as each source answers. If several towns share the name, choose the right one next to the count.
+Find lists every US network and data center on [PeeringDB](https://www.peeringdb.com), best first: ISPs, carriers, cloud, enterprises, universities, data centers and government. No place is needed.
+
+- **Narrow it down** by name, city, ASN, state, type or group. **New ports** means exchange ports added in about the last six months. **100G** and **400G** go by the fastest exchange port.
+- **Already yours** holds the companies you have, matched by website or exact name. They are left out of the main list. The matching happens on your device.
+- **Most like yours** appears once five of your companies are matched. It moves up networks that share their type, size, port speed and state.
+- **Fill in** adds the website and network details to companies you already have. What you entered stays.
+- **Rank Companies this way** replaces your ranking rules with the network ones, so Companies uses the same scores. Your templates stay.
+- **Huge** means 100 or more sites, or 2 Tbps or more of fast ports. A site is an exchange or a data center.
+
+One row is one owner, even with several networks. PeeringDB is filled in by the networks themselves, so smaller ones can be missing or out of date. Its contacts are for network operations, so Potluck doesn't load them; never use them for marketing. The list is kept, encrypted, for 24 hours. PeeringDB gives out each list about once an hour per internet connection; if you hit that, Find says how long to wait.
+
+| Source | What you get | What it sends, and where | Runs in |
+|:---|:---|:---|:---|
+| US networks | Networks and data centers | Only a request for the US lists, to www.peeringdb.com | Browser |
+
+### Local businesses
+
+Press **Local businesses** for shops and offices around a town. Pick a **Business** type, a town or ZIP, and a distance. Press **Find**. Results appear as each source answers. If several towns share the name, choose the right one next to the count.
 
 | Source | What you get | What it sends, and where | Runs in |
 |:---|:---|:---|:---|

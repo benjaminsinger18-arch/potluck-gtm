@@ -117,7 +117,7 @@ export function Dashboard() {
             <div className="flex flex-col items-center gap-4 py-12 text-center">
               <PotOfGold className="h-20 w-24" />
               <p className="text-sm text-mute">{ws.accounts.length ? "No A or B yet." : "None yet."}</p>
-              {!ws.accounts.length && <ShimmerButton onClick={() => go("find")}><MapPin size={16} /> Find businesses</ShimmerButton>}
+              {!ws.accounts.length && <ShimmerButton onClick={() => go("find")}><MapPin size={16} /> Find companies</ShimmerButton>}
             </div>
           ) : (
             <ul className="-mx-2">

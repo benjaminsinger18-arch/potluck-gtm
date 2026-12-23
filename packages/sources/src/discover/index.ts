@@ -7,6 +7,7 @@ import type { Discoverer, FindQuery, FindStatus, Target } from "./types";
 
 export * from "./types";
 export * from "./merge";
+export * from "./networks";
 export { findPlaces, PLACE_HOSTS } from "./place";
 export { splitCircle } from "./osm";
 export { cleanPhone, cleanSite, milesBetween, niceName, withRetry, NOMINATIM_GAP_MS } from "./util";
