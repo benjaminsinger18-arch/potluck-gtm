@@ -233,7 +233,7 @@ Your own companies.
 
 **Icons** (hosted site) shows each company's own icon, read from its website through Potluck's server. Companies without a website, or whose site gives none, keep their letters. Turn it off in Settings → Data sources.
 
-**The table** shows each account's tier, score and the top reasons. Click **Group**, **Company** or **Score** to sort; click again to reverse, a third time to go back to the default order. Click a row to see every rule that matched, with its points, and the lookalike percentile if you've used [Similar](#similar).
+**The table** shows each account's tier and score. Click a website to open it in a new tab. Click **Group**, **Company** or **Score** to sort; click again to reverse, a third time to go back to the default order. Click a row to see every rule that matched, with its points, and the lookalike percentile if you've used [Similar](#similar).
 
 **Edit or delete one company:** open it, then **Edit** (name, domain and fields; Save) or **Delete** (click twice). **Exclude** keeps it but never drafts it.
 

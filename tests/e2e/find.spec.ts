@@ -301,7 +301,15 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
   await expect(page.getByRole("row", { name: /^Beta Carrier/ })).toHaveCount(0);
   await page.goto("/#/prospects");
   await expect(page.getByRole("row", { name: /^Delta Broadband/ })).toHaveCount(0);
-  await page.getByRole("row", { name: /^Beta Carrier/ }).click();
+  // The website opens in a new tab; the rest of the row opens the panel.
+  await page.context().route("https://net2.example/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "ok" }));
+  const site = page.getByRole("row", { name: /^Beta Carrier/ }).getByRole("link", { name: "net2.example" });
+  const [tab] = await Promise.all([page.waitForEvent("popup"), site.click()]);
+  expect(tab.url()).toBe("https://net2.example/");
+  await tab.close();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.screenshot({ path: "qa-out/prospects-list.png" });
+  await page.getByRole("row", { name: /^Beta Carrier/ }).click({ position: { x: 20, y: 20 } });
   await page.waitForTimeout(700);
   await page.screenshot({ path: "qa-out/prospects.png" });
   await page.getByRole("button", { name: "Customer", exact: true }).click();

@@ -441,7 +441,6 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
                   <SortTh k="group" label="Group" sort={sort} onSort={toggleSort} className={cn("px-3 py-2.5 sm:px-4", longTier ? "w-24 sm:w-32" : "w-16 sm:w-20")} />
                   <SortTh k="name" label="Company" sort={sort} onSort={toggleSort} className="px-3 sm:px-4" />
                   <SortTh k="score" label="Score" sort={sort} onSort={toggleSort} className="w-24 px-3 sm:w-36 sm:px-4" />
-                  <th scope="col" className="hidden w-[38%] px-4 md:table-cell">Why</th>
                 </tr>
               </thead>
               <tbody>
@@ -450,9 +449,8 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
                     onClick={() => open(s.account.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(s.account.id); } }}
                     className={cn("cursor-pointer border-t border-line/60 transition-colors hover:bg-rind/6 focus-visible:bg-rind/10 focus-visible:outline-none", sel === s.account.id && "bg-ink-3")}>
                     <td className="py-3 pr-1 pl-3 sm:px-4"><TierBadge tier={groupOf(s)} /></td>
-                    <td className="min-w-0 px-3 sm:px-4"><div className="flex items-center gap-3"><CompanyIcon name={s.account.name} domain={s.account.domain} on={CAN_APOLLO && !!ws.icons} className="hidden sm:grid" /><div className="min-w-0"><div className="flex items-center gap-2"><span className="truncate font-semibold">{s.account.name}</span>{s.grade && <TierBadge tier={s.tier} />}</div>{s.account.domain && <div className="truncate text-xs text-mute">{s.account.domain}</div>}</div></div></td>
+                    <td className="min-w-0 px-3 sm:px-4"><div className="flex items-center gap-3"><CompanyIcon name={s.account.name} domain={s.account.domain} on={CAN_APOLLO && !!ws.icons} className="hidden sm:grid" /><div className="min-w-0"><div className="flex items-center gap-2"><span className="truncate font-semibold">{s.account.name}</span>{s.grade && <TierBadge tier={s.tier} />}</div>{s.account.domain && <div className="truncate text-xs text-mute"><a href={`https://${s.account.domain}`} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="hover:text-rind hover:underline">{s.account.domain}</a></div>}</div></div></td>
                     <td className="px-3 sm:px-4" title={`${s.score} pts`}><div className="mb-1 font-mono text-xs tabular-nums">{s.fit}</div><ScoreBar score={s.fit} groups /></td>
-                    <td className="hidden truncate px-4 text-xs text-mute md:table-cell">{s.why.slice(0, 3).join(", ")}</td>
                   </tr>
                 ))}
               </tbody>

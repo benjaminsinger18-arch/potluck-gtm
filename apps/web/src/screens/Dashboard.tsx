@@ -142,7 +142,6 @@ export function Dashboard() {
                         <span className="shrink-0 font-mono text-sm tabular-nums text-zinc-300">{s.fit}</span>
                       </div>
                       <ScoreBar score={s.fit} groups />
-                      {s.why.length > 0 && <div className="mt-1 truncate text-xs text-mute">{s.why.slice(0, 3).join(", ")}</div>}
                     </div>
                   </button>
                 </motion.li>
