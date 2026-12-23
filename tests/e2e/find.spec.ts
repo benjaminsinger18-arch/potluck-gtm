@@ -69,13 +69,15 @@ test("find: turn on, search, pick a place, filter, add, save, rerun marks new", 
   await results.getByRole("button", { name: "Save", exact: true }).click();
   await results.getByRole("checkbox", { name: /^All/ }).check();
   await page.getByRole("button", { name: "Add to Companies" }).click();
-  await expect(results.getByLabel("Added")).toHaveCount(4);
+  // What you already have is never offered again.
+  await expect(results.getByRole("listitem")).toHaveCount(0);
+  await expect(results.getByText("Nothing new")).toBeVisible();
   await page.goto("/#/accounts");
   await expect(page.getByText("Same Name", { exact: true })).toHaveCount(2);
 
   // Leaving and coming back keeps the results; a rerun marks only the new one.
   await page.goto("/#/find");
-  await expect(results.getByRole("listitem")).toHaveCount(4);
+  await expect(results.getByText("Nothing new")).toBeVisible();
   list = [...list, vet(5, "Five Vet")];
   await page.clock.setSystemTime(Date.now() + 25 * 3600_000); // answers are kept for a day
   await page.getByRole("list", { name: "Saved searches" }).getByRole("button").first().click();
@@ -252,8 +254,9 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
   await page.getByRole("button", { name: "Add to Companies" }).click();
   await expect(results.getByRole("listitem")).toHaveCount(0);
   await page.getByRole("button", { name: /^400G/ }).click();
-  await page.getByRole("button", { name: /^Already yours 2/ }).click();
-  await expect(results.getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /^Already yours/ })).toHaveCount(0);
+  await expect(results.getByRole("listitem")).toHaveCount(3);
+  await expect(results.getByText(/Beta Carrier|Delta Broadband/)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Fill in 1 of yours" }).click();
   await expect(page.getByRole("button", { name: /^Fill in/ })).toHaveCount(0);
@@ -266,9 +269,17 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
   await page.getByRole("button", { name: "Load", exact: true }).click();
   await expect(page.getByLabel("Rule name")).toHaveCount(1);
   await page.goto("/#/find");
-  await page.getByRole("button", { name: /^Already yours/ }).click();
   await expect(results.getByRole("listitem").first()).toContainText("Colo Barn");
-  await expect(results.getByRole("listitem").first()).toContainText("30");
+  await expect(results.getByRole("listitem").first()).toContainText(/9\d|8\d/);
+  await expect(results.getByText(/Beta Carrier|Delta Broadband/)).toHaveCount(0);
+
+  // A new customer is left out too.
+  await page.goto("/#/lookalike");
+  await page.getByLabel("Customer domains").fill("net1.example");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.goto("/#/find");
+  await expect(results.getByText("Colo Barn")).toBeVisible();
+  await expect(results.getByText("Alpha Fiber")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.goto("/#/accounts");

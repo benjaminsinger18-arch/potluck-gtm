@@ -45,8 +45,8 @@ test("AI rules through a chat app: link, paste, undo, no company data", async ({
   await expect.poll(() => names(page)).toEqual(["In the US", "50 to 500 staff"]);
   await page.screenshot({ path: "qa-out/ai-rules.png", fullPage: true });
   await page.goto("/#/accounts");
-  await expect(page.getByRole("row", { name: "Hidden One, group A, score 50" })).toBeVisible();
-  await expect(page.getByRole("row", { name: "Hidden Three, group C, score 0" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /^Hidden One, group A, score [89]\d$/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /^Hidden Three, group C, score [0-4]?\d$/ })).toBeVisible();
   expect(old.length).toBeGreaterThan(2);
 });
 
@@ -194,6 +194,28 @@ test("customers sit in A, B or C by score, with a tag, and stay out of Other", a
   await page.setViewportSize({ width: 390, height: 800 });
   await page.screenshot({ path: "qa-out/groups-390.png" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("dashboard groups match Companies when every company is a customer", async ({ page }) => {
+  await start(page);
+  await page.goto("/#/lookalike");
+  await page.getByLabel("Customer domains").fill("one.example\ntwo.example\nthree.example");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.goto("/#/accounts");
+  await expect(page.getByRole("row", { name: /, customer, score/ })).toHaveCount(3);
+  const n: Record<string, number> = {};
+  for (const g of ["A", "B"]) n[g] = await page.getByRole("row", { name: new RegExp(`, group ${g}, customer`) }).count();
+  expect(n.A! + n.B!).toBeGreaterThan(0);
+  await page.goto("/#/dashboard");
+  for (const g of ["A", "B"]) await expect(page.getByRole("button", { name: new RegExp(`^Group ${g} ?${n[g]}$`) }).first()).toBeVisible();
+  await expect(page.getByText("No A or B yet")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Next" })).not.toContainText("Tune ranking");
+  await expect(page.getByRole("listitem").filter({ hasText: "CUSTOMER" }).first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: "qa-out/dash-customers.png" });
 });
 
 test("Auto cutoffs spread a list over A, B and C", async ({ page }) => {

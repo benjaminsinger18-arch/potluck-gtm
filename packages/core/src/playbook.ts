@@ -15,7 +15,7 @@ export function playbookMarkdown(o: { title: string; icp: Record<string, string>
     ...Object.entries(tiers).map(([t, n]) => `- Tier ${t}: ${n}`),
     "",
     "## Top 10",
-    ...o.scored.filter((s) => s.tier === "A" || s.tier === "B").slice(0, 10).map((s) => `- ${s.account.name} (${s.tier}, ${s.blend ?? s.score}): ${s.why.slice(0, 3).join("; ")}`),
+    ...o.scored.filter((s) => s.tier === "A" || s.tier === "B").slice(0, 10).map((s) => `- ${s.account.name} (${s.tier}, ${s.fit}): ${s.why.slice(0, 3).join("; ")}`),
     "",
     "## Decisions & changes",
     ...o.log.filter((l) => l.kind !== "open").map((l) => `- ${l.at}: ${l.text}`),

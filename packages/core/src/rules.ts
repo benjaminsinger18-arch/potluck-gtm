@@ -46,6 +46,27 @@ export function ruleMatches(a: Account, r: Pick<Rule, "field" | "op" | "value">)
   }
 }
 
+/** 0 to 1: how strongly a company's own number answers a rule. Null when the rule isn't about an amount. */
+export function amountFit(a: Account, r: Pick<Rule, "field" | "op" | "value">): number | null {
+  const up = (v: number, t: number) => (v <= 0 ? 0 : v / (v + Math.max(t, 1)));
+  if (r.op === "listCount") return up(a.lists?.[r.field]?.length ?? 0, num(r.value as FieldValue) ?? 1);
+  if (r.op !== "gte" && r.op !== "lte" && r.op !== "between") return null;
+  const v = num(getField(a, r.field));
+  if (v === null) return 0;
+  if (r.op === "between") {
+    if (!Array.isArray(r.value)) return null;
+    const x = num(r.value[0]), y = num(r.value[1]);
+    if (x === null || y === null) return null;
+    // Closest to the middle of the range is strongest. Log scale: 20 to 2,000 staff centers near 200.
+    const log = (n: number) => Math.log1p(Math.max(0, n)), lo = log(Math.min(x, y)), hi = log(Math.max(x, y));
+    const half = Math.max((hi - lo) / 2, 0.01), off = Math.abs(log(v) - (lo + hi) / 2) / half;
+    return off <= 1 ? 1 - off / 2 : Math.exp(1 - off) / 2;
+  }
+  const t = num(r.value as FieldValue);
+  if (t === null) return null;
+  return r.op === "gte" ? up(v, t) : 1 - up(v, t);
+}
+
 export function describeRule(r: Pick<Rule, "field" | "op" | "value">): string {
   const v = Array.isArray(r.value) ? r.value.join(", ") : r.value;
   const ops: Record<string, string> = {

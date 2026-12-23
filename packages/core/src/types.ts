@@ -53,7 +53,10 @@ export interface ScoringConfig {
 
 export interface ScoredAccount {
   account: Account;
+  /** Rule points added up. Decides the group. */
   score: number;
+  /** The score people see, 0 to 99: A is 80 and up, B 50 to 79, C below 50. */
+  fit: number;
   tier: Tier | OverrideTier;
   /** What the score alone says. Set for customers and maybes, whose tier says that instead. */
   grade?: Tier;

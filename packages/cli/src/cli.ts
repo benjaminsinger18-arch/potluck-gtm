@@ -58,7 +58,7 @@ async function config(packId?: string, file?: string): Promise<ScoringConfig> {
 
 const scoredRows = (list: ReturnType<typeof scoreAll>) => [
   ["name", "domain", "tier", "score", "lookalike_pct", "why"],
-  ...list.map((s) => [s.account.name, s.account.domain ?? "", s.tier, s.blend ?? s.score, s.lookalikePct ?? "", s.why.join("; ")]),
+  ...list.map((s) => [s.account.name, s.account.domain ?? "", s.tier, s.fit, s.lookalikePct ?? "", s.why.join("; ")]),
 ];
 
 function openBrowser(url: string) {
@@ -115,11 +115,11 @@ export function weeklySummary(o: { today: string; last?: string; scored: ScoredA
   ];
   if (o.actNow.length) {
     lines.push("## Act now", "Changed this week and in group A or B. Drafted first.", "");
-    for (const s of o.actNow) lines.push(`- **${s.account.name}** (${s.tier}, ${s.blend ?? s.score}): ${(byId.get(s.account.id) ?? []).map((e) => e.detail).slice(0, 3).join("; ")}`);
+    for (const s of o.actNow) lines.push(`- **${s.account.name}** (${s.tier}, ${s.fit}): ${(byId.get(s.account.id) ?? []).map((e) => e.detail).slice(0, 3).join("; ")}`);
     lines.push("");
   }
   lines.push("## Top 10", "");
-  for (const s of o.scored.slice(0, 10)) lines.push(`- ${s.tier} ${s.blend ?? s.score}  ${s.account.name}${s.account.domain ? ` (${s.account.domain})` : ""}`);
+  for (const s of o.scored.slice(0, 10)) lines.push(`- ${s.tier} ${s.fit}  ${s.account.name}${s.account.domain ? ` (${s.account.domain})` : ""}`);
   lines.push("", "## Files", "", "- `scored.csv`: every company, ranked", "- `changes.csv`: what changed", "- `drafts.csv` and `eml/`: unsent drafts", "- `snapshot` file: this week's list, compared next week", "");
   lines.push("Next: check every [verify] and [hypothesis] spot, then send from your own mail app.", "");
   return lines.join("\n");

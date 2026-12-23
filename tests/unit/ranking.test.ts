@@ -70,3 +70,34 @@ describe("ranking + similar fixes", () => {
     expect(computeLift(all.slice(0, 3), all.slice(3), defs)[0]!.lift).toBe(0);
   });
 });
+
+describe("fit score", () => {
+  const rule = (id: string, field: string, op: "gte" | "between" | "eq", value: unknown, points: number) => ({ id, label: id, field, op, value: value as never, points });
+  const cfg = { name: "t", overrides: [], tiers: { A: 50, B: 30 }, rules: [rule("us", "country", "eq", "US", 20), rule("sites", "sites", "gte", 3, 20), rule("staff", "staff", "between", [20, 2000], 15)] };
+  const list = Array.from({ length: 120 }, (_, i) => ({ id: `c${i}`, name: `C${String(i).padStart(3, "0")}`, fields: { country: i % 3 ? "US" : "DE", sites: (i * 7) % 60, staff: 5 + i * 40 } }));
+
+  it("agrees with the letter, spreads out, and never uses chance", () => {
+    const s = scoreAll(list, cfg);
+    for (const x of s) {
+      expect(Number.isInteger(x.fit)).toBe(true);
+      const [lo, hi] = x.tier === "A" ? [80, 99] : x.tier === "B" ? [50, 79] : [0, 49];
+      expect(x.fit).toBeGreaterThanOrEqual(lo!); expect(x.fit).toBeLessThanOrEqual(hi!);
+    }
+    expect(new Set(s.map((x) => x.fit)).size).toBeGreaterThan(3 * new Set(s.map((x) => x.score)).size);
+    expect(scoreAll(list, cfg)).toEqual(s);
+    // More points never means a lower score.
+    const by = [...s].sort((a, b) => a.score - b.score || a.fit - b.fit);
+    for (let i = 1; i < by.length; i++) if (by[i]!.score > by[i - 1]!.score) expect(by[i]!.fit).toBeGreaterThanOrEqual(by[i - 1]!.fit);
+  });
+  it("same facts give the same score; a bigger network beats a smaller one", () => {
+    const [a, b, c] = ["a", "b", "c"].map((id, i) => ({ id, name: id, fields: { country: "US", sites: i === 2 ? 40 : 4, staff: 200 } }));
+    const s = Object.fromEntries(scoreAll([a!, b!, c!], cfg).map((x) => [x.account.id, x.fit]));
+    expect(s.a).toBe(s.b); expect(s.c).toBeGreaterThan(s.a!);
+  });
+  it("survives odd cutoffs and points", () => {
+    for (const tiers of [{ A: 0, B: 0 }, { A: 10, B: 10 }, { A: 5, B: 50 }, { A: 52, B: 31 }])
+      for (const points of [-1000, -0.1, 0, 0.3, 1000])
+        for (const x of scoreAll(list, { ...cfg, tiers, rules: [...cfg.rules, rule("odd", "country", "eq", "DE", points)] })) { expect(x.fit).toBeGreaterThanOrEqual(0); expect(x.fit).toBeLessThanOrEqual(99); }
+    expect(scoreAll([{ id: "x", name: "x", fields: {} }], { ...cfg, rules: [] })[0]!.fit).toBe(0);
+  });
+});

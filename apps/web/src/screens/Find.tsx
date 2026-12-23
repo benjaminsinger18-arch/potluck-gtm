@@ -158,19 +158,20 @@ function LocalFind({ onBack }: { onBack: () => void }) {
   const indep = useMemo(() => independents(result?.targets ?? []), [result]);
   const known = useMemo(() => new Set(ws.accounts.map((a) => String(a.fields.place_id ?? "") || a.domain || "")), [ws.accounts]);
   const added = (t: Target) => known.has(placeId(t)) || (!!t.website && known.has(t.website));
+  // Companies you already have are never offered again.
+  const found = useMemo(() => (result?.targets ?? []).filter((t) => !added(t)), [result, known]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => {
     const fresh = new Set(result?.fresh);
-    return (result?.targets ?? [])
+    return found
       .map((t) => ({ t, fit: fitOf(t, ws.fit, result!.miles, indep.has(t.id)), fresh: fresh.has(placeId(t)) }))
       .filter(({ t, fresh: f }) => (!only.phone || t.phone) && (!only.website || t.website) && (!only.independent || indep.has(t.id)) && (!only.fresh || f) && (!source || t.sources.includes(source)))
       .sort((a, b) => (sort === "fit" ? b.fit.score - a.fit.score : sort === "miles" ? (a.t.miles ?? 999) - (b.t.miles ?? 999) : 0) || a.t.name.localeCompare(b.t.name));
-  }, [result, ws.fit, indep, only, source, sort]);
+  }, [result, found, ws.fit, indep, only, source, sort]);
   const shown = rows.slice(0, 500);
-  const open = shown.filter(({ t }) => !added(t));
-  const chosen = open.filter(({ t }) => picked.has(t.id)).map(({ t }) => t);
-  const all = open.length > 0 && chosen.length === open.length;
-  const total = result?.targets.length ?? 0;
-  const count = (f: (t: Target) => unknown) => result?.targets.filter(f).length ?? 0;
+  const chosen = shown.filter(({ t }) => picked.has(t.id)).map(({ t }) => t);
+  const all = shown.length > 0 && chosen.length === shown.length;
+  const total = found.length;
+  const count = (f: (t: Target) => unknown) => found.filter(f).length;
 
   const add = () => {
     if (!cat || !chosen.length) return;
@@ -294,8 +295,8 @@ function LocalFind({ onBack }: { onBack: () => void }) {
             <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filters">
               <Pill on={only.phone} count={count((t) => t.phone)} onClick={() => setOnly((o) => ({ ...o, phone: !o.phone }))}>Phone</Pill>
               <Pill on={only.website} count={count((t) => t.website)} onClick={() => setOnly((o) => ({ ...o, website: !o.website }))}>Website</Pill>
-              <Pill on={only.independent} count={indep.size} onClick={() => setOnly((o) => ({ ...o, independent: !o.independent }))}>Independent</Pill>
-              {result.fresh.length > 0 && <Pill on={only.fresh} count={result.fresh.length} onClick={() => setOnly((o) => ({ ...o, fresh: !o.fresh }))}>New</Pill>}
+              <Pill on={only.independent} count={count((t) => indep.has(t.id))} onClick={() => setOnly((o) => ({ ...o, independent: !o.independent }))}>Independent</Pill>
+              {count((t) => result.fresh.includes(placeId(t))) > 0 && <Pill on={only.fresh} count={count((t) => result.fresh.includes(placeId(t)))} onClick={() => setOnly((o) => ({ ...o, fresh: !o.fresh }))}>New</Pill>}
               <Select aria-label="Sort" className="ml-auto w-auto py-1.5 text-xs" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
                 <option value="fit">Best fit</option><option value="miles">Nearest</option><option value="name">Name</option>
               </Select>
@@ -303,20 +304,19 @@ function LocalFind({ onBack }: { onBack: () => void }) {
           )}
 
           {allDown ? <Empty icon="📡" title="No answer" action={<ShimmerButton onClick={() => void search({ what: result.what, where: result.where, miles: result.miles, category: cat, place: result.place, places: result.places })}><RefreshCw size={15} /> Retry</ShimmerButton>} />
-            : !busy && total === 0 ? <Empty icon="🍀" title="None found" action={result.miles < 50 ? <ShimmerButton onClick={() => { setMiles(50); void search({ what: result.what, where: result.where, miles: 50, category: cat, place: result.place, places: result.places }); }}>Try 50 miles</ShimmerButton> : undefined} />
+            : !busy && total === 0 ? <Empty icon="🍀" title={result.targets.length ? "Nothing new" : "None found"} action={result.miles < 50 ? <ShimmerButton onClick={() => { setMiles(50); void search({ what: result.what, where: result.where, miles: 50, category: cat, place: result.place, places: result.places }); }}>Try 50 miles</ShimmerButton> : undefined} />
             : total > 0 && rows.length === 0 ? <Empty icon="🔍" title="No matches" action={<ShimmerButton variant="ghost" onClick={() => { setOnly({ phone: false, website: false, independent: false, fresh: false }); setSource(""); }}>Clear filters</ShimmerButton>} />
             : rows.length > 0 && (
               <div className="glass overflow-hidden rounded-2xl">
                 <label className="flex cursor-pointer items-center gap-3 border-b border-line px-4 py-2.5 text-xs font-semibold text-mute">
-                  <input type="checkbox" className="h-4 w-4 accent-rind" checked={all} disabled={!open.length} onChange={() => setPicked(all ? new Set() : new Set(open.map(({ t }) => t.id)))} /> All {open.length}
+                  <input type="checkbox" className="h-4 w-4 accent-rind" checked={all} onChange={() => setPicked(all ? new Set() : new Set(shown.map(({ t }) => t.id)))} /> All {shown.length}
                 </label>
                 <ul className="divide-y divide-line">
                   {shown.map(({ t, fit, fresh }) => {
-                    const has = added(t), sub = [t.address, t.city, t.miles !== undefined ? `${t.miles} mi` : ""].filter(Boolean).join(" · ");
+                    const sub = [t.address, t.city, t.miles !== undefined ? `${t.miles} mi` : ""].filter(Boolean).join(" · ");
                     return (
                       <li key={t.id} className="flex items-center gap-3 px-4 py-3">
-                        {has ? <Check size={16} className="shrink-0 text-rind" aria-label="Added" />
-                          : <input type="checkbox" aria-label={t.name} className="h-4 w-4 shrink-0 accent-rind" checked={picked.has(t.id)} onChange={() => setPicked((p) => { const n = new Set(p); if (!n.delete(t.id)) n.add(t.id); return n; })} />}
+                        <input type="checkbox" aria-label={t.name} className="h-4 w-4 shrink-0 accent-rind" checked={picked.has(t.id)} onChange={() => setPicked((p) => { const n = new Set(p); if (!n.delete(t.id)) n.add(t.id); return n; })} />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2"><span className="truncate font-semibold">{t.name}</span>{fresh && <Chip className="shrink-0 bg-lime text-seed">New</Chip>}{t.brand && <Chip className="shrink-0">Chain</Chip>}</div>
                           {sub && <div className="truncate text-xs text-mute">{sub}</div>}

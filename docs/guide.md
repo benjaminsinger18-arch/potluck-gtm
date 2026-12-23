@@ -171,7 +171,7 @@ Groq's free plan covers roughly 5 to 10 web checks a day. They have their own al
 Find lists every US network and data center on [PeeringDB](https://www.peeringdb.com), best first: ISPs, carriers, cloud, enterprises, universities, data centers and government. No place is needed.
 
 - **Narrow it down** by name, city, ASN, state, type or group. **New ports** means exchange ports added in about the last six months. **100G** and **400G** go by the fastest exchange port.
-- **Already yours** holds the companies you have, matched by website or exact name. They are left out of the main list. The matching happens on your device.
+- **Companies you already have** never show up, and neither do your customers. They are matched by website or exact name, on your device.
 - **Most like yours** appears once five of your companies are matched. It moves up networks that share their type, size, port speed and state.
 - **Fill in** adds the website and network details to companies you already have. What you entered stays.
 - **Rank Companies this way** replaces your ranking rules with the network ones, so Companies uses the same scores. Your templates stay.
@@ -257,6 +257,8 @@ Turn sources on in **Settings → Data sources**. The table below says exactly w
 
 Every account gets points from rules. The total sets the tier.
 
+The **score** in Companies, Dashboard and Find runs from 0 to 99: A is 80 to 99, B is 50 to 79, C is below 50. It starts from the points. Companies with the same points are then told apart by the amounts behind your rules, such as how many sites or staff, and by how much is known about them, and placed against each other. Two companies with the same facts get the same score. Adding companies can move a score by a few, never the group. Open a company to see its points and the reasons.
+
 ### Look up companies
 
 Rules can only score what Potluck knows. A list with just names scores 0, so look the companies up first.
@@ -337,7 +339,7 @@ Learn which traits your existing customers share.
 1. Paste your customers' domains (one per line), or a CSV with company and domain columns. They must also be in your account list.
 2. Pick the traits to compare (fields and lists). Numbers are grouped into ranges automatically.
 3. Press **Find similar**. It needs at least 2 customers. Potluck computes the lift of each trait: how much more common it is among customers than among everyone else. Traits with fewer than 3 customers are ignored.
-4. **Weight in ranking** sets how much this counts. Each account gets a **lookalike percentile**, and a **blend** score: `score + (percentile − 50) × weight`.
+4. **Weight in ranking** sets how much this counts. Each account gets a **lookalike percentile**, and a **blend** score: `points + (percentile − 50) × weight`. The 0 to 99 score moves by the same amount, but stays in its group's range.
 
 ![Similar with results](img/lookalike-results.png)
 

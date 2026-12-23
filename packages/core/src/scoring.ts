@@ -1,6 +1,6 @@
 import type { Account, LogEntry, ScoredAccount, ScoringConfig, Tier } from "./types";
 import { buildMatcher, rootDomain, type MatchEntry } from "./match";
-import { describeRule, ruleMatches } from "./rules";
+import { describeRule, getField, ruleMatches, amountFit } from "./rules";
 
 export interface ScoreOptions {
   customers?: MatchEntry[];
@@ -57,6 +57,54 @@ export function scoreAccount(a: Account, cfg: ScoringConfig): { score: number; w
   return { score, why, tier: tierFor(score, cfg.tiers) };
 }
 
+/** The smallest gap two totals can have with these rules: 5 when every rule is worth 5, 10, 15... */
+function stepOf(cfg: ScoringConfig): number {
+  const gcd = (x: number, y: number): number => (y ? gcd(y, x % y) : x);
+  return cfg.rules.filter((r) => r.enabled !== false).reduce((g, r) => gcd(g, Math.abs(Math.round(r.points * 100)) || 0), 0) / 100;
+}
+
+/** 0 to 1: tells companies with the same points apart. The amounts behind the rules count three quarters, how much is known one quarter. */
+function detailOf(a: Account, cfg: ScoringConfig): number {
+  let sum = 0, weight = 0, known = 0, rules = 0;
+  for (const r of cfg.rules) {
+    if (r.enabled === false || !r.points) continue;
+    rules++;
+    const v = getField(a, r.field), has = (v !== undefined && v !== null && v !== "") || !!a.lists?.[r.field]?.length;
+    if (has) known++;
+    const s = amountFit(a, r);
+    if (s === null) continue;
+    const w = Math.abs(r.points);
+    weight += w;
+    if (has) sum += w * (r.points > 0 ? s : 1 - s);
+  }
+  const filled = rules ? known / rules : 0;
+  return weight ? 0.75 * (sum / weight) + 0.25 * filled : filled;
+}
+
+/**
+ * Real companies bunch up, so those with equal points are also placed against each other. The more of them there are,
+ * the more that place counts. Equal facts share a place.
+ */
+function placed(rows: { points: number; detail: number }[]): number[] {
+  const groups = new Map<number, Set<number>>();
+  for (const r of rows) groups.set(r.points, (groups.get(r.points) ?? new Set()).add(r.detail));
+  const at = new Map([...groups].map(([p, d]) => [p, new Map([...d].sort((x, y) => x - y).map((v, i) => [v, i]))]));
+  return rows.map((r) => {
+    const g = at.get(r.points)!, n = g.size;
+    return n < 2 ? r.detail : r.detail / n + (1 - 1 / n) * (g.get(r.detail)! / (n - 1));
+  });
+}
+
+/** Points to a 0 to 99 score. The cutoffs land on 80 and 50, so the number always agrees with the letter. */
+export function fitFor(points: number, detail: number, step: number, t: ScoringConfig["tiers"], tier: Tier): number {
+  const A = Math.max(t.A, t.B), B = t.B, wide = A - B || Math.max(A / 3, 1);
+  const x = points + Math.max(0, Math.min(1, detail)) * step * 0.99;
+  const clamp = (n: number, lo: number, hi: number) => (Number.isNaN(n) ? lo : Math.max(lo, Math.min(hi, Math.floor(n + 1e-9))));
+  if (tier === "A") return clamp(80 + 20 * (1 - Math.exp(-(x - A) / wide)), 80, 99);
+  if (tier === "B") return clamp(50 + (30 * (x - B)) / wide, 50, 79);
+  return clamp(B > 0 ? (50 * x) / B : 0, 0, 49);
+}
+
 const TIER_ORDER: Record<string, number> = { A: 0, B: 1, C: 2, ENTERPRISE: 3, OFFSHORE: 4, CHECK: 5, CUSTOMER: 6, EXCLUDED: 7 };
 
 /** The group a company is listed under: customers go in A, B or C by score, like everyone else. */
@@ -64,12 +112,13 @@ export const groupOf = (s: ScoredAccount): ScoredAccount["tier"] => s.grade ?? s
 
 /** By group, then score. For lists that show customers among the rest. */
 export const sortByGroup = (list: ScoredAccount[]): ScoredAccount[] => [...list].sort((x, y) =>
-  (TIER_ORDER[groupOf(x)] ?? 9) - (TIER_ORDER[groupOf(y)] ?? 9) || (y.blend ?? y.score) - (x.blend ?? x.score) || x.account.name.localeCompare(y.account.name) || x.account.id.localeCompare(y.account.id));
+  (TIER_ORDER[groupOf(x)] ?? 9) - (TIER_ORDER[groupOf(y)] ?? 9) || y.fit - x.fit || (y.blend ?? y.score) - (x.blend ?? x.score) || x.account.name.localeCompare(y.account.name) || x.account.id.localeCompare(y.account.id));
 
 /** Deterministic sort: tier, then score (or blend) desc, then name, then id. */
 export function sortScored(list: ScoredAccount[]): ScoredAccount[] {
   return [...list].sort((x, y) =>
     (TIER_ORDER[x.tier] ?? 9) - (TIER_ORDER[y.tier] ?? 9) ||
+    y.fit - x.fit ||
     (y.blend ?? y.score) - (x.blend ?? x.score) ||
     x.account.name.localeCompare(y.account.name) ||
     x.account.id.localeCompare(y.account.id));
@@ -79,9 +128,12 @@ export function sortScored(list: ScoredAccount[]): ScoredAccount[] {
 export function scoreAll(accounts: Account[], cfg: ScoringConfig, opts: ScoreOptions = {}): ScoredAccount[] {
   const isCustomer = buildMatcher(opts.customers ?? []);
   const isExcluded = buildMatcher(opts.excludes ?? []);
-  const out: ScoredAccount[] = accounts.map((account) => {
-    const s = scoreAccount(account, cfg);
-    const row: ScoredAccount = { account, score: s.score, tier: s.tier, why: s.why };
+  const step = stepOf(cfg);
+  const base = accounts.map((a) => scoreAccount(a, cfg));
+  const detail = placed(accounts.map((a, i) => ({ points: base[i]!.score, detail: detailOf(a, cfg) })));
+  const out: ScoredAccount[] = accounts.map((account, i) => {
+    const s = base[i]!;
+    const row: ScoredAccount = { account, score: s.score, fit: fitFor(s.score, detail[i]!, step, cfg.tiers, s.tier), tier: s.tier, why: s.why };
     const ex = isExcluded(account.name, account.domain);
     if (ex?.kind === "exact") { row.tier = "EXCLUDED"; row.why = [`excluded (${ex.entry.name})`, ...s.why]; return row; }
     const cu = isCustomer(account.name, account.domain);

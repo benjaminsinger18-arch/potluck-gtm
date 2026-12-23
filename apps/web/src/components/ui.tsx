@@ -79,12 +79,14 @@ export function CountUp({ value, className, suffix = "" }: { value: number; clas
   return <motion.span ref={ref} className={className}>{rounded}</motion.span>;
 }
 
-export function ScoreBar({ score, max = 100 }: { score: number; max?: number }) {
+/** `groups`: colors follow the A, B, C ranges. */
+export function ScoreBar({ score, max = 100, groups }: { score: number; max?: number; groups?: boolean }) {
+  const [good, ok] = groups ? [80, 50] : [60, 40];
   const pct = max > 0 ? Math.max(0, Math.min(100, (score / max) * 100)) : 0;
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-3" role="meter" aria-valuenow={Math.round(score)} aria-valuemin={0} aria-valuemax={max}>
       <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }}
-        className={cn("h-full rounded-full", score >= 60 ? "bg-linear-to-r from-rind to-rind-2" : score >= 40 ? "bg-linear-to-r from-peach to-[#f6c443]" : "bg-zinc-600")} />
+        className={cn("h-full rounded-full", score >= good ? "bg-linear-to-r from-rind to-rind-2" : score >= ok ? "bg-linear-to-r from-peach to-[#f6c443]" : "bg-zinc-600")} />
     </div>
   );
 }

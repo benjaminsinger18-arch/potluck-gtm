@@ -6,7 +6,7 @@ import type { FindStatus, MarketBase, Place, Target, Tip } from "@potluck/source
 export interface FindSession { what: string; where: string; miles: number; places: Place[]; place: Place; categoryId: string; targets: Target[]; status: FindStatus[]; fresh: string[] }
 export interface MarketSession { text: string; q: MarketQuery; base: MarketBase; low: string; high: string; origin: "source" | "you" | "ai" | "none"; found?: FoundShare; tips: Tip[]; checking: boolean }
 
-export interface NetworkSession { list: Account[]; q: string; type: string; state: string; signal: string; tier: string; sort: "like" | "fit" | "name"; mine: boolean }
+export interface NetworkSession { list: Account[]; q: string; type: string; state: string; signal: string; tier: string; sort: "like" | "fit" | "name" }
 
 export const session: { networks: NetworkSession | null; local: boolean; find: FindSession | null; market: MarketSession | null; prefill: { what: string; where: string } | null } = { networks: null, local: false, find: null, market: null, prefill: null };
 export function clearSession() { session.networks = null; session.local = false; session.find = null; session.market = null; session.prefill = null; }

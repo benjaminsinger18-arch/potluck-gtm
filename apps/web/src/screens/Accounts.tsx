@@ -287,7 +287,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
         className="glass-pop fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto rounded-l-3xl p-6 outline-none">
         <div className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2"><TierBadge tier={groupOf(s)} />{s.grade && <TierBadge tier={s.tier} />}<span className="font-mono text-sm text-mute tabular-nums">{s.score} pts</span>{s.blend !== undefined && <span className="font-mono text-sm text-mute tabular-nums">Blend {s.blend}</span>}</div>
+            <div className="flex items-center gap-2"><TierBadge tier={groupOf(s)} />{s.grade && <TierBadge tier={s.tier} />}<span className="font-mono text-sm font-bold tabular-nums">{s.fit}</span><span className="font-mono text-sm text-mute tabular-nums">{s.score} pts</span></div>
             <h2 className="mt-2 line-clamp-2 font-display text-2xl font-bold break-words" title={a.name}>{a.name}</h2>
             {a.domain && <a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" className="text-sm text-mute hover:text-rind hover:underline">{a.domain}</a>}
           </div>
@@ -372,7 +372,7 @@ export function Accounts() {
     const cmp: Record<SortKey, (x: ScoredAccount, y: ScoredAccount) => number> = {
       group: (x, y) => (TIER_RANK[groupOf(x)] ?? 9) - (TIER_RANK[groupOf(y)] ?? 9),
       name: (x, y) => x.account.name.localeCompare(y.account.name),
-      score: (x, y) => x.score - y.score,
+      score: (x, y) => x.fit - y.fit,
     };
     return [...rows].sort((x, y) => sort.dir * cmp[sort.key](x, y) || x.account.name.localeCompare(y.account.name));
   }, [rows, sort]);
@@ -385,9 +385,9 @@ export function Accounts() {
     // Same shape the importer reads: fields as columns, lists joined with "; ", computed columns prefixed so import skips them.
     const keys = [...new Set(ws.accounts.flatMap((a) => Object.keys(a.fields)).filter((k) => !k.startsWith("_src_") && !["name", "domain"].includes(k.toLowerCase())))].sort();
     const listKeys = [...new Set(ws.accounts.flatMap((a) => Object.keys(a.lists ?? {})))].filter((k) => !keys.includes(k)).sort();
-    const computed = ["tier", "score", "blend", "why"].map((k) => COMPUTED_PREFIX + k);
+    const computed = ["tier", "score", "points", "blend", "why"].map((k) => COMPUTED_PREFIX + k);
     // Export what's on screen: the open tab, search and sort.
-    const out = [["name", "domain", ...keys, ...listKeys, ...computed], ...sorted.map((s) => [s.account.name, s.account.domain ?? "", ...keys.map((k) => s.account.fields[k] ?? ""), ...listKeys.map((k) => (s.account.lists?.[k] ?? []).join("; ")), s.tier, s.score, s.blend ?? "", s.why.join("; ")])];
+    const out = [["name", "domain", ...keys, ...listKeys, ...computed], ...sorted.map((s) => [s.account.name, s.account.domain ?? "", ...keys.map((k) => s.account.fields[k] ?? ""), ...listKeys.map((k) => (s.account.lists?.[k] ?? []).join("; ")), s.tier, s.fit, s.score, s.blend ?? "", s.why.join("; ")])];
     download(`potluck-companies-${today()}.csv`, toCsv(out), "text/csv");
     toast(`Exported ${sorted.length}`);
   };
@@ -446,12 +446,12 @@ export function Accounts() {
               </thead>
               <tbody>
                 {sorted.slice(0, limit).map((s) => (
-                  <tr key={s.account.id} tabIndex={0} aria-label={`${s.account.name}, group ${groupOf(s)}${s.grade ? `, ${s.tier.toLowerCase()}` : ""}, score ${s.score}`}
+                  <tr key={s.account.id} tabIndex={0} aria-label={`${s.account.name}, group ${groupOf(s)}${s.grade ? `, ${s.tier.toLowerCase()}` : ""}, score ${s.fit}`}
                     onClick={() => open(s.account.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(s.account.id); } }}
                     className={cn("cursor-pointer border-t border-line/60 transition-colors hover:bg-rind/6 focus-visible:bg-rind/10 focus-visible:outline-none", sel === s.account.id && "bg-ink-3")}>
                     <td className="py-3 pr-1 pl-3 sm:px-4"><TierBadge tier={groupOf(s)} /></td>
                     <td className="min-w-0 px-3 sm:px-4"><div className="flex items-center gap-3"><CompanyIcon name={s.account.name} domain={s.account.domain} on={CAN_APOLLO && !!ws.icons} className="hidden sm:grid" /><div className="min-w-0"><div className="flex items-center gap-2"><span className="truncate font-semibold">{s.account.name}</span>{s.grade && <TierBadge tier={s.tier} />}</div>{s.account.domain && <div className="truncate text-xs text-mute">{s.account.domain}</div>}</div></div></td>
-                    <td className="px-3 sm:px-4"><div className="mb-1 font-mono text-xs tabular-nums">{s.score}{s.blend !== undefined && <span className="ml-1.5 hidden text-mute sm:inline">Blend {s.blend}</span>}</div><ScoreBar score={s.score} /></td>
+                    <td className="px-3 sm:px-4" title={`${s.score} pts`}><div className="mb-1 font-mono text-xs tabular-nums">{s.fit}</div><ScoreBar score={s.fit} groups /></td>
                     <td className="hidden truncate px-4 text-xs text-mute md:table-cell">{s.why.slice(0, 3).join(", ")}</td>
                   </tr>
                 ))}

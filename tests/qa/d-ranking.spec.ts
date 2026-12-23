@@ -28,9 +28,17 @@ async function setup(page: Page, csv: string | null) {
 async function table(page: Page) {
   await nav(page, "accounts");
   await expect(page.locator("tbody tr").first()).toBeVisible();
-  const labels = await page.locator("tbody tr").evaluateAll((rows) => rows.map((r) => r.getAttribute("aria-label") ?? ""));
+  // The score on screen runs 0 to 99; the rule points behind it are the cell's title.
+  const labels = await page.locator("tbody tr").evaluateAll((rows) => rows.map((r) => [r.getAttribute("aria-label") ?? "", r.querySelector("td[title$=' pts']")?.getAttribute("title")?.replace(" pts", "") ?? ""] as const));
   const out: Record<string, { tier: string; score: string }> = {};
-  for (const l of labels) { const m = l.match(/^(.*), group (\S+), score (.*)$/); if (m) out[m[1]!] = { tier: m[2]!, score: m[3]! }; }
+  for (const [l, points] of labels) {
+    const m = l.match(/^(.*), group (\S+), score (\d+)$/);
+    if (!m) continue;
+    const fit = Number(m[3]), [lo, hi] = m[2] === "A" ? [80, 99] : m[2] === "B" ? [50, 79] : m[2] === "C" ? [0, 49] : [0, 99];
+    expect(fit, l).toBeGreaterThanOrEqual(lo!);
+    expect(fit, l).toBeLessThanOrEqual(hi!);
+    out[m[1]!] = { tier: m[2]!, score: points };
+  }
   return out;
 }
 
@@ -112,9 +120,9 @@ test("change a weight then leave the screen at once: change is kept", async ({ p
   await page.keyboard.press("ArrowLeft"); // 20 → 15
   await nav(page, "accounts");
   await page.waitForTimeout(1500);
-  const t = await table(page);
+  await page.getByRole("row", { name: /^Acme Widgets/ }).click();
   await page.screenshot({ path: OUT + "weight-lost-on-leave.png" });
-  expect(t["Acme Widgets"]!.score).toBe("70");
+  await expect(page.getByRole("dialog", { name: "Acme Widgets" }).getByText("70 pts")).toBeVisible();
 });
 
 test("all rules disabled: no crash, everyone 0 / C", async ({ page, baseURL }) => {
@@ -139,9 +147,10 @@ test("decimal points: 0.1 + 0.2 shows 0.3", async ({ page }) => {
   await setup(page, basic);
   await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("a", "employees", "exists", null, 0.1), rule("b", "employees", "exists", null, 0.2)], overrides: [] });
   await page.waitForTimeout(1200);
-  const t = await table(page);
+  await nav(page, "accounts");
+  await page.getByRole("row", { name: /^Acme Widgets/ }).click();
   await page.screenshot({ path: OUT + "decimal-float-noise.png" });
-  expect(t["Acme Widgets"]!.score).toBe("0.3");
+  await expect(page.getByRole("dialog", { name: "Acme Widgets" }).getByText("0.3 pts")).toBeVisible();
 });
 
 // Was a bug (fixed, now a regression check): two very large weights overflow to Infinity and the score-spread chart throws.

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import { ArrowRight, Check, Radar, PenLine, Upload, SlidersHorizontal, Lock, Cpu, Globe, Timer, Building2, Trophy, Medal, MapPin, type LucideIcon } from "lucide-react";
+import { groupOf, sortByGroup } from "@potluck/core";
 import { CAN_APOLLO } from "@/lib/meta";
 import { useWs } from "@/lib/store";
 import { go, type Route } from "@/lib/router";
@@ -32,14 +33,16 @@ function H2({ children, to, label = "All" }: { children: ReactNode; to?: () => v
 export function Dashboard() {
   const { ws, scored } = useWs();
   const counts = new Map<string, number>();
-  for (const s of scored) counts.set(s.tier, (counts.get(s.tier) ?? 0) + 1);
+  // Same groups as Companies: customers sit in A, B or C by score.
+  for (const s of scored) counts.set(groupOf(s), (counts.get(groupOf(s)) ?? 0) + 1);
   const count = (t: string) => counts.get(t) ?? 0;
   const tiers = TIER_ORDER.map((t) => ({ t, n: count(t) })).filter((x) => x.n > 0);
 
   const tierOf = new Map(scored.map((s) => [s.account.id, s.tier]));
   const draftedIds = new Set(ws.drafts.map((d) => d.accountId));
+  const top = sortByGroup(scored.filter((s) => ["A", "B"].includes(groupOf(s)))).slice(0, 6);
+  // Only non-customers get drafts.
   const ab = scored.filter((s) => s.tier === "A" || s.tier === "B");
-  const top = ab.slice(0, 6);
   const undrafted = ab.filter((s) => !draftedIds.has(s.account.id)).length;
   const hot = ws.events.filter((e) => ["A", "B"].includes(tierOf.get(e.accountId) ?? "") && !draftedIds.has(e.accountId) && HOT_KINDS.includes(e.kind)).length;
   const enriched = ws.accounts.some((a) => a.updatedAt);
@@ -61,6 +64,7 @@ export function Dashboard() {
     : !enriched && withDomain > 0 && ws.drafts.length === 0 ? { title: "Find info", sub: `${withDomain} with a domain. Free sources.`, cta: "Find info", icon: Radar, run: () => openOn("potluck:enrich") }
     : hot > 0 ? { title: `${hot} hot change${hot === 1 ? "" : "s"}`, sub: "A/B companies, no draft yet.", cta: "See changes", icon: Radar, run: () => go("signals") }
     : undrafted > 0 ? { title: `Draft ${Math.min(undrafted, ws.batchCap || undrafted)} emails`, sub: `${undrafted} A/B companies not drafted.`, cta: "Draft", icon: PenLine, run: () => go("drafts") }
+    : ab.length === 0 && top.length > 0 ? { title: "Find new companies", sub: "Your A and B are all customers.", cta: "Find", icon: MapPin, run: () => go("find") }
     : ab.length === 0 ? { title: "No A or B yet", sub: "Tune ranking or add more companies.", cta: "Tune ranking", icon: SlidersHorizontal, run: () => go("scoring") }
     : { title: "All caught up", sub: "Every A/B has a draft.", cta: "See changes", icon: Radar, run: () => go("signals") };
 
@@ -128,10 +132,10 @@ export function Dashboard() {
                     <CompanyIcon name={s.account.name} domain={s.account.domain} on={CAN_APOLLO && !!ws.icons} className="h-10 w-10" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="flex min-w-0 items-center gap-2"><span className="truncate font-semibold">{s.account.name}</span><TierBadge tier={s.tier} /></span>
-                        <span className="shrink-0 font-mono text-sm tabular-nums text-zinc-300">{s.blend ?? s.score}</span>
+                        <span className="flex min-w-0 items-center gap-2"><span className="truncate font-semibold">{s.account.name}</span><TierBadge tier={groupOf(s)} />{s.grade && <TierBadge tier={s.tier} />}</span>
+                        <span className="shrink-0 font-mono text-sm tabular-nums text-zinc-300">{s.fit}</span>
                       </div>
-                      <ScoreBar score={s.blend ?? s.score} />
+                      <ScoreBar score={s.fit} groups />
                       {s.why.length > 0 && <div className="mt-1 truncate text-xs text-mute">{s.why.slice(0, 3).join(", ")}</div>}
                     </div>
                   </button>

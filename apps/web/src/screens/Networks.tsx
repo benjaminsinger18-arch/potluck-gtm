@@ -22,7 +22,7 @@ const SIGNALS: { id: string; label: string; test: (a: Account) => boolean }[] = 
 const TRAITS: FeatureDef[] = [{ field: "net_type" }, { field: "footprint", buckets: [1, 3, 10, 30] }, { field: "max_port_g", buckets: [10, 100, 400] }, { field: "state" }];
 /** Fewer matches than this say nothing about what your companies have in common. */
 const ENOUGH = 5;
-const EMPTY: Omit<NetworkSession, "list"> = { q: "", type: "", state: "", signal: "", tier: "", sort: "like", mine: false };
+const EMPTY: Omit<NetworkSession, "list"> = { q: "", type: "", state: "", signal: "", tier: "", sort: "like" };
 const TYPE = new Map(NETWORK_TYPES.map((t) => [t.id, t.label.replace(/ies$/, "y").replace(/s$/, "")]));
 
 function Pill({ on, onClick, children, count }: { on: boolean; onClick: () => void; children: string; count?: number }) {
@@ -77,31 +77,34 @@ export function Networks({ onLocal }: { onLocal: () => void }) {
 
   const own = useMemo(() => matchOwn(list ?? [], ws.accounts), [list, ws.accounts]);
   const like = own.size >= ENOUGH;
-  const scored = useMemo(() => {
-    if (!list) return [];
+  /** Every network, scored. `fit` is without the lookalike part. */
+  const [scored, fit] = useMemo((): [ScoredAccount[], Map<string, number>] => {
+    if (!list) return [[], new Map()];
     const s = scoreAll(list, ws.packId === PACK.id ? ws.config : PACK.scoring, { customers: ws.customers, excludes: ws.excludes }).filter((x) => x.tier !== "EXCLUDED");
-    if (!like) return s;
-    return applyLookalike(s, computeLift(list.filter((a) => own.has(a.id)), list.filter((a) => !own.has(a.id)), TRAITS), TRAITS);
+    const plain = new Map(s.map((x) => [x.account.id, x.fit]));
+    if (!like) return [s, plain];
+    return [applyLookalike(s, computeLift(list.filter((a) => own.has(a.id)), list.filter((a) => !own.has(a.id)), TRAITS), TRAITS), plain];
   }, [list, ws.customers, ws.excludes, ws.packId, ws.config, own, like]);
   const sort = f.sort === "like" && !like ? "fit" : f.sort;
-  const value = (s: ScoredAccount) => Math.max(0, Math.min(100, (sort === "like" ? s.blend : undefined) ?? s.score));
+  const value = (s: ScoredAccount) => (sort === "like" ? s.fit : fit.get(s.account.id) ?? s.fit);
 
   // Counts on the buttons follow the search box and state, not each other.
   const base = useMemo(() => {
     const words = f.q.toLowerCase().trim().replace(/^as(?=\d+$)/, "").split(/\s+/).filter(Boolean);
-    return scored.filter(({ account: a }) => {
-      if (own.has(a.id) !== f.mine || (f.state && a.fields.state !== f.state)) return false;
+    return scored.filter(({ account: a, tier }) => {
+      // Never offer a company you already have, or one on your customer list.
+      if (own.has(a.id) || tier === "CUSTOMER" || (f.state && a.fields.state !== f.state)) return false;
       if (!words.length) return true;
       const hay = `${a.name} ${a.domain ?? ""} ${a.fields.city ?? ""} ${a.fields.asn ?? ""}`.toLowerCase();
       return words.every((w) => hay.includes(w));
     });
-  }, [scored, f.q, f.state, f.mine, own]);
+  }, [scored, f.q, f.state, own]);
   const signal = SIGNALS.find((s) => s.id === f.signal);
   const typed = useMemo(() => base.filter(({ account: a }) => (!f.type || a.fields.net_type === f.type) && (!signal || signal.test(a))), [base, f.type, signal]);
   const rows = useMemo(() => typed.filter((s) => !f.tier || s.tier === f.tier)
-    .sort((a, b) => (sort === "name" ? 0 : Number(a.tier === "ENTERPRISE") - Number(b.tier === "ENTERPRISE") || (sort === "like" ? (b.blend ?? 0) - (a.blend ?? 0) : 0) || b.score - a.score) || a.account.name.localeCompare(b.account.name)), [typed, f.tier, sort]);
+    .sort((a, b) => (sort === "name" ? 0 : Number(a.tier === "ENTERPRISE") - Number(b.tier === "ENTERPRISE") || value(b) - value(a) || b.score - a.score) || a.account.name.localeCompare(b.account.name)), [typed, f.tier, sort, fit]);
   const shown = rows.slice(0, limit);
-  const chosen = f.mine ? [] : shown.filter((s) => picked.has(s.account.id));
+  const chosen = shown.filter((s) => picked.has(s.account.id));
   const all = shown.length > 0 && chosen.length === shown.length;
   const clear = () => { set({ ...EMPTY, sort: f.sort }); };
   const filtered = !!(f.q || f.type || f.state || f.signal || f.tier);
@@ -158,7 +161,6 @@ export function Networks({ onLocal }: { onLocal: () => void }) {
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Signals">
               {SIGNALS.map((s) => <Pill key={s.id} on={f.signal === s.id} count={base.filter((x) => s.test(x.account)).length} onClick={() => set({ signal: f.signal === s.id ? "" : s.id })}>{s.label}</Pill>)}
-              {own.size > 0 && <Pill on={f.mine} count={own.size} onClick={() => { setPicked(new Set()); set({ mine: !f.mine }); }}>Already yours</Pill>}
             </div>
           </Card>
 
@@ -181,23 +183,22 @@ export function Networks({ onLocal }: { onLocal: () => void }) {
             </div>
             {!rows.length ? <Empty icon="🔍" title="No matches" action={filtered && <ShimmerButton variant="ghost" onClick={clear}>Clear filters</ShimmerButton>} /> : (
               <div className="glass overflow-hidden rounded-2xl">
-                {!f.mine && <label className="flex cursor-pointer items-center gap-3 border-b border-line px-4 py-2.5 text-xs font-semibold text-mute">
+                <label className="flex cursor-pointer items-center gap-3 border-b border-line px-4 py-2.5 text-xs font-semibold text-mute">
                   <input type="checkbox" className="h-4 w-4 accent-rind" checked={all} onChange={() => setPicked(all ? new Set() : new Set(shown.map((s) => s.account.id)))} /> Top {shown.length}
-                </label>}
+                </label>
                 <ul className="divide-y divide-line">
                   {shown.map((s) => {
                     const a = s.account, fresh = Number(a.fields.new_ports);
                     return (
                       <li key={a.id} className="flex items-center gap-3 px-4 py-3">
-                        {f.mine ? <Check size={16} className="shrink-0 text-rind" aria-label="Yours" />
-                          : <input type="checkbox" aria-label={a.name} className="h-4 w-4 shrink-0 accent-rind" checked={picked.has(a.id)} onChange={() => setPicked((p) => { const n = new Set(p); if (!n.delete(a.id)) n.add(a.id); return n; })} />}
+                        <input type="checkbox" aria-label={a.name} className="h-4 w-4 shrink-0 accent-rind" checked={picked.has(a.id)} onChange={() => setPicked((p) => { const n = new Set(p); if (!n.delete(a.id)) n.add(a.id); return n; })} />
                         <span className="hidden w-10 shrink-0 sm:block"><TierBadge static tier={s.tier === "ENTERPRISE" ? "Huge" : s.tier} /></span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2"><span className="truncate font-semibold">{a.name}</span>{fresh > 0 && <Chip className="shrink-0 bg-lime text-seed">+{fresh} {fresh === 1 ? "port" : "ports"}</Chip>}</div>
                           <div className="truncate text-xs text-mute">{facts(a)}</div>
                         </div>
                         {a.domain ? <a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" title={a.domain} aria-label={`${a.name} website`} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-mute hover:bg-ink-3 hover:text-rind"><Globe size={16} /></a> : <span className="w-8 shrink-0" />}
-                        <div className="w-14 shrink-0 text-right" title={s.why.join(", ")}><span className="font-mono text-sm font-bold tabular-nums">{value(s)}</span><ScoreBar score={value(s)} /></div>
+                        <div className="w-14 shrink-0 text-right" title={s.why.join(", ")}><span className="font-mono text-sm font-bold tabular-nums">{value(s)}</span><ScoreBar score={value(s)} groups /></div>
                       </li>
                     );
                   })}

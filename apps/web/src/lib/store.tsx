@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { applyLookalike, diffConfig, scoreAll, type ScoredAccount, type ScoringConfig } from "@potluck/core";
+import { applyLookalike, diffConfig, scoreAll, sortScored, type ScoredAccount, type ScoringConfig } from "@potluck/core";
 import { presetFor } from "@potluck/ai";
 import { DISCOVERERS, MARKET_HOSTS, NETWORK_HOSTS, PLACE_HOSTS, SOURCES } from "@potluck/sources";
 import { freshWorkspace, type Workspace } from "./workspace";
@@ -125,10 +125,7 @@ export function WorkspaceProvider({ initial, children, onLock, onElsewhere }: { 
 
   const scored = useMemo(() => {
     const s = scoreAll(ws.accounts, ws.config, { customers: ws.customers, excludes: ws.excludes });
-    return ws.lookalike.lifts.length ? applyLookalike(s, ws.lookalike.lifts, ws.lookalike.defs, ws.lookalike.weight).sort((a, b) => {
-      const order = "A B C ENTERPRISE OFFSHORE CHECK CUSTOMER EXCLUDED".split(" ");
-      return order.indexOf(a.tier) - order.indexOf(b.tier) || (b.blend ?? b.score) - (a.blend ?? a.score) || a.account.name.localeCompare(b.account.name);
-    }) : s;
+    return ws.lookalike.lifts.length ? sortScored(applyLookalike(s, ws.lookalike.lifts, ws.lookalike.defs, ws.lookalike.weight)) : s;
   }, [ws.accounts, ws.config, ws.customers, ws.excludes, ws.lookalike]);
 
   const setConfig = useCallback((c: ScoringConfig) => update((w) => ({ ...w, config: c, log: [...w.log, ...diffConfig(w.config, c, today())] })), [update]);
