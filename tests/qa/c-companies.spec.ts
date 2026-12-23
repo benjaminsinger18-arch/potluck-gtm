@@ -47,7 +47,7 @@ async function fieldsOf(page: Page, name: string | RegExp) {
   await expect(d).toBeVisible();
   const out: Record<string, string> = {};
   const dts = d.locator("dt"), dds = d.locator("dd");
-  for (let i = 0; i < (await dts.count()); i++) out[(await dts.nth(i).innerText()).trim()] = (await dds.nth(i).innerText()).trim();
+  for (let i = 0; i < (await dts.count()); i++) out[(await dts.nth(i).innerText()).trim().toLowerCase()] = (await dds.nth(i).innerText()).trim();
   return out;
 }
 const clean = (g: ReturnType<typeof guard>) => { expect(g.errors).toEqual([]); expect(g.outside).toEqual([]); };

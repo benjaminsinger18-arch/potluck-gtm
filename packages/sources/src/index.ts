@@ -11,6 +11,9 @@ export { detectTech, TXT_SIGNATURES } from "./dns";
 export const SOURCES: Source[] = [dnsSource, jobsSource, wikidataSource, githubSource, hnSource, peeringdbSource, crtSource, websiteSource, edgarSource];
 export const getSource = (id: string) => SOURCES.find((s) => s.id === id);
 
+/** What is known about a company, to tell whether a lookup added anything. */
+const facts = (a: Account) => JSON.stringify([a.fields, Object.entries(a.lists ?? {}).filter(([, l]) => l.length)]);
+
 /** Merge a source result into an account. Existing user-entered fields win over source data. */
 export function mergeResult(a: Account, r: SourceResult, sourceId: string): Account {
   const fields = { ...a.fields };
@@ -23,7 +26,8 @@ export function mergeResult(a: Account, r: SourceResult, sourceId: string): Acco
   }
   const lists = { ...(a.lists ?? {}), ...(r.lists ?? {}) };
   if (r.notes?.length) lists.notes = [...new Set([...(a.lists?.notes ?? []), ...r.notes])];
-  return { ...a, fields, lists, updatedAt: new Date().toISOString() };
+  const next = { ...a, fields, lists };
+  return facts(next) === facts(a) ? a : { ...next, updatedAt: new Date().toISOString() };
 }
 
 /** Run sources over accounts with limited concurrency. Errors are collected, not thrown. */

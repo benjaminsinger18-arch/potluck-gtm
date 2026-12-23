@@ -14,17 +14,17 @@ for (const [n, b] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16]] as con
 /** Only addresses on the open internet. */
 export const isPublic = (ip: string) => isIP(ip) === 4 ? !PRIVATE.check(ip, "ipv4") : isIP(ip) === 6 && PUBLIC6.check(ip, "ipv6") && !PRIVATE.check(ip, "ipv6");
 
-const HOST = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/i;
-const ok = (u: URL) => u.protocol === "https:" && (!u.port || u.port === "443") && !u.username && HOST.test(u.hostname) && !/\.(local|internal|localhost|test|home|lan)$/i.test(u.hostname);
+export const HOST = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/i;
+export const ok = (u: URL) => u.protocol === "https:" && (!u.port || u.port === "443") && !u.username && HOST.test(u.hostname) && !/\.(local|internal|localhost|test|home|lan)$/i.test(u.hostname);
 
 interface Got { url: URL; type: string; body: Buffer }
 /** One GET. The address is checked where the connection is made, so a name can't point somewhere else in between. */
-function get(url: URL, max: number, cut: boolean, end: number, hops = 4): Promise<Got | null> {
+export function get(url: URL, max: number, cut: boolean, end: number, hops = 4): Promise<Got | null> {
   return new Promise((done) => {
     const left = end - Date.now();
     if (!ok(url) || left < 200) return done(null);
     const req = request(url, {
-      headers: { "user-agent": "Mozilla/5.0 (compatible; icon reader)", accept: "text/html,image/*,*/*;q=0.5", "accept-encoding": "identity" }, timeout: Math.min(left, 5000),
+      headers: { "user-agent": "Mozilla/5.0 (compatible; potluck-gtm)", accept: "text/html,image/*,*/*;q=0.5", "accept-encoding": "identity" }, timeout: Math.min(left, 5000),
       lookup: (host, _o, cb) => lookup(host, { all: true }, (e, all) => {
         const good = e ? undefined : all.every((a) => isPublic(a.address)) ? all[0] : undefined;
         if (!good) return cb(e ?? new Error("not allowed"), "", 4);

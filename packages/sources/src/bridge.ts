@@ -1,4 +1,5 @@
-import type { Source } from "./types";
+import { rootDomain } from "@potluck/core";
+import type { Source, SourceResult } from "./types";
 import { cachedJson } from "./types";
 import { cleanPhone } from "./discover/util";
 
@@ -32,41 +33,69 @@ export function phoneFrom(html: string): string | undefined {
   return cleanPhone(dec) ?? cleanPhone(html.match(/"telephone"\s*:\s*"([^"]+)"/i)?.[1]);
 }
 
+const plain = (s: string) => s.replace(/&#(\d+);|&#x([0-9a-f]+);/gi, (_, d, x) => { try { return String.fromCodePoint(d ? Number(d) : parseInt(x, 16)); } catch { return " "; } })
+  .replace(/&(amp|quot|apos|nbsp|lt|gt|rsquo|lsquo|ndash|mdash);/gi, (_, n: string) => ({ amp: "&", quot: '"', apos: "'", nbsp: " ", lt: "<", gt: ">", rsquo: "’", lsquo: "‘", ndash: "-", mdash: "-" })[n.toLowerCase()] ?? " ").replace(/\s+/g, " ").trim();
+const attr = (tag: string, k: string) => { const m = tag.match(new RegExp(`\\b${k}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i")); return plain(m?.[1] ?? m?.[2] ?? m?.[3] ?? ""); };
+
+/** The company's own one-line description of itself. */
+export function aboutFrom(html: string): string | undefined {
+  const metas = [...html.matchAll(/<meta\b[^>]*>/gi)].map(([t]) => ({ k: (attr(t, "name") || attr(t, "property")).toLowerCase(), v: attr(t, "content") }));
+  const v = ["description", "og:description"].map((k) => metas.find((m) => m.k === k && m.v.length > 20)?.v).find(Boolean);
+  return v && v.length > 240 ? `${v.slice(0, 237).replace(/\s+\S*$/, "")}...` : v;
+}
+
+export interface Link { url: URL; text: string }
+export function linksFrom(html: string, base: string): Link[] {
+  const out: Link[] = [];
+  for (const [, at, inner] of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+    const href = attr(at!, "href");
+    if (!href || href.startsWith("#")) continue;
+    try { const url = new URL(href, base); if (/^https?:$/.test(url.protocol)) out.push({ url, text: plain(inner!.replace(/<[^>]+>/g, " ")) }); } catch { /* not a link */ }
+  }
+  return out;
+}
+const PAGES = { about: /\b(about|company|who-we-are)/i, careers: /\b(careers?|jobs?|join-us|join-our-team)\b/i, contact: /\bcontact/i };
+
 export const websiteSource: Source = {
   id: "website",
   label: "Website scan",
   emoji: "🌐",
-  blurb: "Reads the homepage, /about, /careers and /contact: phone, role inboxes, LinkedIn page, hiring hints and your own keywords.",
-  sends: "Plain GET requests to the company's own website, from your computer (via the local bridge).",
+  blurb: "Reads the homepage, about, careers and contact pages: what they do, phone, LinkedIn page, news, role inboxes and hiring.",
+  sends: "The company's web address. The pages are read by Potluck's server, or by your computer when the helper runs.",
   hosts: ["(company websites)"],
   browser: false,
   async run(a, ctx) {
     if (!a.domain) return {};
-    const pages = ["", "about", "careers", "contact"];
-    let text = "", html = "", robots = "";
-    try { const r = await ctx.fetch(`https://${a.domain}/robots.txt`, { signal: ctx.signal }); if (r.ok) robots = (await r.text()).slice(0, 100_000); } catch { /* no robots.txt */ }
+    const key = `site:${a.domain}`, had = await ctx.cache?.get(key);
+    if (had) return had as SourceResult;
+    const base = `https://${a.domain}/`;
+    const load = async (path: string) => {
+      try { const r = await ctx.fetch(`https://${a.domain}/${path}`, { signal: ctx.signal, headers: { accept: "text/html" } }); return r.ok ? (await r.text()).slice(0, 400_000) : ""; }
+      catch { return ""; }
+    };
+    const robots = (await load("robots.txt")).slice(0, 100_000);
     if (robotsBlocks(robots, "/")) return { notes: ["Website asks not to be scanned"] };
-    for (const p of pages) {
-      if (robotsBlocks(robots, `/${p}`)) continue;
-      try {
-        const res = await ctx.fetch(`https://${a.domain}/${p}`, { signal: ctx.signal, headers: { accept: "text/html" } });
-        if (!res.ok) continue;
-        const h = (await res.text()).slice(0, 400_000);
-        html += h; text += " " + strip(h);
-      } catch { /* skip page */ }
-    }
-    if (!html) return { notes: ["Website did not respond"] };
+    const home = await load(""), links = linksFrom(home, base), own = (u: URL) => rootDomain(u.hostname) === rootDomain(a.domain);
+    // The site's own menu says where its pages are; the usual address is the fallback.
+    const rest = Object.entries(PAGES).map(([k, re]) => links.find((l) => l.url.hostname.replace(/^www\./, "") === a.domain!.replace(/^www\./, "") && re.test(l.url.pathname))?.url.pathname.slice(1) || k);
+    const html = [home, ...await Promise.all([...new Set(rest)].filter((p) => !robotsBlocks(robots, `/${p}`)).map(load))].join(" ");
+    if (!html.trim()) throw new Error("Website did not answer");
+    const text = strip(html);
     const roleEmails = [...new Set((html.match(/\b(?:info|sales|hello|contact|partners|support|noc|ops)@[a-z0-9.-]+\.[a-z]{2,}\b/gi) ?? []).map((e) => e.toLowerCase()))].sort();
-    const linkedin = html.match(/https?:\/\/(?:www\.)?linkedin\.com\/company\/[A-Za-z0-9_-]+/)?.[0];
-    const phone = phoneFrom(html);
+    const linkedin = html.match(/https?:\/\/(?:www\.)?linkedin\.com\/company\/[A-Za-z0-9_%-]+/)?.[0];
+    const phone = phoneFrom(html), about = aboutFrom(home);
+    const jobs = links.find((l) => PAGES.careers.test(l.url.href) || /^(careers|jobs)$/i.test(l.text))?.url.href;
     const hiring = /we(?:'|’)re hiring|join (?:our|the) team|open (?:roles|positions)|careers/i.test(text);
+    const news = [...new Set(links.filter((l) => own(l.url) && /\/(news|press|press-releases|blog|newsroom|insights)\/[^/]+/i.test(l.url.pathname) && l.text.length >= 25 && l.text.length <= 140).map((l) => l.text))].slice(0, 5);
     const kw = String(a.fields.keywords ?? "").split(/[,;]/).map((k) => k.trim().toLowerCase()).filter(Boolean);
     const hits = kw.filter((k) => text.toLowerCase().includes(k));
-    return {
-      fields: { site_hiring: hiring, ...(phone ? { phone } : {}), ...(linkedin ? { linkedin } : {}) },
-      lists: { role_emails: roleEmails, keyword_hits: hits },
+    const out: SourceResult = {
+      fields: { ...(about ? { about } : {}), ...(phone ? { phone } : {}), ...(linkedin ? { linkedin } : {}), ...(jobs ? { careers_page: jobs } : {}), ...(hiring ? { site_hiring: true } : {}) },
+      lists: { news, role_emails: roleEmails, keyword_hits: hits },
       notes: roleEmails.length ? ["Role inboxes found: use only for a first touch you'd be happy to defend; never market to NOC/support."] : [],
     };
+    await ctx.cache?.set(key, out);
+    return out;
   },
 };
 

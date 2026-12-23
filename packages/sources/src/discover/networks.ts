@@ -12,7 +12,7 @@ export const NETWORK_TYPES: { id: string; label: string }[] = [
 interface Net { org_id: number; name: string; asn: number; website: string; info_type: string; info_traffic: string; info_prefixes4: number | null; ix_count: number; fac_count: number }
 interface Org { id: number; name: string; website: string; city: string; state: string }
 interface Fac { org_id: number; org_name: string; website: string; city: string; state: string }
-interface Port { net_id: number; speed: number; created: string }
+interface Port { net_id: number; speed: number; created: string; name?: string }
 export interface PdbData { nets: (Net & { id: number })[]; orgs: Org[]; facs: Fac[]; fast: Port[]; fresh: Port[] }
 
 /** PeeringDB text on one line, without control characters. */
@@ -27,8 +27,8 @@ export class TooSoon extends Error {
   constructor(public minutes: number) { super(`Try again in ${minutes} min`); this.name = "TooSoon"; }
 }
 
-/** Every US network and data center on PeeringDB, in five small requests. Nothing about you or your companies is sent. */
-export async function loadNetworks(ctx: SourceContext, now = Date.now()): Promise<Account[]> {
+/** Asks PeeringDB for one of its lists. */
+function lists(ctx: SourceContext) {
   const limited: typeof fetch = async (u, init) => {
     const r = await ctx.fetch(u, init);
     if (r.status !== 429) return r;
@@ -38,19 +38,64 @@ export async function loadNetworks(ctx: SourceContext, now = Date.now()): Promis
     throw new TooSoon(Math.max(1, Math.ceil(s / 60)));
   };
   const c = withRetry({ ...ctx, fetch: limited }, [], 60_000);
-  const get = async <T>(path: string): Promise<T[]> => {
+  return async <T>(path: string): Promise<T[]> => {
     const j = (await cachedJson(c, API + path, { headers: { accept: "application/json" } })) as { data?: T[] } | null;
     if (!Array.isArray(j?.data)) throw new Error("PeeringDB sent no list");
     return j.data;
   };
+}
+const FAST = "netixlan?speed__gte=100000&depth=0&fields=net_id,speed,created,name";
+const FRESH = (now: number) => `netixlan?created__gte=${halfYear(now)}&depth=0&fields=net_id,speed,created,name`;
+
+/** Every US network and data center on PeeringDB, in five small requests. Nothing about you or your companies is sent. */
+export async function loadNetworks(ctx: SourceContext, now = Date.now()): Promise<Account[]> {
+  const get = lists(ctx);
   const [nets, orgs, facs, fast, fresh] = await Promise.all([
     get<Net & { id: number }>("net?org__country=US&depth=0&fields=id,org_id,name,asn,website,info_type,info_traffic,info_prefixes4,ix_count,fac_count"),
     get<Org>("org?country=US&depth=0&fields=id,name,website,city,state"),
     get<Fac>("fac?country=US&depth=0&fields=org_id,org_name,website,city,state"),
-    get<Port>("netixlan?speed__gte=100000&depth=0&fields=net_id,speed,created"),
-    get<Port>(`netixlan?created__gte=${halfYear(now)}&depth=0&fields=net_id,speed,created`),
+    get<Port>(FAST),
+    get<Port>(FRESH(now)),
   ]);
   return networkAccounts({ nets, orgs, facs, fast, fresh });
+}
+
+type Row = [id: number, site: string, type: string, traffic: string, ix: number, fac: number];
+export interface Footprint { nets: Map<string, Row[]>; fast: Map<number, Port[]>; fresh: Map<number, Port[]> }
+
+/** Every network in the world by website, in three requests however many companies you have. Asking per company runs into PeeringDB's limit of 20 a minute. */
+export async function loadFootprint(ctx: SourceContext, now = Date.now()): Promise<Footprint> {
+  const get = lists(ctx), key = "pdb:sites";
+  const rows = async () => {
+    const hit = await ctx.cache?.get(key);
+    if (hit) return hit as Row[];
+    // Only the short version is kept: the full answer is about 6 MB.
+    const all = await lists({ ...ctx, cache: undefined })<Net & { id: number }>("net?depth=0&fields=id,website,info_type,info_traffic,ix_count,fac_count");
+    const short = all.flatMap((n): Row[] => { const s = rootDomain(cleanSite(n.website)); return s ? [[n.id, s, n.info_type, n.info_traffic, n.ix_count, n.fac_count]] : []; });
+    await ctx.cache?.set(key, short);
+    return short;
+  };
+  const [nets, fast, fresh] = await Promise.all([rows(), get<Port>(FAST), get<Port>(FRESH(now))]);
+  const by = <K, T>(l: T[], k: (x: T) => K) => { const m = new Map<K, T[]>(); for (const x of l) { const g = m.get(k(x)); if (g) g.push(x); else m.set(k(x), [x]); } return m; };
+  return { nets: by(nets, (n) => n[1]), fast: by(fast, (p) => p.net_id), fresh: by(fresh, (p) => p.net_id) };
+}
+
+const speed = (mbps: number) => (mbps >= 1_000_000 ? `${mbps / 1_000_000}T` : `${mbps / 1000}G`);
+/** What PeeringDB knows about one website, or null. */
+export function footprintOf(f: Footprint, domain: string): { fields: Account["fields"]; lists: Record<string, string[]> } | null {
+  const mine = [...(f.nets.get(rootDomain(domain)) ?? [])].sort((a, b) => b[4] + b[5] - (a[4] + a[5])), main = mine[0];
+  if (!main) return null;
+  const fast = mine.flatMap((n) => f.fast.get(n[0]) ?? []), fresh = mine.flatMap((n) => f.fresh.get(n[0]) ?? []).sort((a, b) => b.created.localeCompare(a.created));
+  const max = Math.max(0, ...[...fast, ...fresh].map((p) => p.speed)) / 1000, total = fast.reduce((n, p) => n + p.speed, 0) / 1000;
+  const when = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+  return {
+    fields: {
+      ...(main[2] ? { net_type: main[2] } : {}), ...(main[3] ? { traffic: main[3] } : {}),
+      ix_count: main[4], fac_count: main[5], footprint: main[4] + main[5],
+      ...(max ? { max_port_g: max } : {}), ...(total ? { total_port_g: total } : {}), new_ports: fresh.length,
+    },
+    lists: fresh.length ? { new_ports: [...new Set(fresh.map((p) => `${speed(p.speed)}${p.name ? ` at ${tidy(p.name).replace(/:.*$/, "")}` : ""}, ${when(p.created)}`))].slice(0, 12) } : {},
+  };
 }
 
 const BUSINESS = /\b(net|nets|networks?|fib(?:er|re)|tele\w*|telco|comm\w*|broadband|internet|hosting|host|cloud|systems?|solutions?|tech\w*|labs?|services?|data|wireless|media|group|inc|llc|ltd|limited|corp\w*|company|co|coop\w*|isp|online|digital|connect|link|access|infrastructure|it|ix|exchange|university|college|schools?|district|county|city|state|bank|capital|energy|electric\w*|power|cable|security|global|partners|consulting|engineering|enterprises?|holdings|industries|associates|institute|foundation|health)\b/i;

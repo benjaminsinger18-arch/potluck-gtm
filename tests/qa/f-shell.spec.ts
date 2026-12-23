@@ -307,17 +307,17 @@ test("Data sources: helper source without the helper running says so, nothing se
   await settings(page, "Data sources");
   await expect(page.getByText("Not running")).toBeVisible();
   await expect(page.getByRole("button", { name: /npx potluck-gtm serve/ })).toBeVisible();
-  const ws = page.getByRole("switch", { name: "Website scan" });
+  const ws = page.getByRole("switch", { name: "SEC EDGAR (US public cos)" });
   if ((await ws.getAttribute("aria-checked")) !== "true") await ws.click();
   for (const s of await page.getByRole("switch").all()) {
     const n = await s.getAttribute("aria-label");
-    if (n !== "Website scan" && (await s.getAttribute("aria-checked")) === "true") await s.click();
+    if (n !== "SEC EDGAR (US public cos)" && (await s.getAttribute("aria-checked")) === "true") await s.click();
   }
   await page.locator('[data-nav="accounts"]').first().click();
   await page.getByRole("main").getByRole("button", { name: /Find info/ }).first().click();
   const dlg = page.getByRole("dialog", { name: "Find info" });
   await expect(dlg).toBeVisible();
-  await expect(dlg.getByText("Needs helper")).toBeVisible();
+  await expect(dlg.getByText("Needs helper").first()).toBeVisible();
   await expect(dlg.getByRole("button", { name: /Run/ })).toBeDisabled();
   await page.screenshot({ path: `${SHOT}/find-info-needs-helper.png` });
   await page.keyboard.press("Escape");

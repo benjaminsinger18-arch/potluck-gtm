@@ -3,16 +3,17 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Image as ImageIcon, Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2, Pencil, ArrowUp, ArrowDown, Check, MapPin } from "lucide-react";
 import { CAN_APOLLO } from "@/lib/meta";
 import confetti from "canvas-confetti";
-import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, groupOf, guessColumns, isProspect, parseCsv, sortByGroup, toCsv, validDomain, type ScoredAccount } from "@potluck/core";
-import { enrich, SOURCES } from "@potluck/sources";
+import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, groupOf, guessColumns, isProspect, parseCsv, sortByGroup, toCsv, validDomain, type Account, type ScoredAccount } from "@potluck/core";
+import { enrich, SOURCES, type Source } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { sourceCache } from "@/lib/vault";
 import { withFeature } from "@/lib/egress";
 import { bridgeAlive, bridgeFetch, bridgeToken } from "@/lib/bridge";
+import { siteFetch } from "@/lib/site";
 import { download, today, cn } from "@/lib/utils";
 import { SHEET_TYPES, readSheet } from "@/lib/sheet";
 import { go } from "@/lib/router";
-import { Card, Chip, CompanyIcon, Empty, Field, Input, Modal, ScoreBar, SectionTitle, Select, Textarea, TierBadge, HelperCommand } from "@/components/ui";
+import { Card, Chip, CompanyIcon, Empty, Field, Input, Modal, ScoreBar, SectionTitle, Select, Switch, Textarea, TierBadge, HelperCommand } from "@/components/ui";
 import { CompanyPanel, H3 } from "@/components/CompanyPanel";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
@@ -113,7 +114,7 @@ function ImportModal({ open, onClose, prospects }: { open: boolean; onClose: () 
   );
 }
 
-function EnrichModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+function EnrichModal({ open, onClose, targets: all }: { open: boolean; onClose: () => void; targets: Account[] }) {
   const { ws, update, note } = useWs();
   const [running, setRunning] = useState(false);
   const [prog, setProg] = useState({ done: 0, total: 0, label: "" });
@@ -125,31 +126,35 @@ function EnrichModal({ open, onClose }: { open: boolean; onClose: () => void }) 
     bridgeAlive(bridgeToken()).then((b) => { if (live) setBridge(b); }).catch(() => live && setBridge(false));
     return () => { live = false; };
   }, [open]);
-  const enabled = SOURCES.filter((s) => ws.sources.includes(s.id));
-  const runnable = enabled.filter((s) => s.browser || bridge);
-  const targetCount = ws.accounts.filter((a) => a.domain).length;
+  /** Company websites can also be read by Potluck's server. */
+  const viaServer = (s: Source) => s.id === "website" && CAN_APOLLO;
+  const can = (s: Source) => s.browser || bridge || viaServer(s);
+  const runnable = SOURCES.filter((s) => ws.sources.includes(s.id) && can(s));
+  const targets = all.filter((a) => a.domain);
+  const toggle = (s: Source, on: boolean) => {
+    update((w) => ({ ...w, sources: on ? [...new Set([...w.sources, s.id])] : w.sources.filter((x) => x !== s.id) }));
+    note(`Data source ${s.label} turned ${on ? "on" : "off"}`, "decision");
+  };
 
   const run = async () => {
     const ctl = new AbortController();
     abort.current = ctl;
     setRunning(true);
-    const targets = ws.accounts.filter((a) => a.domain);
     setProg({ done: 0, total: targets.length, label: "Starting…" });
-    const browserSources = runnable.filter((s) => s.browser);
-    const bridgeSources = runnable.filter((s) => !s.browser);
+    const groups: { sources: Source[]; fetch: typeof fetch; at: number }[] = [
+      { sources: runnable.filter((s) => s.browser), fetch: window.fetch.bind(window), at: 6 },
+      { sources: runnable.filter((s) => !s.browser && viaServer(s)), fetch: siteFetch, at: 6 },
+      { sources: runnable.filter((s) => !s.browser && !viaServer(s)), fetch: bridgeFetch(bridgeToken() ?? ""), at: 2 },
+    ].filter((g) => g.sources.length);
     let accounts = targets;
-    const errors: string[] = [];
+    const errors: { source: string; error: string }[] = [];
     let failed = false;
     try {
       await withFeature("enrich", async () => {
-        if (browserSources.length) {
-          const r = await enrich(accounts, browserSources, { fetch: window.fetch.bind(window), cache: sourceCache, signal: ctl.signal }, (d, t, a) => setProg({ done: d, total: t, label: a.name }));
-          accounts = r.accounts; errors.push(...r.errors.map((e) => `${e.source}: ${e.error}`));
-        }
-        if (bridgeSources.length && !ctl.signal.aborted) {
-          const tok = bridgeToken()!;
-          const r = await enrich(accounts, bridgeSources, { fetch: bridgeFetch(tok), cache: sourceCache, signal: ctl.signal }, (d, t, a) => setProg({ done: d, total: t, label: `${a.name} (helper)` }), 2);
-          accounts = r.accounts; errors.push(...r.errors.map((e) => `${e.source}: ${e.error}`));
+        for (const g of groups) {
+          if (ctl.signal.aborted) break;
+          const r = await enrich(accounts, g.sources, { fetch: g.fetch, cache: sourceCache, signal: ctl.signal }, (d, t, a) => setProg({ done: d, total: t, label: a.name }), g.at);
+          accounts = r.accounts; errors.push(...r.errors);
         }
       });
     } catch (e) {
@@ -162,13 +167,14 @@ function EnrichModal({ open, onClose }: { open: boolean; onClose: () => void }) 
     // Keep whatever came back, even after a stop.
     const byId = new Map(accounts.map((a) => [a.id, a]));
     update((w) => ({ ...w, accounts: w.accounts.map((a) => byId.get(a.id) ?? a) }));
-    const got = accounts.filter((a) => a.updatedAt).length;
-    note(`Enriched ${got} of ${targets.length} accounts with ${runnable.map((s) => s.label).join(", ")}${errors.length ? ` (${errors.length} lookups failed)` : ""}${ctl.signal.aborted ? " (stopped)" : ""}`);
+    const got = accounts.filter((a, i) => a !== targets[i]).length;
+    const missed = runnable.flatMap((s) => { const l = errors.filter((e) => e.source === s.id); return l.length ? [`${s.label}: ${l.length} failed (${l[0]!.error})`] : []; });
+    note(`New info for ${got} of ${targets.length} from ${runnable.map((s) => s.label).join(", ")}${missed.length ? `. ${missed.join(". ")}` : ""}${ctl.signal.aborted ? " (stopped)" : ""}`);
     if (failed) return;
-    if (ctl.signal.aborted) { toast(`Stopped. ${got} updated.`, "info"); return; }
+    if (ctl.signal.aborted) { toast(`Stopped. New info for ${got}.`, "info"); return; }
     onClose();
-    confetti({ particleCount: 90, spread: 70, origin: { y: 0.3 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"], disableForReducedMotion: true });
-    toast(errors.length ? `Done. ${errors.length} lookups empty or failed.` : "Done. Info updated.", errors.length ? "info" : "ok");
+    if (got) confetti({ particleCount: 90, spread: 70, origin: { y: 0.3 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"], disableForReducedMotion: true });
+    toast([`New info for ${got} of ${targets.length}`, ...missed].join(". "), missed.length ? "info" : "ok");
   };
 
   const stop = () => abort.current?.abort();
@@ -183,29 +189,24 @@ function EnrichModal({ open, onClose }: { open: boolean; onClose: () => void }) 
             <ShimmerButton variant="ghost" size="sm" onClick={stop}>Stop</ShimmerButton>
           </div>
         </div>
-      ) : enabled.length === 0 ? (
-        <div className="space-y-4 text-sm text-zinc-300">
-          <p>No sources on.</p>
-          <ShimmerButton onClick={() => { onClose(); go("settings"); }}>Pick sources</ShimmerButton>
-        </div>
       ) : (
         <div className="space-y-4">
-          <ul className="space-y-2">
-            {enabled.map((s) => (
-              <li key={s.id} className="flex items-start gap-3 rounded-xl border border-line p-3">
-                <span className="text-xl" aria-hidden>{s.emoji}</span>
-                <div className="min-w-0 flex-1 text-sm">
-                  <div className="flex flex-wrap items-center gap-2 font-semibold">{s.label} {!s.browser && <Chip className={bridge ? "border-rind/40 text-rind" : "border-peach/40 text-peach"}>{bridge ? "Helper on" : "Needs helper"}</Chip>}</div>
-                  {!s.browser && !bridge && <HelperCommand className="mt-2 max-w-full overflow-x-auto" />}
-                </div>
+          <ul className="divide-y divide-line rounded-xl border border-line px-3">
+            {SOURCES.map((s) => (
+              <li key={s.id} className="flex items-center gap-3 py-2.5">
+                <span className="text-lg" aria-hidden>{s.emoji}</span>
+                <span className="min-w-0 flex-1 text-sm font-semibold">{s.label}</span>
+                {!can(s) && <Chip className="border-peach/40 text-peach">Needs helper</Chip>}
+                <Switch on={ws.sources.includes(s.id)} label={s.label} onChange={(on) => toggle(s, on)} />
               </li>
             ))}
           </ul>
+          {SOURCES.some((s) => ws.sources.includes(s.id) && !can(s)) && <HelperCommand className="max-w-full overflow-x-auto" />}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-mute tabular-nums">{targetCount ? `${targetCount} with a domain` : "No domains to look up."}</p>
+            <p className="text-xs text-mute tabular-nums">{targets.length ? `${targets.length} with a domain` : "No domains to look up."}</p>
             <div className="ml-auto flex gap-2">
               <ShimmerButton variant="ghost" onClick={onClose}>Cancel</ShimmerButton>
-              <ShimmerButton variant="rind" onClick={run} disabled={!runnable.length || !targetCount}><Radar size={16} /> Run {runnable.length}</ShimmerButton>
+              <ShimmerButton variant="rind" onClick={run} disabled={!runnable.length || !targets.length}><Radar size={16} /> Run {runnable.length}</ShimmerButton>
             </div>
           </div>
         </div>
@@ -228,13 +229,23 @@ function SortTh({ k, label, sort, onSort, className }: { k: SortKey; label: stri
   );
 }
 
+/** Plain names for known columns. Any other column keeps the name you gave it. */
+const NAMES: Record<string, string> = {
+  contact: "Contact", contact_title: "Title", phone: "Phone", linkedin: "LinkedIn", about: "About", trigger: "Why now", careers_page: "Careers", site_hiring: "Hiring", employees: "Employees", industry: "Industry",
+  net_type: "Network type", city: "City", state: "State", asn: "ASN", ix_count: "Exchanges", fac_count: "Data centers", footprint: "Sites", max_port_g: "Fastest port (G)", total_port_g: "All fast ports (G)", new_ports: "New ports", traffic: "Traffic",
+  email_provider: "Email provider", open_roles: "Open jobs", job_board: "Job board", tech: "Tools", news: "News", role_emails: "Shared inboxes", jobs: "Jobs", notes: "Notes", keyword_hits: "Keywords found",
+};
+const FIRST = ["about", "trigger", "contact", "contact_title", "phone", "linkedin", "careers_page", "site_hiring"];
+const rank = (k: string) => { const i = FIRST.indexOf(k); return i < 0 ? FIRST.length : i; };
+const link = (v: unknown) => (typeof v === "string" && /^https?:\/\/\S+$/.test(v) ? v : null);
+
 /** Kept with the company, but not worth a line: an id, and the email, which has its own place in Drafts. */
 const HIDDEN = new Set(["place_id", "email_subject", "email_body"]);
 
 function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
   const { ws, update, note } = useWs();
   const a = s.account;
-  const fields = Object.entries(a.fields).filter(([k, v]) => !k.startsWith("_src_") && !HIDDEN.has(k) && v !== "" && v != null);
+  const fields = Object.entries(a.fields).filter(([k, v]) => !k.startsWith("_src_") && !HIDDEN.has(k) && v !== "" && v != null).sort(([x], [y]) => rank(x) - rank(y));
   const excludedBy = ws.excludes.filter((e) => buildMatcher([e])(a.name, a.domain));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ name: a.name, domain: a.domain ?? "", fields: fields.map(([k, v]) => [k, String(v)] as [string, string]) });
@@ -301,12 +312,13 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
         ) : fields.length > 0 && <>
           <H3>Fields</H3>
           <dl className="mb-5 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-            {fields.map(([k, v]) => <Fragment key={k}><dt className="truncate text-mute">{k}</dt><dd className="min-w-0 truncate" title={String(v)}>{String(v)}{a.fields[`_src_${k}`] ? <span className="ml-1 text-[10px] text-mute">({String(a.fields[`_src_${k}`])})</span> : null}</dd></Fragment>)}
+            {fields.map(([k, v]) => <Fragment key={k}><dt className="truncate text-mute">{NAMES[k] ?? k}</dt><dd className="min-w-0 break-words" title={a.fields[`_src_${k}`] ? `From ${SOURCES.find((x) => x.id === a.fields[`_src_${k}`])?.label ?? a.fields[`_src_${k}`]}` : undefined}>
+              {link(v) ? <a href={link(v)!} target="_blank" rel="noreferrer noopener" className="text-rind hover:underline">{link(v)!.replace(/^https?:\/\/(www\.)?/, "")}</a> : v === true ? "Yes" : v === false ? "No" : String(v)}</dd></Fragment>)}
           </dl>
         </>}
         {Object.entries(a.lists ?? {}).filter(([, l]) => l.length).map(([k, l]) => (
           <div key={k} className="mb-4">
-            <H3>{k} <span className="tabular-nums">{l.length}</span></H3>
+            <H3>{NAMES[k] ?? k} <span className="tabular-nums">{l.length}</span></H3>
             <div className="flex flex-wrap gap-1.5">{l.slice(0, 30).map((x, i) => <Chip key={`${i}-${x}`}>{x}</Chip>)}{l.length > 30 && <Chip>+{l.length - 30}</Chip>}</div>
           </div>
         ))}
@@ -472,7 +484,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
         </Card>
       )}
       <ImportModal prospects={prospects} open={imp} onClose={() => setImp(false)} />
-      <EnrichModal open={enr} onClose={() => setEnr(false)} />
+      <EnrichModal open={enr} onClose={() => setEnr(false)} targets={mine} />
       <AnimatePresence>{selected && <Detail key={selected.account.id} s={selected} onClose={() => setSel(null)} />}</AnimatePresence>
     </div>
   );

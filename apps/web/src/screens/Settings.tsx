@@ -234,7 +234,7 @@ function SourcesSection() {
             <span className="mt-0.5 text-xl leading-none" aria-hidden>{s.emoji}</span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{s.label}
-                {s.browser ? <Chip className="border-rind/30 text-rind">Browser</Chip> : <Chip className="border-peach/30 text-peach">Helper</Chip>}
+                {s.browser || (s.id === "website" && CAN_APOLLO) ? <Chip className="border-rind/30 text-rind">Browser</Chip> : <Chip className="border-peach/30 text-peach">Helper</Chip>}
               </div>
             </div>
             <Switch on={on} onChange={(v) => toggle(s.id, v)} label={s.label} />

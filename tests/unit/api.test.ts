@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:net";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as apollo } from "../../api/apollo";
 import { POST as icon, iconLinks, imageType, isPublic } from "../../api/icon";
+import { POST as site, slim } from "../../api/site";
 import { POST as reset } from "../../api/reset";
 
 const call = (f: (r: Request) => Promise<Response>, body: unknown, h: Record<string, string> = {}) =>
@@ -81,6 +82,16 @@ describe("Apollo relay", () => {
     expect(f).not.toHaveBeenCalled();
     const r = await call(apollo, { details: [{ name: "a" }] }, k);
     expect([r.status, await r.json()]).toEqual([401, { error: "This API key is not valid." }]);
+  });
+});
+
+describe("website reader", () => {
+  it("reads only a few kinds of public page, for the site itself", async () => {
+    for (const b of [{ domain: "localhost" }, { domain: "127.0.0.1" }, { domain: "a.internal" }, { domain: "a.example", path: "admin/users" }, { domain: "a.example", path: "about/../admin" }, { domain: "a.example", path: "about?x=1" }, { domain: "a.example", path: "//evil.example/about:80" }]) expect((await call(site, b)).status, JSON.stringify(b)).toBe(400);
+    expect((await call(site, { domain: "a.example" }, { origin: "https://evil.example" })).status).toBe(403);
+  });
+  it("drops scripts and styles, keeps links and page details", () => {
+    expect(slim(`<div class=x><script>evil()</script><script type="application/ld+json">{"telephone":"1"}</script><style>a{}</style><a href="/about">Ab<b>out</b></a><!-- c --></div>`).trim()).toBe(`<script type="application/ld+json">{"telephone":"1"}</script> <a href="/about">Ab out </a>`);
   });
 });
 

@@ -1,0 +1,28 @@
+import { read, reply, sameSite, tooMany, visitor } from "./_guard.js";
+import { get, HOST, ok } from "./icon.js";
+
+/** Reads one public page of a company's website for Find info: the homepage, robots.txt, or an about, contact or careers page. Nothing is stored or logged. */
+const PATH = /^(robots\.txt|(?=[\w./-]*(about|company|contact|career|job|team|join))[\w./-]{1,120})?$/i;
+
+/** Only what Find info reads: page details, links and text. Scripts, styles and drawings go, which keeps the answer small. */
+export const slim = (html: string) => html
+  .replace(/<!--[\s\S]*?-->/g, " ")
+  .replace(/<(script|style|svg|noscript|template)\b([^>]*)>[\s\S]*?<\/\1\s*>/gi, (all, tag: string, at: string) => (tag.toLowerCase() === "script" && /ld\+json/i.test(at) ? all : " "))
+  .replace(/<(?!\/?(?:a|meta|title|script)\b)[^>]*>/gi, " ")
+  .replace(/\s+/g, " ").slice(0, 150_000);
+
+export async function POST(req: Request): Promise<Response> {
+  if (!sameSite(req)) return reply({ error: "Not allowed" }, 403);
+  const b = await read(req, 1000), d = typeof b?.domain === "string" ? b.domain.toLowerCase() : "", path = typeof b?.path === "string" ? b.path : "";
+  if (!HOST.test(d) || !ok(new URL(`https://${d}/`)) || !PATH.test(path) || path.includes("..")) return reply({ error: "Bad request" }, 400);
+  if (tooMany(`site ${visitor(req)}`, 3000, 3600_000)) return reply({ error: "Too many lookups. Wait an hour." }, 429);
+  const end = Date.now() + 9000;
+  for (const host of d.startsWith("www.") ? [d] : [d, `www.${d}`]) {
+    const r = await get(new URL(`https://${host}/${path}`), 1_500_000, true, end);
+    if (!r) continue;
+    const text = r.body.toString("utf8");
+    if (path === "robots.txt") return reply({ text: /html/i.test(r.type) ? "" : text.slice(0, 100_000) });
+    return reply({ text: /html/i.test(r.type) ? slim(text) : "" });
+  }
+  return reply({ text: null });
+}

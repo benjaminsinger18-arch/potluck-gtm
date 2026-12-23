@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dedupe, getCategory } from "@potluck/core";
 import { DEFAULT_FIT, DISCOVERERS, cleanPhone, cleanSite, discover, findPlaces, findersFor, fitOf, independents, mergeTargets, milesBetween, niceName, splitCircle, targetToAccount, type FindQuery, type Place, type SourceContext, type Target } from "@potluck/sources";
 import { phoneFrom, robotsBlocks, websiteSource } from "../../packages/sources/src/bridge";
+import { enrich, getSource } from "../../packages/sources/src";
 
 const PVD: Place = { label: "Providence, RI", lat: 41.824, lon: -71.4128, city: "Providence", state: "RI", country: "US", big: false };
 const q = (cat: string, miles = 25, place = PVD): FindQuery => ({ category: getCategory(cat)!, place, miles });
@@ -230,5 +231,39 @@ describe("website scan", () => {
     expect(urls).not.toContain("https://acme.com/careers");
     expect(phoneFrom(`{"telephone": "401.555.0199"}`)).toBe("(401) 555-0199");
     expect(phoneFrom("Call 401-555-0100 today")).toBeUndefined();
+  });
+  it("reads what they do, LinkedIn, news and the careers page, following the site's own menu", async () => {
+    const pages: Record<string, string> = {
+      "": `<meta content="Fiber &amp; internet for rural Ohio, since 1998." name="description"><a href="https://www.linkedin.com/company/acme-fiber">in</a>
+        <a href="/company/about-us">About</a><a href="https://jobs.example/acme">Careers</a><a href="/news/ring"><b>Acme lights a new 400G ring in Ohio</b></a><a href="/news/x">More</a>`,
+      "company/about-us": `<a href="tel:4015550123">Call</a>`,
+    };
+    const urls: string[] = [];
+    const f = (async (u: string) => { const p = new URL(u).pathname.slice(1); urls.push(p); return p in pages ? new Response(pages[p]) : new Response("", { status: 404 }); }) as typeof fetch;
+    const r = await websiteSource.run({ id: "a", name: "Acme", domain: "acme.com", fields: {} }, { fetch: f });
+    expect(r.fields).toMatchObject({ about: "Fiber & internet for rural Ohio, since 1998.", linkedin: "https://www.linkedin.com/company/acme-fiber", phone: "(401) 555-0123", careers_page: "https://jobs.example/acme" });
+    expect(r.lists!.news).toEqual(["Acme lights a new 400G ring in Ohio"]);
+    expect(urls).toContain("company/about-us");
+    await expect(websiteSource.run({ id: "a", name: "Acme", domain: "acme.com", fields: {} }, { fetch: (async () => { throw new Error("x"); }) as typeof fetch })).rejects.toThrow("did not answer");
+  });
+});
+
+describe("network footprint", () => {
+  it("asks three times for any number of companies, and names each new port", async () => {
+    const urls: string[] = [];
+    const f = (async (u: string) => {
+      urls.push(u);
+      const data = u.includes("/net?") ? [{ id: 1, website: "https://www.acme.com/x", info_type: "NSP", info_traffic: "", ix_count: 3, fac_count: 2 }]
+        : u.includes("speed__gte") ? [{ net_id: 1, speed: 400000, created: "2020-01-01", name: "SIX" }] : [{ net_id: 1, speed: 100000, created: "2026-11-05T00:00:00Z", name: "DE-CIX Dallas: Main" }];
+      return new Response(JSON.stringify({ data }));
+    }) as typeof fetch;
+    const own = Array.from({ length: 60 }, (_, i) => ({ id: `c${i}`, name: `C${i}`, domain: i ? `c${i}.example` : "acme.com", fields: {} }));
+    const r = await enrich(own, [getSource("peeringdb")!], { fetch: f });
+    expect(urls).toHaveLength(3);
+    expect(urls.join()).not.toMatch(/acme|example/);
+    expect(r.errors).toEqual([]);
+    expect(r.accounts[0]!.fields).toMatchObject({ net_type: "NSP", footprint: 5, max_port_g: 400, new_ports: 1 });
+    expect(r.accounts[0]!.lists!.new_ports).toEqual(["100G at DE-CIX Dallas, Nov 2026"]);
+    expect(r.accounts[1]).toBe(own[1]); // nothing found: untouched, so it isn't counted as new info
   });
 });

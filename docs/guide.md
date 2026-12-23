@@ -243,7 +243,7 @@ Your own companies.
 
 ## Free data sources (Find info)
 
-Turn sources on in **Settings → Data sources**. The table below says exactly what each one sends, and to whom. Then press **Find info** on the Companies screen (or ⌘K → Find info). Results are cached, encrypted, for 24 hours.
+Press **Find info** on Companies or Prospects (or ⌘K → Find info), switch on the sources you want, and press **Run**. It looks up the companies on that screen only. The message at the end says how many got something new, and why a source failed. The table below says exactly what each one sends, and to whom. Results are cached, encrypted, for 24 hours.
 
 | Source | What you get | What it sends, and where | Runs in |
 |:---|:---|:---|:---|
@@ -252,9 +252,9 @@ Turn sources on in **Settings → Data sources**. The table below says exactly w
 | GitHub activity | Public repos, languages, recent activity | A guessed org name, to the public GitHub API (60 lookups an hour) | Browser |
 | Hacker News mentions | Launches and mentions | The company domain, to the public HN Algolia search API | Browser |
 | Wikidata company facts | Industry, HQ, size, parent company | The company domain, to the public Wikidata SPARQL endpoint | Browser |
-| PeeringDB network footprint | Networks, exchange points, facilities | The company domain, to the public PeeringDB API | Browser |
+| PeeringDB network footprint | Network type, exchanges, data centers, fast ports, and each new port with its place and month | Only a request for PeeringDB's public lists; your companies are matched in your browser | Browser |
 | New subdomains (certificates) | New subdomains, often a sign of a launch | The company domain, to crt.sh (can be slow) | Browser |
-| Website scan | Phone, role inboxes and keywords from the company's own site, unless its `robots.txt` says no | Plain GET requests to the company's own website, from your computer | Helper app |
+| Website scan | What they do, phone, LinkedIn page, careers page, news and shared inboxes, from the company's own site unless its `robots.txt` says no | The company's web address, to Potluck's server, which reads the pages and keeps nothing. With `npx potluck-gtm serve`, your computer reads them instead | Browser, or helper app |
 | SEC EDGAR | Facts on US public companies | One request to data.sec.gov, after matching the name locally against SEC's ticker list | Helper app |
 
 ![Settings: Data sources](img/settings-data-sources.png)

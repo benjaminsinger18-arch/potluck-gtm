@@ -1,4 +1,5 @@
-import type { Source } from "./types";
+import type { Source, SourceContext } from "./types";
+import { NETWORK_HOSTS, footprintOf, loadFootprint, type Footprint } from "./discover/networks";
 import { cachedJson, slugGuesses } from "./types";
 
 type GhOrg = { public_repos?: number; blog?: string; login: string };
@@ -92,38 +93,22 @@ export const wikidataSource: Source = {
   },
 };
 
-type Pdb = { data: { name: string; info_type: string; info_traffic: string; ix_count: number; fac_count: number; website: string; netixlan_set: { speed: number; created: string; operational: boolean }[] }[] };
+const footprints = new WeakMap<SourceContext, Promise<Footprint>>();
 
 export const peeringdbSource: Source = {
   id: "peeringdb",
   label: "PeeringDB network footprint",
   emoji: "🛰️",
   blurb: "Network type, exchange/facility footprint, port speeds and new ports. For selling to ISPs, carriers, hosting and content networks.",
-  sends: "The company domain, to the public PeeringDB API.",
-  hosts: ["www.peeringdb.com"],
+  sends: "Only a request for PeeringDB's public lists. Your companies are matched in your browser.",
+  hosts: NETWORK_HOSTS,
   browser: true,
   async run(a, ctx) {
     if (!a.domain) return {};
-    const j = (await cachedJson(ctx, `https://www.peeringdb.com/api/net?website__contains=${encodeURIComponent(a.domain)}&depth=2&fields=name,info_type,info_traffic,ix_count,fac_count,website,netixlan_set`, { headers: { accept: "application/json" } })) as Pdb | null;
-    const nets = j?.data ?? [];
-    if (!nets.length) return {};
-    const ports = nets.flatMap((n) => n.netixlan_set ?? []).filter((p) => p.operational !== false);
-    const cutoff = Date.now() - 180 * 864e5;
-    const maxPort = Math.max(0, ...ports.map((p) => p.speed)) / 1000;
-    const main = [...nets].sort((x, y) => y.ix_count + y.fac_count - (x.ix_count + x.fac_count))[0]!;
-    return {
-      fields: {
-        net_type: main.info_type || "",
-        traffic: main.info_traffic || "",
-        ix_count: main.ix_count, fac_count: main.fac_count,
-        footprint: main.ix_count + main.fac_count,
-        max_port_g: maxPort,
-        new_ports: ports.filter((p) => Date.parse(p.created) > cutoff).length,
-        networks: nets.length,
-      },
-      lists: { port_speeds: [...new Set(ports.map((p) => `${p.speed / 1000}G`))].sort() },
-      notes: ["PeeringDB contacts are NOC staff: never use them for marketing."],
-    };
+    // One load per run, shared by every company in it.
+    let f = footprints.get(ctx);
+    if (!f) { f = loadFootprint(ctx); footprints.set(ctx, f); }
+    return footprintOf(await f, a.domain) ?? {};
   },
 };
 
