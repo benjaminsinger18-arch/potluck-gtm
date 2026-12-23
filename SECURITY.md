@@ -12,7 +12,7 @@ Only the latest release of `potluck-gtm` on npm and the current website are supp
 
 ## How Potluck protects your data
 
-- **No backend.** The website is static files. No account, no server database, no analytics.
+- **Almost no backend.** The website is static files: no account, no database, no analytics. The hosted site has two optional server functions (password reset emails, Apollo lookups with your own key). They store nothing.
 - **Encrypted vault.** Everything you enter is stored in your browser, encrypted with a key derived from your password. There is no reset: a lost password means the data is gone.
 - **Two network guards.** The build ships a strict Content-Security-Policy whose `connect-src` lists only the known data sources and AI providers. On top of that, the app blocks any request to a host you have not turned on, and logs every attempt in the Activity log.
 - **Privacy shield.** Personal data is pseudonymized before it is sent to a cloud AI.

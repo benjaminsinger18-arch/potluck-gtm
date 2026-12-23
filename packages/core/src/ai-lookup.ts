@@ -1,4 +1,4 @@
-import { hostOf, norm, validDomain } from "./match";
+import { buildMatcher, hostOf, norm, rootDomain, validDomain } from "./match";
 import { stateByCode, stateByName } from "./regions";
 import type { Account, FieldValue } from "./types";
 
@@ -62,4 +62,24 @@ export function applyLookup(batch: Account[], answer: unknown, today: string): {
     return { ...a, ...(domain ? { domain } : {}), fields, updatedAt: new Date().toISOString() };
   });
   return { accounts, found };
+}
+
+/** Set once Apollo was asked about a company, so credits aren't used on it twice. */
+export const APOLLO_ASKED = "_src_apollo";
+export const apolloDetails = (batch: Account[]) => batch.map((a) => ({ name: a.name, ...(a.domain ? { domain: a.domain } : {}) }));
+
+/** Fills blanks from Apollo's answer. A result counts only when its website or name fits the company. */
+export function applyApollo(batch: Account[], orgs: unknown[], today: string): { accounts: Account[]; found: number } {
+  const left = orgs.filter((o): o is Record<string, unknown> => !!o && typeof o === "object");
+  const rows = batch.flatMap((a, i) => {
+    const same = buildMatcher([{ name: a.name, domain: a.domain }]);
+    const site = (o: Record<string, unknown>) => (typeof o.primary_domain === "string" ? o.primary_domain : "");
+    const at = [(o: Record<string, unknown>) => !!a.domain && rootDomain(site(o)) === rootDomain(a.domain), (o: Record<string, unknown>) => norm(String(o.name ?? "")) === norm(a.name), (o: Record<string, unknown>) => !a.domain && !!same(String(o.name ?? ""))]
+      .map((f) => left.findIndex(f)).find((x) => x >= 0);
+    if (at === undefined) return [];
+    const o = left.splice(at, 1)[0]!;
+    return [{ n: i + 1, website: site(o), employees: o.estimated_num_employees, industry: o.industry, city: o.city, state: o.state }];
+  });
+  const r = applyLookup(batch, rows, today) ?? { accounts: batch, found: 0 };
+  return { found: r.found, accounts: r.accounts.map((a) => ({ ...a, fields: { ...a.fields, [APOLLO_ASKED]: today } })) };
 }

@@ -10,6 +10,8 @@ import { useWs } from "@/lib/store";
 import { today } from "@/lib/utils";
 import { sourceCache } from "@/lib/vault";
 import { Card, Textarea } from "@/components/ui";
+import { Apollo } from "@/components/Apollo";
+import { CAN_APOLLO } from "@/lib/meta";
 import { ChatApps } from "@/components/ChatApps";
 import { TurnOn } from "@/components/TurnOn";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
@@ -97,7 +99,7 @@ export function LookUp() {
     <Card className="mb-6 space-y-3">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
         <h2 className="font-display font-bold">Look up companies</h2>
-        <span className="text-xs text-mute tabular-nums">{todo.length} to go</span>
+        <div className="flex items-center gap-3"><span className="text-xs text-mute tabular-nums">{todo.length} to go</span>{CAN_APOLLO && !busy && <Apollo todo={todo} merge={merge} />}</div>
       </div>
       {(infra || searches) && (busy
         ? <div className="flex items-center gap-3"><ShimmerButton variant="ghost" onClick={() => run.current?.abort()}>Stop</ShimmerButton><span className="inline-flex items-center gap-2 text-sm text-mute tabular-nums" aria-live="polite"><RefreshCw size={14} className="animate-spin" /> {busy}</span></div>

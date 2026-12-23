@@ -26,6 +26,8 @@ export interface Workspace {
   snapshots: { at: string; accounts: Account[] }[];
   events: SignalEvent[];
   ai: ProviderConfig;
+  /** The user's own Apollo key. */
+  apolloKey?: string;
   sources: string[];
   /** Find sources turned on (finder ids), plus "market" for the Market screen. */
   finders: string[];

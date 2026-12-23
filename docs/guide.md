@@ -26,7 +26,7 @@ Everything Potluck does and how it works. For a two-minute overview, open the ap
 
 ## About
 
-**Potluck helps anyone who reaches out to organizations decide who to contact, when, and what to say.** It's free, open source and private: no account, no server, nothing sent unless you turn it on.
+**Potluck helps anyone who reaches out to organizations decide who to contact, when, and what to say.** It's free, open source and private: no account, nothing sent unless you turn it on.
 
 ![Landing page](img/gate.png)
 
@@ -53,7 +53,7 @@ It also has industry packs for telecom, manufacturing, healthcare, life sciences
 
 ### What it doesn't do
 
-Potluck never sends email or posts anything, and it has no server or account. Your data stays in your browser, encrypted.
+Potluck never emails your prospects or posts anything, and there is no account. Your data stays in your browser, encrypted. (The hosted site can send you a password reset code, if you turn that on.)
 
 ## Getting started
 
@@ -85,7 +85,11 @@ The website and the local app keep **separate vaults**, because a browser stores
 The first screen asks you to set a password. It creates an encrypted vault in this browser.
 
 - **Encryption:** AES-GCM-256. The key comes from your password through PBKDF2 with 600,000 rounds. The key stays in memory only while the vault is unlocked.
-- **The password can't be recovered.** No one can reset it, because no one else ever has it. Write it down.
+- **Reset by email** (hosted site, optional): add an email when you set your password, or later in Settings → Privacy. "Forgot it?" on the lock screen then emails you a code, and the code lets you set a new password. Your data stays.
+  - It works only in the browser where your data is. The code opens nothing on its own: the other half of the key never leaves your browser.
+  - Anyone who can use both your browser and your email can get in.
+  - Clearing the browser's data deletes your companies too. A backup is the only way to get those back.
+- **Without a reset email, the password can't be recovered.** Write it down.
 - **Auto-lock:** the vault locks itself after a set number of idle minutes (Settings → Privacy). Press **Lock** in the top bar to lock it now.
 - **Start over:** on the lock screen, "Forgot it?", type `delete`, then **Delete everything** deletes the vault from this browser. Nothing can bring it back.
 - **One tab at a time:** opening the vault in a new tab closes it in the old one ("Open in another tab"). **Use here** takes it back after your password.
@@ -261,7 +265,9 @@ Rules can only score what Potluck knows. A list with just names scores 0, so loo
 
 With a free [Groq](#ai-providers) key, **Look up** does all of it in one press, three companies at a time. It stops when the free daily limit is used up and picks up there next time.
 
-**What is sent:** company name, website and place. Not contacts, money or anything else from your file. The chat app handles it under its own terms.
+**Apollo** (hosted site only): press **Apollo**, paste your own API key and pick how many companies. Apollo takes 1 credit for each company it finds, from your account; the button shows the most it can use. Potluck never asks Apollo about the same company twice. Apollo doesn't answer browsers, so your key and the company names and websites pass through Potluck's server, which doesn't store or log them. The key is kept encrypted in your browser.
+
+**What is sent to a chat app:** company name, website and place. Not contacts, money or anything else from your file. The chat app handles it under its own terms.
 
 AI answers can be wrong. Potluck fills blanks only, never changes what you entered, and keeps the page the AI used under **source**. Check it before you rely on it.
 
@@ -582,7 +588,9 @@ From the command line, `potluck weekly accounts.csv` does steps 1 to 3 in one go
 
 ## Security model
 
-- **No backend.** The website is static files. There's no account, database or analytics.
+- **Almost no backend.** The website is static files, with no account, database or analytics. The hosted site has two small server functions, used only if you use the feature:
+  - *Reset emails:* seals your email address and reset code into a token kept in your browser, and sends the code when you ask. It stores nothing.
+  - *Apollo:* passes a lookup on with your own key. It stores and logs nothing.
 - **Content-Security-Policy** allows connections only to the hosts of the sources and AI provider you turned on. No third-party scripts or fonts; everything is bundled.
 - **Activity log** records every attempt to reach the network, allowed or blocked.
 - **Privacy shield** pseudonymizes personal data before it reaches a cloud AI.

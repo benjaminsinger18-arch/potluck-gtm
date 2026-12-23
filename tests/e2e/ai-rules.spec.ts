@@ -145,3 +145,35 @@ test("look up with a connected AI: every company in one press, keeps what it got
   await page.goto("/#/accounts");
   await expect(page.getByText("p1.example").first()).toBeVisible();
 });
+
+test("Apollo: shows the credits, bad key keeps nothing, never asks twice", async ({ page }) => {
+  await start(page);
+  await page.goto("/#/accounts");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByLabel("CSV text").fill("company\n" + Array.from({ length: 14 }, (_, i) => `Firm Number${i}`).join("\n"));
+  await page.getByRole("button", { name: "Add 14" }).click();
+  const calls: { details: { name: string }[] }[] = [];
+  let bad = true;
+  await page.route("**/api/apollo", (r) => {
+    calls.push(r.request().postDataJSON());
+    if (bad) return r.fulfill({ status: 401, contentType: "application/json", body: '{"error":"This API key is not valid."}' });
+    return r.fulfill({ contentType: "application/json", body: JSON.stringify({ organizations: [{ name: "Firm Number0", primary_domain: "n0.example", estimated_num_employees: 60, industry: "software" }] }) });
+  });
+  await page.goto("/#/scoring");
+  await page.getByRole("button", { name: "Apollo" }).click();
+  const d = page.getByRole("dialog", { name: "Apollo" });
+  await expect(d).toContainText("Up to 10 credits");
+  expect(calls).toHaveLength(0);
+  await d.getByLabel(/API key/).fill("key_test_not_real");
+  await d.getByRole("button", { name: "Look up 10" }).click();
+  await expect(d.getByRole("alert")).toHaveText("This API key is not valid.");
+  await page.screenshot({ path: "qa-out/apollo.png" });
+  bad = false;
+  await d.getByRole("button", { name: "Look up 10" }).click();
+  await expect(d).toHaveCount(0);
+  await expect(page.getByText("13 to go")).toBeVisible();
+  await page.getByRole("button", { name: "Apollo" }).click();
+  await expect(d).toContainText("Up to 4 credits"); // the ten asked before are left out
+  expect(calls[1]!.details).toHaveLength(10);
+  expect(Object.keys(calls[1]!.details[0]!)).toEqual(["name"]);
+});

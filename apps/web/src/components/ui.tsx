@@ -1,5 +1,6 @@
 import { animate, AnimatePresence, motion, useInView, useMotionValue, useTransform } from "motion/react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes, type ButtonHTMLAttributes, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { Info, X } from "lucide-react";
 import { docUrl, type DocId } from "@/lib/meta";
 import { cn } from "@/lib/utils";
@@ -251,7 +252,8 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useFocusTrap(open, box, onClose);
-  return (
+  // On the body: inside a glass card, "fixed" would mean fixed to the card.
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -268,7 +270,8 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 

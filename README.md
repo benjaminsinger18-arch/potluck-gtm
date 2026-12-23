@@ -41,7 +41,7 @@ Plus packs for 13 industries you might sell to. More in the [guide's About secti
 ![Draft studio](docs/img/drafts-letter.png)
 
 ## Privacy
-- No server, no account, no tracking. Everything is stored in your browser, encrypted with AES-GCM-256 (PBKDF2, 600k iterations).
+- No account, no tracking, no database. Everything is stored in your browser, encrypted with AES-GCM-256 (PBKDF2, 600k iterations).
 - Nothing leaves the device until you turn on a data source or an AI provider. An egress monitor lists every request; anything not allowed is blocked.
 - PII shield swaps emails, phones and names for tokens before text reaches a cloud AI.
 - Found a security problem? See [SECURITY.md](SECURITY.md).

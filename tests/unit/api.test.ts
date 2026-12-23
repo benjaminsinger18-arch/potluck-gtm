@@ -1,0 +1,84 @@
+import { createServer, type Server } from "node:net";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { POST as apollo } from "../../api/apollo";
+import { POST as reset } from "../../api/reset";
+
+const call = (f: (r: Request) => Promise<Response>, body: unknown, h: Record<string, string> = {}) =>
+  f(new Request("https://p.example/api/x", { method: "POST", headers: { origin: "https://p.example", "x-forwarded-host": "p.example", "x-real-ip": "1.1.1.1", ...h }, body: JSON.stringify(body) }));
+
+/** A mail server that keeps what it is sent. */
+const mails: string[] = [];
+let smtp: Server;
+beforeAll(async () => {
+  smtp = createServer((s) => {
+    let data = false, buf = "";
+    s.write("220 test\r\n");
+    s.on("data", (d) => {
+      buf += d.toString();
+      if (data) { if (buf.includes("\r\n.\r\n")) { mails.push(buf); buf = ""; data = false; s.write("250 ok\r\n"); } return; }
+      for (let i; (i = buf.indexOf("\r\n")) >= 0;) {
+        const l = buf.slice(0, i).toUpperCase(); buf = buf.slice(i + 2);
+        if (l.startsWith("EHLO")) s.write("250-test\r\n250 AUTH PLAIN\r\n");
+        else if (l.startsWith("AUTH")) s.write("235 ok\r\n");
+        else if (l === "DATA") { data = true; s.write("354 go\r\n"); }
+        else if (l === "QUIT") s.end("221 bye\r\n");
+        else s.write("250 ok\r\n");
+      }
+    });
+    s.on("error", () => {});
+  });
+  await new Promise<void>((ok) => smtp.listen(0, "127.0.0.1", ok));
+  Object.assign(process.env, { RESET_KEY: "k".repeat(64), SMTP_USER: "potluck@mail.example", SMTP_PASS: "x", SMTP_HOST: "127.0.0.1", SMTP_PORT: String((smtp.address() as { port: number }).port), SMTP_PLAIN: "1" });
+});
+afterAll(() => smtp.close());
+afterEach(() => { vi.unstubAllGlobals(); });
+
+const CODE = "ABCDEFGHIJKLMN23";
+
+describe("reset emails", () => {
+  it("seals the address, then emails the code to it and nobody else", async () => {
+    const on = await call(reset, { op: "on", email: " pat@mail.example ", code: CODE }), { token } = await on.json() as { token: string };
+    expect(on.status).toBe(200);
+    expect(Buffer.from(token, "base64url").toString("latin1")).not.toMatch(/pat@|ABCDEFG/);
+    expect((await call(reset, { op: "send", token, email: "evil@x.example" })).status).toBe(200);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatch(/To: pat@mail\.example/);
+    expect(mails[0]).toContain("ABCD-EFGH-IJKL-MN23");
+    expect(mails[0]).not.toContain("evil");
+    for (let i = 0; i < 2; i++) expect((await call(reset, { op: "send", token }, { "x-real-ip": `2.2.2.${i}` })).status).toBe(200);
+    expect((await call(reset, { op: "send", token }, { "x-real-ip": "3.3.3.3" })).status).toBe(429); // 3 an hour per address
+    expect(mails).toHaveLength(3);
+  });
+
+  it("refuses other sites, forged tokens, odd input, and header tricks", async () => {
+    expect((await call(reset, { op: "on", email: "a@b.example", code: CODE }, { origin: "https://evil.example" })).status).toBe(403);
+    for (const b of [{ op: "send", token: "AAAA" }, { op: "send", token: "A".repeat(200) }, { op: "send" }, { op: "on", email: "a@b", code: CODE }, { op: "on", email: "a@b.example\r\nBcc: c@d.example", code: CODE }, { op: "on", email: "a@b.example,c@d.example", code: CODE }, { op: "on", email: "a@b.example", code: "buy now https://x" }, {}, [], null])
+      expect((await call(reset, b)).status, JSON.stringify(b)).toBe(400);
+    expect(mails).toHaveLength(3);
+  });
+});
+
+describe("Apollo relay", () => {
+  it("passes the user's key on, trims the answer, hides the rest", async () => {
+    const f = vi.fn(async (_u: string, _i: RequestInit) => new Response(JSON.stringify({ organizations: [{ name: "A", primary_domain: "a.example", estimated_num_employees: 5, phone: "555", account: { owner_id: 1 } }, null] })));
+    vi.stubGlobal("fetch", f);
+    const r = await call(apollo, { details: [{ name: "A", secret: "no" }, { domain: "b.example" }] }, { "x-apollo-key": "key_1234567890" });
+    expect(f.mock.calls[0]![0]).toBe("https://api.apollo.io/api/v1/organizations/bulk_enrich");
+    expect(JSON.parse(String(f.mock.calls[0]![1].body))).toEqual({ details: [{ name: "A" }, { domain: "b.example" }] });
+    expect(new Headers(f.mock.calls[0]![1].headers).get("x-api-key")).toBe("key_1234567890");
+    const t = await r.text();
+    expect(JSON.parse(t).organizations).toHaveLength(2);
+    expect(t).not.toMatch(/555|owner_id/);
+  });
+
+  it("never calls Apollo for bad input, and passes its errors back", async () => {
+    const f = vi.fn(async () => new Response('{"error_details":{"message":"This API key is not valid."}}', { status: 401 }));
+    vi.stubGlobal("fetch", f);
+    const k = { "x-apollo-key": "key_1234567890" };
+    for (const [b, h] of [[{ details: [] }, k], [{ details: [{}] }, k], [{ details: Array(11).fill({ name: "a" }) }, k], [{ details: [{ name: "a" }] }, {}]] as const) expect((await call(apollo, b, h)).status).toBe(400);
+    expect((await call(apollo, { details: [{ name: "a" }] }, { ...k, origin: "https://evil.example" })).status).toBe(403);
+    expect(f).not.toHaveBeenCalled();
+    const r = await call(apollo, { details: [{ name: "a" }] }, k);
+    expect([r.status, await r.json()]).toEqual([401, { error: "This API key is not valid." }]);
+  });
+});

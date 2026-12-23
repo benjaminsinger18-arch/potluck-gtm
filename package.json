@@ -14,7 +14,7 @@
     "dev": "npm run dev -w apps/web",
     "build": "npm run build -w @potluck/web && npm run build -w potluck-gtm",
     "test": "vitest run",
-    "typecheck": "tsc -p packages/core && tsc -p packages/ai && tsc -p packages/sources && npm run typecheck -w apps/web && npm run typecheck -w potluck-gtm",
+    "typecheck": "tsc -p packages/core && tsc -p packages/ai && tsc -p packages/sources && tsc -p api && npm run typecheck -w apps/web && npm run typecheck -w potluck-gtm",
     "e2e": "playwright test",
     "shots": "playwright test -c playwright.docs.config.ts shots",
     "videos": "playwright test -c playwright.docs.config.ts videos",
@@ -24,6 +24,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
     "@types/pngjs": "^6.0.5",
     "esbuild": "^0.28.2",
     "gifenc": "^1.0.3",
@@ -31,5 +32,8 @@
     "typescript": "^7.0.2",
     "vitest": "^5",
     "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "nodemailer": "^11.1.0"
   }
 }

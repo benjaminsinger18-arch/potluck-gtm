@@ -17,7 +17,7 @@ function csp(): Plugin {
 export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss(), csp()],
-  define: { __RESET__: JSON.stringify(process.env.POTLUCK_RESET === "1" || !!(process.env.VERCEL && process.env.RESET_KEY && process.env.SMTP_USER)) },
+  define: { __RELAY__: JSON.stringify(process.env.POTLUCK_RELAY === "1" || !!process.env.VERCEL), __RESET__: JSON.stringify(process.env.POTLUCK_RESET === "1" || !!(process.env.VERCEL && process.env.RESET_KEY && process.env.SMTP_USER)) },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   build: { sourcemap: false, chunkSizeWarningLimit: 1500 },
 });
