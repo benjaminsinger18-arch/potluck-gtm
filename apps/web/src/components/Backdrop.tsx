@@ -1,26 +1,5 @@
-import { useEffect } from "react";
-
-/**
- * Slow emerald, gold and sky light behind every screen: glass needs colour behind it.
- * Also tells the panel under the pointer where the pointer is, so its light can follow (index.css).
- */
+/** Slow emerald, gold and sky light behind every screen: glass needs colour behind it. */
 export function Backdrop() {
-  useEffect(() => {
-    let frame = 0;
-    const move = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" || frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        const el = e.target instanceof Element ? e.target.closest<HTMLElement>(".glass") : null;
-        if (!el) return;
-        const r = el.getBoundingClientRect();
-        el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-        el.style.setProperty("--my", `${e.clientY - r.top}px`);
-      });
-    };
-    window.addEventListener("pointermove", move, { passive: true });
-    return () => { window.removeEventListener("pointermove", move); cancelAnimationFrame(frame); };
-  }, []);
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden dark:opacity-45">
       <div className="blob -top-[42vh] -left-[25vw] h-[110vh] w-[85vw] bg-[radial-gradient(closest-side,rgb(47_168_106/0.42),rgb(47_168_106/0.30)_25%,rgb(47_168_106/0.13)_52%,rgb(47_168_106/0.03)_78%,transparent)] [--dx:10vw] [--dy:8vh] [--t:26s]" />

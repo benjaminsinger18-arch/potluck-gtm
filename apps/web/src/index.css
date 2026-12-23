@@ -83,12 +83,6 @@ body { @apply bg-ink text-zinc-100 font-sans antialiased; font-feature-settings:
   }
 }
 
-/* Light follows the pointer across a panel and its rim (after 21st.dev "Glass Card", educalvolpz). Backdrop.tsx sets --mx and --my. */
-.glass::before, .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s; }
-.glass::before { z-index: -1; background: radial-gradient(22rem circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--lime) 30%, transparent), transparent 70%); }
-.glass::after { padding: 1.5px; background: radial-gradient(14rem circle at var(--mx, 50%) var(--my, 0%), var(--rind), var(--lime) 45%, transparent 75%); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-@media (hover: hover) { .glass:hover::before, .glass:hover::after { opacity: 1; } }
-
 /* The light behind everything. Plain gradients, so the glass engine can read them. */
 .blob { position: absolute; border-radius: 9999px; will-change: transform; animation: drift var(--t, 30s) ease-in-out infinite alternate; }
 @keyframes drift { from { transform: translate3d(0, 0, 0) scale(1) } to { transform: translate3d(var(--dx, 8vw), var(--dy, 6vh), 0) scale(1.18) } }
