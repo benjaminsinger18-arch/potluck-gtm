@@ -221,6 +221,8 @@ Federal contractors, Health providers and Nonprofits search the town only, whate
 
 **Special columns.** These are read as lists, split on `;` or `|`: `jobs`, `tech`, `mentions`, `repos`, `subdomains`, `notes`. Example: `tech` = `HubSpot;Slack;AWS`.
 
+**Icons** (hosted site) shows each company's own icon, read from its website through Potluck's server. Companies without a website, or whose site gives none, keep their letters. Turn it off in Settings → Data sources.
+
 **The table** shows each account's tier, score and the top reasons. Click **Group**, **Company** or **Score** to sort; click again to reverse, a third time to go back to the default order. Click a row to see every rule that matched, with its points, and the lookalike percentile if you've used [Similar](#similar).
 
 **Edit or delete one company:** open it, then **Edit** (name, domain and fields; Save) or **Delete** (click twice). **Exclude** keeps it but never drafts it.
@@ -590,9 +592,10 @@ From the command line, `potluck weekly accounts.csv` does steps 1 to 3 in one go
 
 ## Security model
 
-- **Almost no backend.** The website is static files, with no account, database or analytics. The hosted site has two small server functions, used only if you use the feature:
+- **Almost no backend.** The website is static files, with no account, database or analytics. The hosted site has three small server functions, used only if you use the feature:
   - *Reset emails:* seals your email address and reset code into a token kept in your browser, and sends the code when you ask. It stores nothing.
   - *Apollo:* passes a lookup on with your own key. It stores and logs nothing.
+  - *Company icons:* reads an icon from a company's own website. No logo service is asked. It stores and logs nothing.
 - **Content-Security-Policy** allows connections only to the hosts of the sources and AI provider you turned on. No third-party scripts or fonts; everything is bundled.
 - **Activity log** records every attempt to reach the network, allowed or blocked.
 - **Privacy shield** pseudonymizes personal data before it reaches a cloud AI.

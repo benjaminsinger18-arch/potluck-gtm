@@ -49,7 +49,7 @@ for (const p of PROVIDERS.filter((x) => x.label !== "OpenRouter")) {
     await freshVault(page);
     await settings(page, "AI");
     await pickProvider(page, p.label);
-    await page.getByLabel("API key").fill("sk-fake-123");
+    await page.getByLabel("API key").fill("gsk_fake-123");
     await expect(page.getByRole("alert")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText("Not connected")).toBeVisible();
     expect(g.outside.length).toBeGreaterThan(0);
@@ -64,7 +64,7 @@ test("AI OpenRouter: fake key must not show Connected", async ({ page, baseURL }
   await freshVault(page);
   await settings(page, "AI");
   await pickProvider(page, "OpenRouter");
-  await page.getByLabel("API key").fill("sk-fake-123");
+  await page.getByLabel("API key").fill("gsk_fake-123");
   await expect(page.getByRole("alert")).toHaveText("Invalid key", { timeout: 20_000 });
   await page.screenshot({ path: `${SHOT}/openrouter-fake-key-connected.png` });
   expect(g.outside.length).toBeGreaterThan(0);
@@ -80,7 +80,7 @@ test("AI: fake-key errors are plain text (no raw JSON / request ids)", async ({ 
   const bad: string[] = [];
   for (const p of PROVIDERS.filter((x) => x.label !== "OpenRouter")) {
     await pickProvider(page, p.label);
-    await page.getByLabel("API key").fill("sk-fake-123");
+    await page.getByLabel("API key").fill("gsk_fake-123");
     const a = page.getByRole("alert");
     await expect(a).toBeVisible({ timeout: 20_000 });
     const t = await a.innerText();
@@ -132,8 +132,8 @@ test("AI: empty, spaces-only and short keys keep Test & save disabled and send n
   await page.waitForTimeout(1500);
   expect(g.outside).toEqual([]);
   // spaces are trimmed off a pasted key
-  await page.getByLabel("API key").fill("   sk-fake-123   ");
-  await expect(page.getByLabel("API key")).toHaveValue("sk-fake-123");
+  await page.getByLabel("API key").fill("   gsk_fake-123   ");
+  await expect(page.getByLabel("API key")).toHaveValue("gsk_fake-123");
 });
 
 test("AI: 5,000-char key error stays inside the screen", async ({ page }) => {
@@ -154,7 +154,7 @@ test("AI: quotes in a key are sent as-is, newline is stripped by the input", asy
   await freshVault(page);
   await settings(page, "AI");
   await pickProvider(page, "Groq");
-  await page.getByLabel("API key").fill('sk-"fake"\'quote-xyz');
+  await page.getByLabel("API key").fill('gsk_"fake"\'quote-xyz');
   await expect(page.getByRole("alert")).toHaveText("Invalid key", { timeout: 20_000 });
 });
 
@@ -250,7 +250,7 @@ test("Privacy: activity log records what left, counter + clear work", async ({ p
   await freshVault(page);
   await settings(page, "AI");
   await pickProvider(page, "Groq");
-  await page.getByLabel("API key").fill("sk-fake-123");
+  await page.getByLabel("API key").fill("gsk_fake-123");
   await expect(page.getByRole("alert")).toBeVisible({ timeout: 20_000 });
   await settings(page, "Privacy");
   const log = page.getByRole("list", { name: "Network requests" });
@@ -545,7 +545,7 @@ test.describe("Phone 390x844", () => {
     // AI with an error + long key
     await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "AI", exact: true }).click();
     await pickProvider(page, "Mistral");
-    await page.getByLabel("API key").fill("sk-fake-123");
+    await page.getByLabel("API key").fill("gsk_fake-123");
     await expect(page.getByRole("alert")).toBeVisible({ timeout: 20_000 });
     await page.screenshot({ path: `${SHOT}/phone-settings-ai-error.png`, fullPage: true });
     await check("settings-AI-error");

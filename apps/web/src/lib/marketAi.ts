@@ -1,10 +1,15 @@
-import { readJson } from "@potluck/ai";
+import { PRESETS, readJson } from "@potluck/ai";
 import { CATEGORIES, getCategory, type Category } from "@potluck/core";
 import type { Workspace } from "./workspace";
 import { runPrompt } from "./ai";
 
-/** True when prompts can run here (not "none" and not copy-paste). */
-export const aiReady = (ws: Workspace) => !["none", "copy"].includes(ws.ai.kind);
+/** False for a missing key, or one that can't belong to this provider. */
+export const keyOk = (ai: Workspace["ai"]) => {
+  const p = PRESETS.find((x) => x.kind === ai.kind), k = ai.apiKey ?? "";
+  return !p?.needsKey || (k.length > 10 && k.startsWith(p.keyStart ?? ""));
+};
+/** True when prompts can run here: not "none", not copy-paste, and with a usable key. */
+export const aiReady = (ws: Workspace) => !["none", "copy"].includes(ws.ai.kind) && keyOk(ws.ai);
 
 /** Maps an unusual description to business types Find knows. Only known ids come back. */
 export async function aiCategories(ws: Workspace, text: string): Promise<Category[]> {

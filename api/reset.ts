@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from "node:crypto";
 import nodemailer from "nodemailer";
 import { read, reply, sameSite, tooMany, visitor } from "./_guard.js";
 
@@ -9,8 +9,11 @@ import { read, reply, sameSite, tooMany, visitor } from "./_guard.js";
  * The code is useless without the other half of the key, which never leaves the user's browser.
  */
 const HOUR = 3600_000;
-const key = () => createHash("sha256").update(process.env.RESET_KEY!).digest();
-const ready = () => !!(process.env.RESET_KEY && process.env.SMTP_USER && process.env.SMTP_PASS);
+/** Seals the tokens. Without a RESET_KEY it comes from the mailbox password, so changing that password ends saved resets. */
+const key = () => process.env.RESET_KEY ? createHash("sha256").update(process.env.RESET_KEY).digest() : Buffer.from(hkdfSync("sha256", pass(), "potluck", "reset token", 32));
+/** Google shows app passwords in groups of four; the spaces aren't part of it. */
+const pass = () => (process.env.SMTP_PASS ?? "").replace(/\s/g, "");
+const ready = () => !!(process.env.SMTP_USER && pass());
 
 export function sealToken(x: { e: string; c: string }): string {
   const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key(), iv);
@@ -45,7 +48,7 @@ export async function POST(req: Request): Promise<Response> {
       const port = Number(process.env.SMTP_PORT ?? 465);
       await nodemailer.createTransport({
         host: process.env.SMTP_HOST ?? "smtp.gmail.com", port, secure: port === 465, requireTLS: port !== 465 && process.env.SMTP_PLAIN !== "1",
-        auth: { user: process.env.SMTP_USER!, pass: process.env.SMTP_PASS! }, connectionTimeout: 10_000, socketTimeout: 15_000,
+        auth: { user: process.env.SMTP_USER!, pass: pass() }, connectionTimeout: 10_000, socketTimeout: 15_000,
       }).sendMail({
         from: { name: "Potluck", address: process.env.SMTP_USER! }, to: t.e, subject: "Your Potluck reset code",
         text: `Your code: ${t.c.match(/.{4}/g)!.join("-")}\n\nEnter it on Potluck's lock screen, in the browser where you use Potluck. It works only there.\n\nDidn't ask for this? Ignore it. Nothing has changed.`,

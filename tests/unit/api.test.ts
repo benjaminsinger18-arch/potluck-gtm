@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:net";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as apollo } from "../../api/apollo";
+import { POST as icon, iconLinks, imageType, isPublic } from "../../api/icon";
 import { POST as reset } from "../../api/reset";
 
 const call = (f: (r: Request) => Promise<Response>, body: unknown, h: Record<string, string> = {}) =>
@@ -80,5 +81,40 @@ describe("Apollo relay", () => {
     expect(f).not.toHaveBeenCalled();
     const r = await call(apollo, { details: [{ name: "a" }] }, k);
     expect([r.status, await r.json()]).toEqual([401, { error: "This API key is not valid." }]);
+  });
+});
+
+describe("company icons", () => {
+  it("only talks to the open internet", async () => {
+    for (const ip of ["127.0.0.1", "10.1.2.3", "169.254.169.254", "172.16.0.1", "192.168.1.1", "100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "::ffff:127.0.0.1", "::ffff:7f00:1", "fd00::1", "fe80::1", "64:ff9b::7f00:1", "2002:7f00:1::", "nope"]) expect(isPublic(ip), ip).toBe(false);
+    for (const ip of ["1.1.1.1", "93.184.215.14", "2606:4700::1111"]) expect(isPublic(ip), ip).toBe(true);
+    for (const domain of ["localhost", "127.0.0.1", "[::1]", "a.internal", "x.example:8080", "a.example/path", "user@a.example", "", "printer.local"]) expect((await call(icon, { domain })).status, domain).toBe(400);
+    expect((await call(icon, { domain: "a.example" }, { origin: "https://evil.example" })).status).toBe(403);
+  });
+  it("picks the sharpest icon link and ignores the rest", () => {
+    const html = `<link rel="stylesheet" href="/a.css"><link rel="icon" sizes="16x16" href="/16.png"><link rel='apple-touch-icon' href='/apple.png?a=1&amp;b=2'><LINK REL="shortcut icon" HREF=fav.ico><link rel="mask-icon" href="/m.svg"><link rel="icon" href="data:,">`;
+    expect(iconLinks(html, new URL("https://a.example/x/")).map(String)).toEqual(["https://a.example/apple.png?a=1&b=2", "https://a.example/x/fav.ico", "https://a.example/16.png"]);
+  });
+  it("goes by the bytes, not the label", () => {
+    expect(imageType(Buffer.from("89504e470d0a1a0a", "hex"))).toBe("image/png");
+    expect(imageType(Buffer.from('<?xml version="1.0"?><svg xmlns="x"></svg>'))).toBe("image/svg+xml");
+    expect(imageType(Buffer.from("<!doctype html><svg></svg>"))).toBeNull();
+    expect(imageType(Buffer.from("not found"))).toBeNull();
+  });
+});
+
+describe("reset with only the mailbox set", () => {
+  it("works without a RESET_KEY, and ignores the spaces Google shows", async () => {
+    const was = { ...process.env };
+    try {
+      delete process.env.RESET_KEY; process.env.SMTP_PASS = "abcd efgh ijkl mnop";
+      const { token } = await (await call(reset, { op: "on", email: "solo@mail.example", code: CODE }, { "x-real-ip": "8.8.8.8" })).json() as { token: string };
+      process.env.SMTP_PASS = "abcdefghijklmnop";
+      expect((await call(reset, { op: "send", token }, { "x-real-ip": "8.8.8.8" })).status).toBe(200);
+      process.env.SMTP_PASS = "another";
+      expect((await call(reset, { op: "send", token }, { "x-real-ip": "8.8.8.8" })).status).toBe(400);
+      delete process.env.SMTP_PASS;
+      expect((await call(reset, { op: "send", token }, { "x-real-ip": "8.8.8.8" })).status).toBe(503);
+    } finally { Object.assign(process.env, was); }
   });
 });

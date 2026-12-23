@@ -1,6 +1,7 @@
 import { animate, AnimatePresence, motion, useInView, useMotionValue, useTransform } from "motion/react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes, type ButtonHTMLAttributes, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { useIcon } from "@/lib/icons";
 import { Info, X } from "lucide-react";
 import { docUrl, type DocId } from "@/lib/meta";
 import { cn } from "@/lib/utils";
@@ -183,6 +184,14 @@ export function Monogram({ name, className }: { name: string; className?: string
   h = (h ^ (h >>> 15)) >>> 0;
   const letters = name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? "").join("").toUpperCase();
   return <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br text-xs font-bold text-white shadow-sm ring-1 ring-white/30 ring-inset", TILES[h % TILES.length], className)}>{letters}</span>;
+}
+
+/** A company's own icon, or its letters. */
+export function CompanyIcon({ name, domain, on, className }: { name: string; domain?: string; on: boolean; className?: string }) {
+  const icon = useIcon(domain, on);
+  return icon
+    ? <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white p-1 shadow-sm ring-1 ring-black/10 ring-inset", className)}><img src={icon} alt="" className="size-full rounded-md object-contain" /></span>
+    : <Monogram name={name} className={className} />;
 }
 
 /**

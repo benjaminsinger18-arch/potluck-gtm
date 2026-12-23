@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2, Pencil, ArrowUp, ArrowDown } from "lucide-react";
+import { Image as ImageIcon, Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2, Pencil, ArrowUp, ArrowDown } from "lucide-react";
+import { CAN_APOLLO } from "@/lib/meta";
 import confetti from "canvas-confetti";
 import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, groupOf, guessColumns, parseCsv, sortByGroup, toCsv, validDomain, type Account, type ScoredAccount } from "@potluck/core";
 import { enrich, SOURCES } from "@potluck/sources";
@@ -11,7 +12,7 @@ import { bridgeAlive, bridgeFetch, bridgeToken } from "@/lib/bridge";
 import { download, today, cn } from "@/lib/utils";
 import { SHEET_TYPES, readSheet } from "@/lib/sheet";
 import { go } from "@/lib/router";
-import { Card, Chip, Empty, Field, Input, Modal, Monogram, ScoreBar, SectionTitle, Select, Textarea, TierBadge, HelperCommand } from "@/components/ui";
+import { Card, Chip, CompanyIcon, Empty, Field, Input, Modal, ScoreBar, SectionTitle, Select, Textarea, TierBadge, HelperCommand } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { LabeledProgress } from "@/components/watermelon/progress";
@@ -410,6 +411,7 @@ export function Accounts() {
         right={has && <div className="flex flex-wrap gap-2">
           <ShimmerButton variant="ghost" onClick={() => setImp(true)}><Upload size={16} /> Add</ShimmerButton>
           <ShimmerButton variant="ghost" onClick={exportCsv} disabled={!sorted.length} aria-label={filtered ? `Export ${sorted.length} shown as CSV` : "Export CSV"} title={filtered ? `Export the ${sorted.length} shown` : "Export CSV"}><Download size={16} /><span className="hidden sm:inline">{filtered ? `Export ${sorted.length}` : "Export"}</span></ShimmerButton>
+          {CAN_APOLLO && !ws.icons && ws.accounts.some((a) => a.domain) && <ShimmerButton variant="ghost" onClick={() => { update((w) => ({ ...w, icons: true })); note("Company icons turned on", "decision"); }}><ImageIcon size={16} /> Icons</ShimmerButton>}
           <ShimmerButton variant="rind" onClick={() => setEnr(true)}><Radar size={16} /> Find info</ShimmerButton>
         </div>} />
       {!has ? (
@@ -448,7 +450,7 @@ export function Accounts() {
                     onClick={() => open(s.account.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(s.account.id); } }}
                     className={cn("cursor-pointer border-t border-line/60 transition-colors hover:bg-rind/6 focus-visible:bg-rind/10 focus-visible:outline-none", sel === s.account.id && "bg-ink-3")}>
                     <td className="py-3 pr-1 pl-3 sm:px-4"><TierBadge tier={groupOf(s)} /></td>
-                    <td className="min-w-0 px-3 sm:px-4"><div className="flex items-center gap-3"><Monogram name={s.account.name} className="hidden sm:grid" /><div className="min-w-0"><div className="flex items-center gap-2"><span className="truncate font-semibold">{s.account.name}</span>{s.grade && <TierBadge tier={s.tier} />}</div>{s.account.domain && <div className="truncate text-xs text-mute">{s.account.domain}</div>}</div></div></td>
+                    <td className="min-w-0 px-3 sm:px-4"><div className="flex items-center gap-3"><CompanyIcon name={s.account.name} domain={s.account.domain} on={CAN_APOLLO && !!ws.icons} className="hidden sm:grid" /><div className="min-w-0"><div className="flex items-center gap-2"><span className="truncate font-semibold">{s.account.name}</span>{s.grade && <TierBadge tier={s.tier} />}</div>{s.account.domain && <div className="truncate text-xs text-mute">{s.account.domain}</div>}</div></div></td>
                     <td className="px-3 sm:px-4"><div className="mb-1 font-mono text-xs tabular-nums">{s.score}{s.blend !== undefined && <span className="ml-1.5 hidden text-mute sm:inline">Blend {s.blend}</span>}</div><ScoreBar score={s.score} /></td>
                     <td className="hidden truncate px-4 text-xs text-mute md:table-cell">{s.why.slice(0, 3).join(", ")}</td>
                   </tr>

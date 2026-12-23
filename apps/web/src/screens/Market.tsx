@@ -6,7 +6,7 @@ import { MARKET_HOSTS, answerMarket, type SourceContext } from "@potluck/sources
 import { useWs } from "@/lib/store";
 import { sourceCache } from "@/lib/vault";
 import { allowHost, withFeature } from "@/lib/egress";
-import { aiReady } from "@/lib/marketAi";
+import { aiReady, keyOk } from "@/lib/marketAi";
 import { marketAi } from "@/lib/ai";
 import { session, type MarketSession } from "@/lib/session";
 import { go } from "@/lib/router";
@@ -227,7 +227,7 @@ function Connect() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const ai = { kind: "groq" as const, apiKey: key.trim(), model: p.defaultModel };
-    if (ai.apiKey.length < 10) { setState("Invalid key"); return; }
+    if (!keyOk(ai)) { setState(`Starts with ${p.keyStart}`); return; }
     setState("busy");
     allowHost(p.hosts[0]!);
     try {

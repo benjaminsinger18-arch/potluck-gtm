@@ -59,7 +59,7 @@ export async function unlock(passphrase: string): Promise<boolean> {
   return false;
 }
 
-export function lock() { key = null; sourceCache.mem = new Map(); sourceCache.loaded = false; }
+export function lock() { key = null; onLock.forEach((f) => f()); sourceCache.mem = new Map(); sourceCache.loaded = false; }
 
 export async function save(id: string, value: unknown) {
   if (!key) throw new Error("Locked");
@@ -78,6 +78,9 @@ export async function load<T>(id: string): Promise<T | undefined> {
   const row = await db.rows.get(id);
   return row ? open<T>(key, row.data) : undefined;
 }
+
+/** Runs when the vault locks, to drop what was read from it. */
+export const onLock = new Set<() => void>();
 
 /* ---------- Password reset by email ----------
  * The vault key is wrapped with two halves: one stays in this browser, the other is a code only the email holds.

@@ -46,6 +46,8 @@ export interface ProviderPreset {
   free?: boolean;
   defaultModel?: string;
   keyUrl?: string;
+  /** How every real key starts. Anything else, like an autofilled password, is never sent. */
+  keyStart?: string;
   /** Domains this provider talks to, used for the Content-Security-Policy allowlist and the egress monitor. */
   hosts: string[];
   blurb: string;

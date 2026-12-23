@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import { ArrowRight, Check, Radar, PenLine, Upload, SlidersHorizontal, Lock, Cpu, Globe, Timer, Building2, Trophy, Medal, MapPin, type LucideIcon } from "lucide-react";
+import { CAN_APOLLO } from "@/lib/meta";
 import { useWs } from "@/lib/store";
 import { go, type Route } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { openOnCompanies } from "@/lib/openOn";
 import { Breakdown } from "@/components/Breakdown";
-import { Card, CountUp, Monogram, ScoreBar, SectionTitle, TierBadge } from "@/components/ui";
+import { Card, CountUp, CompanyIcon, ScoreBar, SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { PotOfGold } from "./PotOfGold";
 import { openAccounts } from "./Accounts";
@@ -124,7 +125,7 @@ export function Dashboard() {
               {top.map((s, i) => (
                 <motion.li key={s.account.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.04, type: "spring", stiffness: 300, damping: 28 }}>
                   <button onClick={() => openAccounts("all", s.account.id)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-rind/6 focus-visible:ring-2 focus-visible:ring-rind/40 focus-visible:outline-none">
-                    <Monogram name={s.account.name} className="h-10 w-10" />
+                    <CompanyIcon name={s.account.name} domain={s.account.domain} on={CAN_APOLLO && !!ws.icons} className="h-10 w-10" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex min-w-0 items-center gap-2"><span className="truncate font-semibold">{s.account.name}</span><TierBadge tier={s.tier} /></span>

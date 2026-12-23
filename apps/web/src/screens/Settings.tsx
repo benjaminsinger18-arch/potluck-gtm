@@ -18,7 +18,8 @@ import { parseBackup } from "@/lib/backup";
 import { download, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
 import { Chip, HelperCommand, InfoLink, Input, KeyInput, Modal, SectionTitle, Select, Switch, onRadioKeys, radioTabIndex } from "@/components/ui";
-import { CAN_RESET, type DocId } from "@/lib/meta";
+import { CAN_APOLLO, CAN_RESET, type DocId } from "@/lib/meta";
+import { keyOk } from "@/lib/marketAi";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 import { hintsFor } from "@/lib/hints";
@@ -117,7 +118,7 @@ function AiSection() {
   const [err, setErr] = useState("");
   const set = (patch: Partial<Workspace["ai"]>) => update((w) => ({ ...w, ai: { ...w.ai, ...patch } }));
   const needsSetup = !["none", "copy"].includes(ws.ai.kind);
-  const ready = !p.needsKey || (ws.ai.apiKey ?? "").length > 10;
+  const ready = keyOk(ws.ai);
 
   const test = async () => {
     const prov = createProvider(ws.ai);
@@ -138,7 +139,10 @@ function AiSection() {
     if (keyRef.current === ws.ai.apiKey) return;
     keyRef.current = ws.ai.apiKey;
     setState("idle");
-    if (!ready) return;
+    if (!ready) {
+      if (p.keyStart && ws.ai.apiKey) { setErr(`Starts with ${p.keyStart}`); setState("err"); }
+      return;
+    }
     const t = setTimeout(test, 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -237,6 +241,10 @@ function SourcesSection() {
           </div>
         );
       })}
+      {CAN_APOLLO && <div className="flex items-center gap-3 border-b border-line py-3.5">
+        <span className="text-xl leading-none" aria-hidden>🖼️</span><span className="flex-1 text-sm font-semibold">Company icons</span>
+        <Switch on={!!ws.icons} label="Company icons" onChange={(on) => { update((w) => ({ ...w, icons: on })); note(`Company icons turned ${on ? "on" : "off"}`, "decision"); }} />
+      </div>}
       <h3 className="pt-5 pb-1 font-display text-sm font-bold">Find and Market</h3>
       {[{ id: "networks", label: "US networks", browser: true }, ...DISCOVERERS, { id: "market", label: "Market size", browser: true }].map((d) => (
         <div key={d.id} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">

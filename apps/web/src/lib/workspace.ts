@@ -28,6 +28,8 @@ export interface Workspace {
   ai: ProviderConfig;
   /** The user's own Apollo key. */
   apolloKey?: string;
+  /** Show company icons, read from their own websites. */
+  icons?: boolean;
   sources: string[];
   /** Find sources turned on (finder ids), plus "market" for the Market screen. */
   finders: string[];
