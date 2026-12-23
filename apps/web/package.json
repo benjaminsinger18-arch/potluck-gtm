@@ -16,7 +16,6 @@
     "@potluck/core": "^0.1.0",
     "@potluck/sources": "^0.1.0",
     "@tailwindcss/vite": "^4.3.5",
-    "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "dexie": "^4.4.7",
     "lucide-react": "^1.90.0",
@@ -29,7 +28,6 @@
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

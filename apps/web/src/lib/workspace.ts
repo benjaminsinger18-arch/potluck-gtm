@@ -34,6 +34,8 @@ export interface Workspace {
   /** Find sources turned on (finder ids), plus "market" for the Market screen. */
   finders: string[];
   searches: SavedSearch[];
+  /** The kinds of customer Find looks for, with the words it searches by. */
+  who: { label: string; words: string[]; on: boolean }[];
   fit: FitWeights;
   piiShield: boolean;
   autoLockMin: number;
@@ -63,6 +65,7 @@ export function freshWorkspace(packId = "generic-b2b"): Workspace {
     sources: [],
     finders: [],
     searches: [],
+    who: [],
     fit: { ...DEFAULT_FIT },
     piiShield: true,
     autoLockMin: 15,

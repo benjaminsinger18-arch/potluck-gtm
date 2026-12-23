@@ -77,10 +77,9 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
     <div className="relative min-h-full overflow-x-hidden">
       <div className="mx-auto grid min-h-full max-w-5xl items-center gap-10 px-5 py-10 md:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
         <div className="text-center lg:text-left">
-          <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 140, damping: 20 }}
-            className="font-display text-5xl leading-[0.95] font-extrabold tracking-[-0.035em] md:text-7xl">
+          <h1 className="font-brand text-5xl leading-[0.95] font-extrabold tracking-[-0.035em] md:text-7xl">
             Find your pot of gold.
-          </motion.h1>
+          </h1>
           <ul className="mt-7 flex flex-col items-center gap-2.5 text-lg font-semibold lg:items-start" aria-label="What it does">
             {USES.map((f) => (
               <li key={f.text} className="inline-flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-rind/10"><f.icon size={17} className="text-rind" /></span> {f.text}</li>
@@ -94,10 +93,10 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
           </ul>
         </div>
 
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, type: "spring", stiffness: 160, damping: 22 }} className="mx-auto w-full max-w-sm">
+        <div className="mx-auto w-full max-w-sm">
           <PotOfGold rainbow className="relative z-10 mx-auto -mb-3 h-auto w-56 md:w-64" />
           <motion.div key={shake} animate={shake ? { x: [0, -8, 8, -5, 5, 0] } : {}} transition={{ duration: 0.35 }}
-            className="glass relative rounded-3xl p-6 shadow-xl shadow-rind/5">
+            className="panel relative rounded-3xl p-6">
             <h2 className="font-display text-2xl font-bold">{isNew ? "Set a password" : "Welcome back"}</h2>
             {isNew && !CAN_RESET && <p className="mt-1 text-sm text-mute">No reset. Write it down.</p>}
             <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="mt-5 space-y-3" noValidate>
@@ -127,7 +126,7 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
             )}
           </motion.div>
           <a href={REPO_URL} target="_blank" rel="noreferrer noopener" className="mx-auto mt-4 flex w-fit items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-100"><Github size={13} /> Source</a>
-        </motion.div>
+        </div>
       </div>
 
       {hint && <ResetModal open={resetOpen} hint={hint} onClose={() => setResetOpen(false)} onDone={onOpen} onStartOver={() => { setResetOpen(false); setNukeOpen(true); }} />}

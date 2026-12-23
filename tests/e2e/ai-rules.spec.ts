@@ -207,10 +207,9 @@ test("dashboard groups match Companies when every company is a customer", async 
   for (const g of ["A", "B"]) n[g] = await page.getByRole("row", { name: new RegExp(`, group ${g}, customer`) }).count();
   expect(n.A! + n.B!).toBeGreaterThan(0);
   await page.goto("/#/dashboard");
-  for (const g of ["A", "B"]) await expect(page.getByRole("button", { name: new RegExp(`^Group ${g} ?${n[g]}$`) }).first()).toBeVisible();
+  for (const g of ["A", "B"]) await expect(page.getByRole("button", { name: new RegExp(`^Group ${g} \\d+% ${n[g]}$`) }).first()).toBeVisible();
   await expect(page.getByText("No A or B yet")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Next" })).not.toContainText("Tune ranking");
-  await expect(page.getByRole("listitem").filter({ hasText: "CUSTOMER" }).first()).toBeVisible();
+  await expect(page.getByRole("row", { name: /, customer, score/ }).first()).toBeVisible();
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 1280, height: 900 });

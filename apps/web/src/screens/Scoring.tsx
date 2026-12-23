@@ -1,12 +1,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, RotateCcw, Download, ArrowLeftRight, ChevronDown } from "lucide-react";
-import confetti from "canvas-confetti";
 import { autoCuts, describeRule, getPack, groupOf, round2, ruleMatches, scoreAll, validateConfig, MAX_POINTS, type Op, type Rule, type ScoringConfig } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { download, today, cn } from "@/lib/utils";
-import { Card, Chip, CountUp, Empty, Input, Modal, SectionTitle, Select, Switch, Textarea, TierBadge } from "@/components/ui";
+import { Card, Chip, Empty, Input, Modal, SectionTitle, Select, Switch, Textarea, TierBadge } from "@/components/ui";
 import { LookUp } from "@/components/LookUp";
 import { AiRules } from "@/components/AiRules";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
@@ -64,7 +63,6 @@ export function Scoring() {
     const newA = scoreAll(ws.accounts, c, opts).filter((s) => s.tier === "A" && !committedA.has(s.account.id));
     setConfig(c);
     if (newA.length) {
-      confetti({ particleCount: 60 + Math.min(newA.length, 20) * 10, spread: 60, origin: { y: 0.2 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"] });
       toast(`${newA.length} new A: ${newA.slice(0, 2).map((s) => s.account.name).join(", ")}`);
     }
   };
@@ -105,7 +103,7 @@ export function Scoring() {
     return (
       <div>
         <SectionTitle title="Ranking" doc="ranking" />
-        <Empty icon="☘️" title="No companies yet">
+        <Empty title="No companies yet">
           <ShimmerButton className="mt-2" onClick={() => go("accounts")}><Plus size={16} /> Add companies</ShimmerButton>
         </Empty>
       </div>
@@ -128,14 +126,14 @@ export function Scoring() {
         {(["A", "B", "C", "other"] as const).map((t) => {
           const n = tally(preview, t), d = n - tally(baseline, t);
           return (
-            <div key={t} className="glass-pop flex items-center justify-between gap-2 rounded-2xl px-4 py-2.5">
+            <div key={t} className="pop flex items-center justify-between gap-2 rounded-2xl px-4 py-2.5">
               {t === "other" ? <span className="text-xs font-semibold text-mute">Other</span> : <TierBadge tier={t} />}
               <span className="flex items-baseline gap-1.5">
                 <AnimatePresence>{d !== 0 && (
                   <motion.span key={d} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                     className={cn("text-xs font-bold tabular-nums", d > 0 ? "text-rind" : "text-flesh")}>{d > 0 ? "+" : ""}{d}</motion.span>
                 )}</AnimatePresence>
-                <CountUp value={n} className={cn("font-display text-2xl font-bold tabular-nums sm:text-3xl", tierColor(t))} />
+                <span className={cn("font-display text-2xl font-bold tabular-nums sm:text-3xl", tierColor(t))}>{n.toLocaleString()}</span>
               </span>
             </div>
           );
@@ -182,7 +180,7 @@ export function Scoring() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-2.5">
           <h2 className="font-display font-bold">Rules</h2>
-          {!draft.rules.length && <Empty icon="⚖️" title="No rules yet"><ShimmerButton className="mt-2" onClick={addRule}><Plus size={16} /> Add rule</ShimmerButton></Empty>}
+          {!draft.rules.length && <Empty title="No rules yet"><ShimmerButton className="mt-2" onClick={addRule}><Plus size={16} /> Add rule</ShimmerButton></Empty>}
           <AnimatePresence initial={false}>
             {draft.rules.map((r, ri) => {
               const needs = OPS.find((o) => o.op === r.op)?.needs;
@@ -191,7 +189,7 @@ export function Scoring() {
               const open = editing === r.id;
               return (
                 <motion.div key={r.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -30 }}
-                  className={cn("glass rounded-2xl px-4 py-3", off && "opacity-55")}>
+                  className={cn("panel rounded-2xl px-4 py-3", off && "opacity-55")}>
                   <div className="flex items-center gap-3">
                     <Switch on={!off} onChange={(v) => setRule(r.id, { enabled: v })} label={`${r.label} on`} />
                     <input value={r.label} onChange={(e) => setRule(r.id, { label: e.target.value })} onBlur={(e) => !e.target.value.trim() && setRule(r.id, { label: r.field })}

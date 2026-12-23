@@ -45,7 +45,7 @@ export function Signals() {
     return (
       <div>
         <SectionTitle title="Changes" doc="changes" />
-        <Empty icon="📡" title="No companies yet">
+        <Empty title="No companies yet">
           <ShimmerButton className="mt-2" onClick={() => go("accounts")}><Plus size={16} /> Add companies</ShimmerButton>
         </Empty>
       </div>
@@ -57,7 +57,7 @@ export function Signals() {
       <SectionTitle title="Changes" doc="changes" />
 
       {/* Two steps, one row. The next step is the filled button. */}
-      <div className="glass mb-6 grid gap-3 rounded-2xl p-3 sm:grid-cols-2">
+      <div className="panel mb-6 grid gap-3 rounded-2xl p-3 sm:grid-cols-2">
         <div className="flex items-center gap-3 rounded-xl px-2 py-1">
           <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-sm font-bold", last ? "bg-rind/15 text-rind" : "bg-rind text-white")}>1</span>
           <div className="min-w-0 flex-1">
@@ -81,14 +81,14 @@ export function Signals() {
         {!!ws.events.length && <button onClick={clear} className="text-xs text-mute hover:text-flesh">Clear</button>}
       </div>
       {list.length === 0 ? (
-        <Empty icon="📡" title={tab === "hot" ? "Nothing to act on" : last ? "No changes yet" : "Save today, compare later"} />
+        <Empty title={tab === "hot" ? "Nothing to act on" : last ? "No changes yet" : "Save today, compare later"} />
       ) : (
         <div className="space-y-2">
           {list.slice(0, 200).map((e, i) => {
             const Icon = ICON[e.kind];
             return (
               <motion.div key={`${keyOf(e)}-${i}`} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(i, 20) * 0.02 }}
-                className="glass flex items-center gap-3 rounded-xl px-4 py-3">
+                className="panel flex items-center gap-3 rounded-xl px-4 py-3">
                 <Icon size={18} className={cn("shrink-0", COLOR[e.kind])} aria-hidden />
                 {e.kind !== "removed" && tierOf.has(e.accountId) ? <TierBadge tier={tierOf.get(e.accountId)!} /> : <span className="w-6 shrink-0" aria-hidden />}
                 <div className="min-w-0 flex-1">

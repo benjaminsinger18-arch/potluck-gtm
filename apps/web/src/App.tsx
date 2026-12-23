@@ -7,7 +7,6 @@ import { freshWorkspace, type Workspace } from "./lib/workspace";
 import * as vault from "./lib/vault";
 import { tabs } from "./lib/tabs";
 import { Toaster } from "./components/watermelon/toast";
-import { Backdrop } from "@/components/Backdrop";
 import { ShimmerButton } from "./components/watermelon/shimmer-button";
 
 type State = "boot" | "new" | "locked" | "open" | "elsewhere" | "error";
@@ -54,7 +53,6 @@ export default function App() {
 
   return (
     <>
-      <Backdrop />
       {state === "open" && ws ? (
         <WorkspaceProvider initial={ws} onLock={onLock} onElsewhere={onElsewhere}>
           <Shell />
@@ -74,7 +72,7 @@ export default function App() {
 function Center({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="grid min-h-full place-items-center px-5 py-16">
-      <div className="glass flex flex-col items-center gap-5 rounded-3xl p-8 text-center">
+      <div className="panel flex flex-col items-center gap-5 rounded-3xl p-8 text-center">
         <h1 className="font-display text-2xl font-bold">{title}</h1>
         {children}
       </div>

@@ -50,7 +50,7 @@ export function CommandPalette({ items }: { items: CommandItem[] }) {
           <div className="absolute inset-0 bg-seed/35 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
           <motion.div role="dialog" aria-modal="true" aria-label="Search" initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -8, opacity: 0 }}
             transition={{ type: "tween", ease: "easeOut", duration: 0.14 }}
-            className="glass-pop relative w-full max-w-lg overflow-hidden rounded-2xl shadow-2xl">
+            className="pop relative w-full max-w-lg overflow-hidden rounded-2xl shadow-2xl">
             <div className="flex items-center gap-3 border-b border-line px-4 py-3">
               <Search size={17} className="shrink-0 text-mute" />
               <input ref={ref} value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} placeholder="Search" aria-label="Search"

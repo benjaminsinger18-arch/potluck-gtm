@@ -223,7 +223,7 @@ test("switch between → ≥ keeps a sensible threshold", async ({ page }) => {
 test("text in number value: 'about 200' matches nobody, '1e5' works", async ({ page }) => {
   await setup(page, bad);
   await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("txt", "employees", "gte", "about 200", 10), rule("sci", "employees", "gte", "1e5", 10)], overrides: [] });
-  const rows = page.locator(".glass.rounded-2xl.px-4.py-3").filter({ has: page.getByLabel("Rule name") });
+  const rows = page.locator(".panel.rounded-2xl.px-4.py-3").filter({ has: page.getByLabel("Rule name") });
   await expect(rows.nth(0).getByText("0 hits")).toBeVisible();
   await expect(rows.nth(1).getByText("2 hits")).toBeVisible(); // Moss 999999999999999, Orbit "1e5"
 });

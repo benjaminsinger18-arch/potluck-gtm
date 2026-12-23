@@ -25,6 +25,7 @@ export function parseBackup(data: unknown): Workspace | null {
   for (const k of ["company", "product", "valueProp", "senderName", "postalAddress", "optOutLine"]) if (typeof p[k] !== "string") return null;
   if (typeof p.euWarning !== "boolean") return null;
   if (typeof ws.ai.kind !== "string") return null;
+  ws.who = (Array.isArray(ws.who) ? ws.who : []).filter((t) => isObj(t) && typeof t.label === "string" && Array.isArray(t.words)).map((t) => ({ label: t.label.slice(0, 60), words: t.words.filter((x) => typeof x === "string").slice(0, 4), on: t.on !== false })).slice(0, 12);
   ws.searches = ws.searches.filter((s) => isObj(s) && typeof s.id === "string" && typeof s.what === "string" && typeof s.miles === "number" && Array.isArray(s.seen) && Array.isArray(s.from) && isObj(s.place) && typeof s.place.label === "string" && typeof s.place.lat === "number" && typeof s.place.lon === "number");
   if (Object.values(ws.fit).some((n) => typeof n !== "number" || !Number.isFinite(n))) ws.fit = base.fit;
   return dropOldDemo(ws);

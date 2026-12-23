@@ -128,7 +128,7 @@ export function Market() {
       {!m && !busy && <Empty icon={<PieChart size={22} />} title="How big is it?" action={
         <div className="flex flex-wrap justify-center gap-1.5">{EXAMPLES.map((x) => <button key={x} type="button" onClick={() => { setText(x); void size(x); }} className="rounded-full border border-line bg-ink-2 px-3 py-1 text-xs font-semibold text-mute hover:text-fg">{x}</button>)}</div>} />}
 
-      {busy && !m && <div role="status" aria-label="Searching" className="grid animate-pulse gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"><div className="glass h-64 rounded-2xl" /><div className="glass h-64 rounded-2xl" /></div>}
+      {busy && !m && <div role="status" aria-label="Searching" className="grid animate-pulse gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"><div className="panel h-64 rounded-2xl" /><div className="panel h-64 rounded-2xl" /></div>}
 
       {m && (
         <div className={cn("grid items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]", busy && "pointer-events-none opacity-50")} aria-busy={busy}>

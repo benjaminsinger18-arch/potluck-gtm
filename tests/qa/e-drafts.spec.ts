@@ -332,7 +332,7 @@ async function compare(page: Page) {
   await page.getByRole("button", { name: "Compare" }).click();
   await page.getByRole("tab", { name: /^All \d+/ }).click();
 }
-const eventRows = (page: Page) => page.locator("div.glass.flex.items-center.rounded-xl");
+const eventRows = (page: Page) => page.locator("div.panel.flex.items-center.rounded-xl");
 
 test("Save today twice, then Compare: no changes, no duplicates", async ({ page, baseURL }) => {
   const g = guard(page, new URL(baseURL!).origin);

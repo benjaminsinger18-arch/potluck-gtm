@@ -9,7 +9,7 @@ export const CONNECT_HOSTS = [
   "https://api.github.com", "https://hn.algolia.com", "https://query.wikidata.org", "https://www.peeringdb.com", "https://crt.sh",
   // Find and Market
   "https://photon.komoot.io", "https://nominatim.openstreetmap.org", "https://overpass-api.de", "https://api.openbrewerydb.org", "https://api.fdic.gov",
-  "https://api.data.gov", "https://api.usaspending.gov", "https://api.datausa.io", "https://api.worldbank.org",
+  "https://api.data.gov", "https://api.usaspending.gov", "https://datahub.usac.org", "https://api.gdeltproject.org", "https://api.datausa.io", "https://api.worldbank.org",
 ];
 
 export function cspFor(extra: string[] = []): string {

@@ -47,7 +47,7 @@ function Panel({ title, icon, right, children, tone, doc }: { title: string; ico
         <h2 className={cn("flex items-center gap-2 font-display text-lg font-bold", tone === "danger" && "text-flesh")}>{icon}{title}{doc && <InfoLink doc={doc} label={title} />}</h2>
         {right}
       </div>
-      <div className={cn("glass min-w-0 rounded-2xl px-5 py-1", tone === "danger" && "border-flesh/30")}>{children}</div>
+      <div className={cn("panel min-w-0 rounded-2xl px-5 py-1", tone === "danger" && "border-flesh/30")}>{children}</div>
     </section>
   );
 }
@@ -231,7 +231,6 @@ function SourcesSection() {
         const on = ws.sources.includes(s.id);
         return (
           <div key={s.id} className="flex items-start gap-3 border-b border-line py-3.5 last:border-b-0">
-            <span className="mt-0.5 text-xl leading-none" aria-hidden>{s.emoji}</span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{s.label}
                 {s.browser || (s.id === "website" && CAN_APOLLO) ? <Chip className="border-rind/30 text-rind">Browser</Chip> : <Chip className="border-peach/30 text-peach">Helper</Chip>}
@@ -242,11 +241,11 @@ function SourcesSection() {
         );
       })}
       {CAN_APOLLO && <div className="flex items-center gap-3 border-b border-line py-3.5">
-        <span className="text-xl leading-none" aria-hidden>🖼️</span><span className="flex-1 text-sm font-semibold">Company icons</span>
+        <span className="flex-1 text-sm font-semibold">Company icons</span>
         <Switch on={!!ws.icons} label="Company icons" onChange={(on) => { update((w) => ({ ...w, icons: on })); note(`Company icons turned ${on ? "on" : "off"}`, "decision"); }} />
       </div>}
       <h3 className="pt-5 pb-1 font-display text-sm font-bold">Find and Market</h3>
-      {[{ id: "networks", label: "US networks", browser: true }, ...DISCOVERERS, { id: "market", label: "Market size", browser: true }].map((d) => (
+      {[{ id: "networks", label: "US networks", browser: true }, { id: "sellers", label: "School purchases", browser: true }, { id: "news", label: "News", browser: true }, ...DISCOVERERS, { id: "market", label: "Market size", browser: true }].map((d) => (
         <div key={d.id} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-semibold">{d.label}
             {d.browser ? <Chip className="border-rind/30 text-rind">Browser</Chip> : <Chip className="border-peach/30 text-peach">Helper</Chip>}

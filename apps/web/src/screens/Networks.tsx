@@ -1,6 +1,6 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Globe, MapPin, Plus, RefreshCw, Search, Sparkles, X } from "lucide-react";
+import { Check, Globe, Plus, RefreshCw, Search, Sparkles } from "lucide-react";
 import { STATES, applyLookalike, computeLift, dedupe, getPack, scoreAll, type Account, type FeatureDef, type ScoredAccount } from "@potluck/core";
 import { NETWORK_HOSTS, NETWORK_TYPES, TooSoon, fillFrom, loadNetworks, matchOwn } from "@potluck/sources";
 import { useWs } from "@/lib/store";
@@ -8,8 +8,9 @@ import { sourceCache } from "@/lib/vault";
 import { BlockedError, withFeature } from "@/lib/egress";
 import { session, type NetworkSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { Card, Chip, Empty, IconButton, Input, ScoreBar, SectionTitle, Segmented, Select, TierBadge } from "@/components/ui";
+import { Card, Chip, Empty, Input, ScoreBar, Segmented, Select, TierBadge } from "@/components/ui";
 import { TurnOn } from "@/components/TurnOn";
+import { PickBar } from "@/screens/Hunt";
 import { CompanyPanel, H3 } from "@/components/CompanyPanel";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
@@ -49,7 +50,7 @@ const details = (a: Account): [string, string][] => {
   ] as [string, string][]).filter(([, v]) => v);
 };
 
-export function Networks({ onLocal }: { onLocal: () => void }) {
+export function Networks() {
   const { ws, update, note } = useWs();
   const [list, setList] = useState<Account[] | null>(session.networks?.list ?? null);
   const [f, setF] = useState<Omit<NetworkSession, "list">>(() => (session.networks ? { ...session.networks } : EMPTY));
@@ -150,12 +151,11 @@ export function Networks({ onLocal }: { onLocal: () => void }) {
 
   return (
     <div className={cn(chosen.length > 0 && "pb-20")}>
-      <SectionTitle title="Find" doc="find" right={<ShimmerButton size="sm" variant="ghost" onClick={onLocal}><MapPin size={14} /> Local businesses</ShimmerButton>} />
       <TurnOn open={ask} onClose={() => setAsk(false)} hosts={NETWORK_HOSTS}
         onOk={() => { update((w) => ({ ...w, finders: [...new Set([...w.finders, "networks"])] })); note("PeeringDB networks turned on", "decision"); setAsk(false); }} />
 
       {!list ? (
-        error ? <Empty icon="📡" title={error} action={<ShimmerButton onClick={() => void load()}><RefreshCw size={15} /> Retry</ShimmerButton>} />
+        error ? <Empty title={error} action={<ShimmerButton onClick={() => void load()}><RefreshCw size={15} /> Retry</ShimmerButton>} />
           : on || busy ? <Empty icon={<RefreshCw size={22} className="animate-spin" />} title="Loading networks" />
           : <Empty icon={<Search size={22} />} title="Every US network and data center" action={<ShimmerButton onClick={() => setAsk(true)}>Show them</ShimmerButton>} />
       ) : (
@@ -195,8 +195,8 @@ export function Networks({ onLocal }: { onLocal: () => void }) {
                 </Select>
               </div>
             </div>
-            {!rows.length ? <Empty icon="🔍" title="No matches" action={filtered && <ShimmerButton variant="ghost" onClick={clear}>Clear filters</ShimmerButton>} /> : (
-              <div className="glass overflow-hidden rounded-2xl">
+            {!rows.length ? <Empty title="No matches" action={filtered && <ShimmerButton variant="ghost" onClick={clear}>Clear filters</ShimmerButton>} /> : (
+              <div className="panel overflow-hidden rounded-2xl">
                 <label className="flex cursor-pointer items-center gap-3 border-b border-line px-4 py-2.5 text-xs font-semibold text-mute">
                   <input type="checkbox" className="h-4 w-4 accent-rind" checked={all} onChange={() => setPicked(all ? new Set() : new Set(shown.map((s) => s.account.id)))} /> Top {shown.length}
                 </label>
@@ -225,15 +225,7 @@ export function Networks({ onLocal }: { onLocal: () => void }) {
         </>
       )}
 
-      {chosen.length > 0 && (
-        <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="glass-pop fixed inset-x-3 bottom-3 z-20 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl p-3 shadow-2xl lg:left-60">
-          <span className="pl-2 text-sm font-semibold tabular-nums">{chosen.length} picked</span>
-          <div className="flex gap-2">
-            <IconButton label="Clear" onClick={() => setPicked(new Set())}><X size={16} /></IconButton>
-            <ShimmerButton onClick={add}><Plus size={16} /> Add to Prospects</ShimmerButton>
-          </div>
-        </motion.div>
-      )}
+      <PickBar n={chosen.length} onClear={() => setPicked(new Set())} onAdd={add} />
       <AnimatePresence>{look && (
         <CompanyPanel key={look.account.id} s={look} score={value(look)} onClose={() => setSeen(null)}>
           <H3>Network</H3>

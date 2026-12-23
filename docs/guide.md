@@ -169,7 +169,39 @@ Groq's free plan covers roughly 5 to 10 web checks a day. They have their own al
 
 ![Find](img/find.png)
 
-Find lists every US network and data center on [PeeringDB](https://www.peeringdb.com), best first: ISPs, carriers, cloud, enterprises, universities, data centers and government. No place is needed.
+Find looks for companies that would buy from you, checks each one, and ranks them with your own [rules](#ranking).
+
+1. Pick **who to look for**. Potluck starts with the kinds of customer your rules and companies point to. Type more, or press **Suggest** to have your AI name some.
+2. Set the place: the United States, a state, or anywhere else by name.
+3. Press **Find prospects**. The first time, it shows the sites it will ask and waits for your **Turn on**.
+
+What happens then:
+
+- **Web search** has your AI search for each kind of company, state by state. Potluck takes the websites from the real search results, never from the AI's memory. A new press tries other states. This needs Groq, whose free plan includes web search.
+- **News** looks for recent headlines about such companies growing or building. The headline, its date and its link become **Why now**. The free news service is often busy; the other sources don't wait for it.
+- **Networks** and **Resellers** add the best matches from public records, when you sell to networks (the *Networks and data centers* pack).
+- **Every company found is checked on its own website.** Ones that don't exist, are for sale, are about someone else, or show no need for what you sell are dropped. Potluck reads the homepage and the team, about and contact pages, respects robots.txt, and keeps the phone, LinkedIn page and place.
+- **Contact** is filled in only when the name and job title stand together on that website. Potluck never guesses an email address.
+
+Companies you already have, your customers and excluded ones never show up. Click a row for the facts, tick the good ones and press **Add to Prospects**. You can leave the screen while it searches; results stay until you lock the app or start again.
+
+**Proof, 0 to 4** counts what held up: the website was read, it shows a clear need, there is a dated reason, and a person is named. Use the field `strength` in a ranking rule to reward it.
+
+**No AI connected?** Press a chat app, let it search, and paste its answer. Those companies go through the same website check.
+
+Groq's free plan allows about 100 requests a day per model. One search uses about 4 per kind of customer. Websites are read by Potluck's own server on the live site, or by the helper app if you run Potluck yourself. Without either, companies are listed but not checked.
+
+| Source | What you get | What it sends, and where | Runs in |
+|:---|:---|:---|:---|
+| Web search | Company websites | What you sell, the kinds of customer and the place, to your AI | Browser |
+| Website check | Contact, phone, place, need | The website's address, to Potluck's server; then the public text of that site, to your AI | Browser |
+| News | Dated headlines | Search words and the place, to api.gdeltproject.org | Browser |
+| Networks | Networks and data centers | Only a request for the US lists, to www.peeringdb.com | Browser |
+| Resellers | Who sells IT gear to US schools | The product, the years and seller names from the records, to datahub.usac.org | Browser |
+
+### Networks
+
+Every US network and data center on [PeeringDB](https://www.peeringdb.com), best first: ISPs, carriers, cloud, enterprises, universities, data centers and government.
 
 - **Narrow it down** by name, city, ASN, state, type or group. **New ports** means exchange ports added in about the last six months. **100G** and **400G** go by the fastest exchange port.
 - **Companies you already have** never show up, and neither do your customers. They are matched by website or exact name, on your device.
@@ -179,15 +211,15 @@ Find lists every US network and data center on [PeeringDB](https://www.peeringdb
 - **Rank Companies this way** replaces your ranking rules with the network ones, so Companies uses the same scores. Your templates stay.
 - **Huge** means 100 or more sites, or 2 Tbps or more of fast ports. A site is an exchange or a data center.
 
-One row is one owner, even with several networks. PeeringDB is filled in by the networks themselves, so smaller ones can be missing or out of date. Its contacts are for network operations, so Potluck doesn't load them; never use them for marketing. The list is kept, encrypted, for 24 hours. PeeringDB gives out each list about once an hour per internet connection; if you hit that, Find says how long to wait.
+One row is one owner, even with several networks. PeeringDB is filled in by the networks themselves, so smaller ones can be missing or out of date. Its contacts are for network operations, so Potluck doesn't load them; never use them for marketing. The list is kept, encrypted, and refreshed after 24 hours. PeeringDB gives out each list about once an hour per internet connection; if you hit that, Potluck uses its last list, up to a week old, or says how long to wait.
 
-| Source | What you get | What it sends, and where | Runs in |
-|:---|:---|:---|:---|
-| US networks | Networks and data centers | Only a request for the US lists, to www.peeringdb.com | Browser |
+### Resellers
+
+Everyone who sold a product to US schools through the federal E-Rate program, from [USAC open data](https://opendata.usac.org): how many schools buy from them, how much they sold, the contact they registered, and where they sell. For transceivers it also counts how many of their buyers accept third-party ones. Choose another product, such as switches or cabling, at the top. A website is shown only when the contact's address clearly belongs to the company.
 
 ### Local businesses
 
-Press **Local businesses** for shops and offices around a town. Pick a **Business** type, a town or ZIP, and a distance. Press **Find**. Results appear as each source answers. If several towns share the name, choose the right one next to the count.
+Shops and offices around a town. Pick a **Business** type, a town or ZIP, and a distance. Press **Find**. Results appear as each source answers. If several towns share the name, choose the right one next to the count.
 
 | Source | What you get | What it sends, and where | Runs in |
 |:---|:---|:---|:---|

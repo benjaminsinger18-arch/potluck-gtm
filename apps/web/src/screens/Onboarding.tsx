@@ -1,7 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
-import confetti from "canvas-confetti";
 import { PACKS, getPack } from "@potluck/core";
 import { PRESETS } from "@potluck/ai";
 import { useWs } from "@/lib/store";
@@ -91,7 +90,6 @@ export function Onboarding() {
       sources: !w.onboarded && !w.sources.length ? packSources(w.packId) : w.sources,
       log: [...w.log, { at: today(), kind: "decision", text: `Workspace set up with the "${getPack(w.packId).name}" pack` }],
     }));
-    if (!reduce) confetti({ particleCount: 140, spread: 90, origin: { y: 0.6 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"], disableForReducedMotion: true });
     go("dashboard");
   };
 
@@ -108,7 +106,6 @@ export function Onboarding() {
               <div role="radiogroup" aria-label={title} onKeyDown={onRadioKeys} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {packs.map((p, i) => (
                   <Pick key={p.id} on={ws.packId === p.id} onClick={() => pickPack(p.id)} tabIndex={radioTabIndex(ws.packId === p.id, i, packs.some((x) => x.id === ws.packId))}>
-                    <span className="text-xl" aria-hidden>{p.emoji}</span>
                     <span className="font-display font-bold">{p.name}</span>
                   </Pick>
                 ))}

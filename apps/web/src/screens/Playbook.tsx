@@ -76,7 +76,7 @@ export function Playbook() {
             </div>
           </div>
           <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2.5 text-sm">
-            <dt className="text-mute">Field</dt><dd className="min-w-0">{pack.emoji} {pack.name}</dd>
+            <dt className="text-mute">Field</dt><dd className="min-w-0">{pack.name}</dd>
             {icp.map(([k, v]) => (
               <div key={k} className="contents"><dt className="text-mute">{labelOf(k)}</dt><dd className="min-w-0 break-words"><Clamp text={v} lines={2} /></dd></div>
             ))}
@@ -121,7 +121,7 @@ export function Playbook() {
 
       {(!!pack.channels?.length || !!pack.personas?.length || !!pack.compliance?.length || !!pack.look?.length) && (
         <Card className="mt-6">
-          <h2 className="mb-4 font-display text-lg font-bold">{pack.emoji} {pack.name}</h2>
+          <h2 className="mb-4 font-display text-lg font-bold">{pack.name}</h2>
           <div className="grid gap-5 md:grid-cols-3">
             <Group title="Reach them" items={pack.channels} />
             <Group title="Talk to" items={pack.personas} />

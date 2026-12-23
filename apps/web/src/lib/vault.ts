@@ -167,7 +167,7 @@ export const sourceCache = {
   async ensure() {
     if (this.loaded) return;
     const saved = (await load<[string, { at: number; v: unknown }][]>("cache")) ?? [];
-    this.mem = new Map(saved.filter(([, e]) => Date.now() - e.at < 864e5));
+    this.mem = new Map(saved.filter(([, e]) => Date.now() - e.at < 7 * 864e5));
     this.loaded = true;
   },
   async get(k: string) {
@@ -175,6 +175,8 @@ export const sourceCache = {
     const e = this.mem.get(k);
     return e && Date.now() - e.at < 864e5 ? e.v : undefined; // also expires while the app stays open
   },
+  /** Kept a week for when a source says no today. */
+  async old(k: string) { await this.ensure(); return this.mem.get(k)?.v; },
   async set(k: string, v: unknown) { await this.ensure(); this.mem.set(k, { at: Date.now(), v }); },
   async flush() { if (this.loaded) await save("cache", [...this.mem.entries()].slice(-3000)); },
   async clear() { this.mem.clear(); this.loaded = true; await save("cache", []); },

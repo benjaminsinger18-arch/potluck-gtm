@@ -1,6 +1,5 @@
-import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Bookmark, Check, Globe, Phone, Plus, RefreshCw, ScanSearch, Search, SlidersHorizontal, Square, X } from "lucide-react";
+import { ArrowRight, Bookmark, Check, Globe, Phone, RefreshCw, ScanSearch, Search, SlidersHorizontal, Square, X } from "lucide-react";
 import { CATEGORIES, dedupe, getCategory, matchCategory, type Category } from "@potluck/core";
 import {
   DEFAULT_FIT, DISCOVERERS, PLACE_HOSTS, discover, findPlaces, findersFor, fitOf, getSource, independents, placeId, targetToAccount,
@@ -14,8 +13,11 @@ import { aiCategories, aiReady } from "@/lib/marketAi";
 import { session, type FindSession } from "@/lib/session";
 import { go } from "@/lib/router";
 import { cn, today } from "@/lib/utils";
-import { Card, Chip, Empty, Field, HelperCommand, IconButton, Input, Modal, ScoreBar, SectionTitle, Segmented, Select } from "@/components/ui";
+import { Card, Chip, Empty, Field, HelperCommand, Input, Modal, ScoreBar, SectionTitle, Segmented, Select } from "@/components/ui";
+import { Hunt, PickBar } from "@/screens/Hunt";
 import { Networks } from "@/screens/Networks";
+import { Resellers } from "@/screens/Resellers";
+import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { TurnOn } from "@/components/TurnOn";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
@@ -39,15 +41,22 @@ function Pill({ on, onClick, children, count, disabled }: { on: boolean; onClick
   );
 }
 
-/** Networks first; the town search opens from Market, or on request. */
+const TABS = [{ id: "all", label: "Prospects" }, { id: "networks", label: "Networks" }, { id: "resellers", label: "Resellers" }, { id: "local", label: "Local businesses" }];
+
+/** One search over everything first, then each source on its own. Market opens the local one with the boxes filled in. */
 export function Find() {
-  const [local, setLocal] = useState(session.local || !!session.prefill);
-  const show = (v: boolean) => { session.local = v; setLocal(v); };
-  useEffect(() => { session.local = local; }, [local]);
-  return local ? <LocalFind onBack={() => show(false)} /> : <Networks onLocal={() => show(true)} />;
+  const [tab, setTab] = useState(session.prefill ? "local" : session.tab);
+  useEffect(() => { session.tab = tab; }, [tab]);
+  return (
+    <div>
+      <SectionTitle title="Find" doc="find" />
+      <FluidTabs className="mb-5" tabs={TABS} active={tab} onChange={setTab} />
+      {tab === "networks" ? <Networks /> : tab === "resellers" ? <Resellers /> : tab === "local" ? <LocalFind /> : <Hunt />}
+    </div>
+  );
 }
 
-function LocalFind({ onBack }: { onBack: () => void }) {
+function LocalFind() {
   const { ws, update, note } = useWs();
   const kept = session.find;
   const [what, setWhat] = useState(kept?.what ?? "");
@@ -221,8 +230,6 @@ function LocalFind({ onBack }: { onBack: () => void }) {
 
   return (
     <div className={cn(chosen.length > 0 && "pb-20")}>
-      <SectionTitle title="Local businesses" doc="find" right={<ShimmerButton size="sm" variant="ghost" onClick={onBack}><ArrowLeft size={14} /> Networks</ShimmerButton>} />
-
       <Card className="mb-5">
         <form onSubmit={submit} className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
           <Field label="Business">{(id) => <><Input id={id} list="find-types" autoComplete="off" placeholder="dentists" value={what} onChange={(e) => setWhat(e.target.value)} />
@@ -303,11 +310,11 @@ function LocalFind({ onBack }: { onBack: () => void }) {
             </div>
           )}
 
-          {allDown ? <Empty icon="📡" title="No answer" action={<ShimmerButton onClick={() => void search({ what: result.what, where: result.where, miles: result.miles, category: cat, place: result.place, places: result.places })}><RefreshCw size={15} /> Retry</ShimmerButton>} />
-            : !busy && total === 0 ? <Empty icon="🍀" title={result.targets.length ? "Nothing new" : "None found"} action={result.miles < 50 ? <ShimmerButton onClick={() => { setMiles(50); void search({ what: result.what, where: result.where, miles: 50, category: cat, place: result.place, places: result.places }); }}>Try 50 miles</ShimmerButton> : undefined} />
-            : total > 0 && rows.length === 0 ? <Empty icon="🔍" title="No matches" action={<ShimmerButton variant="ghost" onClick={() => { setOnly({ phone: false, website: false, independent: false, fresh: false }); setSource(""); }}>Clear filters</ShimmerButton>} />
+          {allDown ? <Empty title="No answer" action={<ShimmerButton onClick={() => void search({ what: result.what, where: result.where, miles: result.miles, category: cat, place: result.place, places: result.places })}><RefreshCw size={15} /> Retry</ShimmerButton>} />
+            : !busy && total === 0 ? <Empty title={result.targets.length ? "Nothing new" : "None found"} action={result.miles < 50 ? <ShimmerButton onClick={() => { setMiles(50); void search({ what: result.what, where: result.where, miles: 50, category: cat, place: result.place, places: result.places }); }}>Try 50 miles</ShimmerButton> : undefined} />
+            : total > 0 && rows.length === 0 ? <Empty title="No matches" action={<ShimmerButton variant="ghost" onClick={() => { setOnly({ phone: false, website: false, independent: false, fresh: false }); setSource(""); }}>Clear filters</ShimmerButton>} />
             : rows.length > 0 && (
-              <div className="glass overflow-hidden rounded-2xl">
+              <div className="panel overflow-hidden rounded-2xl">
                 <label className="flex cursor-pointer items-center gap-3 border-b border-line px-4 py-2.5 text-xs font-semibold text-mute">
                   <input type="checkbox" className="h-4 w-4 accent-rind" checked={all} onChange={() => setPicked(all ? new Set() : new Set(shown.map(({ t }) => t.id)))} /> All {shown.length}
                 </label>
@@ -336,15 +343,7 @@ function LocalFind({ onBack }: { onBack: () => void }) {
         </section>
       )}
 
-      {chosen.length > 0 && (
-        <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="glass-pop fixed inset-x-3 bottom-3 z-20 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl p-3 shadow-2xl lg:left-60">
-          <span className="pl-2 text-sm font-semibold tabular-nums">{chosen.length} picked</span>
-          <div className="flex gap-2">
-            <IconButton label="Clear" onClick={() => setPicked(new Set())}><X size={16} /></IconButton>
-            <ShimmerButton onClick={add}><Plus size={16} /> Add to Prospects</ShimmerButton>
-          </div>
-        </motion.div>
-      )}
+      <PickBar n={chosen.length} onClear={() => setPicked(new Set())} onAdd={add} />
       {!chosen.length && result && result.targets.some(added) && <div className="mt-4"><ShimmerButton variant="ghost" onClick={() => go("prospects")}>Prospects <ArrowRight size={15} /></ShimmerButton></div>}
 
       <Modal open={weights} onClose={() => setWeights(false)} title="Fit">

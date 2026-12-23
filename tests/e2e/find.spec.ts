@@ -38,7 +38,7 @@ async function fakes(page: Page, vets: () => unknown[]) {
 test("find: turn on, search, pick a place, filter, add, save, rerun marks new", async ({ page }) => {
   let list = [vet(1, "One Vet"), vet(2, "Two Vet"), vet(3, "Same Name"), vet(4, "Same Name", { city: "Chicopee", postcode: "01020" })];
   await open(page, "find");
-  await page.getByRole("button", { name: "Local businesses" }).click();
+  await page.getByRole("tab", { name: "Local businesses" }).click();
   const seen = await fakes(page, () => list);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -91,7 +91,7 @@ test("find: turn on, search, pick a place, filter, add, save, rerun marks new", 
 test("find: unknown type, missing place, and 390 px without sideways scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "find");
-  await page.getByRole("button", { name: "Local businesses" }).click();
+  await page.getByRole("tab", { name: "Local businesses" }).click();
   await fakes(page, () => [vet(1, "A Very Long Veterinary Hospital Name That Goes On And On")]);
   const go = page.getByRole("button", { name: "Find", exact: true }).last();
   await page.getByLabel("Business", { exact: true }).fill("vets");
@@ -223,6 +223,7 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
   await page.getByRole("button", { name: "Add 2" }).click();
 
   await page.goto("/#/find");
+  await page.getByRole("tab", { name: "Networks" }).click();
   await page.getByRole("button", { name: "Show them" }).click();
   expect(seen).toEqual([]);
   await page.getByRole("dialog").getByRole("button", { name: "Turn on" }).click();
@@ -339,6 +340,7 @@ test("look up on Ranking: PeeringDB fills in your networks after one Turn on", a
   await page.getByLabel("CSV text").fill("company\nAlpha Fiber Inc\nBakery");
   await page.getByRole("button", { name: "Add 2" }).click();
   await page.goto("/#/find");
+  await page.getByRole("tab", { name: "Networks" }).click();
   await page.getByRole("button", { name: "Show them" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Turn on" }).click();
   await page.getByRole("button", { name: "Rank Companies this way" }).click();

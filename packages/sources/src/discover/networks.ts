@@ -39,7 +39,11 @@ function lists(ctx: SourceContext) {
   };
   const c = withRetry({ ...ctx, fetch: limited }, [], 60_000);
   return async <T>(path: string): Promise<T[]> => {
-    const j = (await cachedJson(c, API + path, { headers: { accept: "application/json" } })) as { data?: T[] } | null;
+    const j = (await cachedJson(c, API + path, { headers: { accept: "application/json" } }).catch(async (e: Error) => {
+      const last = e.name === "BlockedError" || ctx.signal?.aborted ? undefined : await ctx.cache?.old?.(`src:${API + path}`);
+      if (last === undefined) throw e;
+      return last;
+    })) as { data?: T[] } | null;
     if (!Array.isArray(j?.data)) throw new Error("PeeringDB sent no list");
     return j.data;
   };

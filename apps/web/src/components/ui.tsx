@@ -1,20 +1,14 @@
-import { animate, AnimatePresence, motion, useInView, useMotionValue, useTransform } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes, type ButtonHTMLAttributes, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useIcon } from "@/lib/icons";
 import { Info, X } from "lucide-react";
 import { docUrl, type DocId } from "@/lib/meta";
 import { cn } from "@/lib/utils";
-import { GlassLens } from "@/components/liquid-glass/glass-lens";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className={cn("glass min-w-0 rounded-2xl p-5", className)}>
-      {children}
-    </motion.div>
-  );
+  return <div className={cn("panel min-w-0 rounded-2xl p-5", className)}>{children}</div>;
 }
 
 /** Small ⓘ that opens the guide section for this feature. */
@@ -29,9 +23,9 @@ export function InfoLink({ doc, label, className }: { doc: DocId; label?: string
 
 export function SectionTitle({ title, sub, right, doc }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; doc?: DocId }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
-        <h1 className="flex items-center gap-1.5 font-display text-2xl font-bold tracking-tight text-balance md:text-3xl">{title}{doc && <InfoLink doc={doc} label={typeof title === "string" ? title : undefined} className="mt-1" />}</h1>
+        <h1 className="flex items-center gap-1.5 text-xl font-semibold tracking-tight text-balance md:text-2xl">{title}{doc && <InfoLink doc={doc} label={typeof title === "string" ? title : undefined} className="mt-1" />}</h1>
         {sub && <p className="mt-1 max-w-2xl text-sm text-mute">{sub}</p>}
       </div>
       {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
@@ -63,20 +57,7 @@ export function TierBadge({ tier, static: still }: { tier: string; static?: bool
 }
 
 export function Chip({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn("inline-flex items-center gap-1 rounded-full bg-ink-3 px-2 py-0.5 text-[11px] text-zinc-300", className)}>{children}</span>;
-}
-
-export function CountUp({ value, className, suffix = "" }: { value: number; className?: string; suffix?: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true });
-  const mv = useMotionValue(0);
-  const rounded = useTransform(mv, (v) => `${Math.round(v).toLocaleString()}${suffix}`);
-  useEffect(() => {
-    if (!inView) return;
-    const c = animate(mv, value, { duration: 0.9, ease: [0.16, 1, 0.3, 1] });
-    return () => c.stop();
-  }, [value, inView, mv]);
-  return <motion.span ref={ref} className={className}>{rounded}</motion.span>;
+  return <span className={cn("inline-flex items-center gap-1 rounded-md bg-ink-3 px-1.5 py-0.5 text-[11px] text-zinc-300", className)}>{children}</span>;
 }
 
 /** `groups`: colors follow the A, B, C ranges. */
@@ -84,14 +65,13 @@ export function ScoreBar({ score, max = 100, groups }: { score: number; max?: nu
   const [good, ok] = groups ? [80, 50] : [60, 40];
   const pct = max > 0 ? Math.max(0, Math.min(100, (score / max) * 100)) : 0;
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-3" role="meter" aria-valuenow={Math.round(score)} aria-valuemin={0} aria-valuemax={max}>
-      <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }}
-        className={cn("h-full rounded-full", score >= good ? "bg-linear-to-r from-rind to-rind-2" : score >= ok ? "bg-linear-to-r from-peach to-[#f6c443]" : "bg-zinc-600")} />
+    <div className="h-1 w-full overflow-hidden rounded-full bg-ink-3" role="meter" aria-valuenow={Math.round(score)} aria-valuemin={0} aria-valuemax={max}>
+      <div className={cn("h-full rounded-full", score >= good ? "bg-rind" : score >= ok ? "bg-peach" : "bg-zinc-600")} style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
-const field = "w-full min-w-0 rounded-xl border border-line bg-ink-2/85 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 transition focus:border-rind/60 focus:outline-none focus:ring-2 focus:ring-rind/20 disabled:opacity-50";
+const field = "w-full min-w-0 rounded-xl border border-line bg-ink-2 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 transition focus:border-rind/60 focus:outline-none focus:ring-2 focus:ring-rind/20 disabled:opacity-50";
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input className={cn(field, className)} {...p} />;
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cn(field, "min-h-24 text-sm leading-relaxed", className)} {...p} />;
 export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cn(field, "select-chevron appearance-none pr-9", className)} {...p} />;
@@ -156,21 +136,18 @@ export function ConfirmButton({ children, onConfirm, confirmLabel = "Sure?", tim
   );
 }
 
-/** Segmented control: 2–5 short options, one active. The selection slides as a liquid glass lens. */
+/** Segmented control: 2 to 5 short options, one active. */
 export function Segmented<T extends string>({ options, value, onChange, label, className, size = "md" }: {
   options: { id: T; label: ReactNode; icon?: ReactNode }[]; value: T; onChange: (v: T) => void; label?: string; className?: string; size?: "sm" | "md";
 }) {
   return (
-    <div role="radiogroup" aria-label={label} data-glass-host="" className={cn("relative isolate inline-flex w-fit max-w-full items-center gap-0.5 rounded-full bg-seed/6 p-1 dark:bg-white/8", className)}>
-      <GlassLens value={value} orientation="horizontal" />
+    <div role="radiogroup" aria-label={label} className={cn("inline-flex w-fit max-w-full items-center gap-0.5 rounded-lg bg-ink-3 p-0.5", className)}>
       {options.map((o) => {
         const on = o.id === value;
         return (
           <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.id)}
-            className={cn("relative inline-flex shrink-0 items-center rounded-full font-semibold whitespace-nowrap transition-colors",
-              size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-1.5 text-sm", on ? "text-zinc-100" : "text-mute hover:text-zinc-200")}>
-            {on && <span aria-hidden data-glass-highlight="" className="absolute inset-0 rounded-full bg-ink-2 shadow-sm [[data-glass-moving]_&]:opacity-0" />}
-            <span className="relative z-20 inline-flex items-center gap-1.5">{o.icon}{o.label}</span>
+            className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors", size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm", on ? "bg-ink-2 text-zinc-100 shadow-xs" : "text-mute hover:text-zinc-200")}>
+            {o.icon}{o.label}
           </button>
         );
       })}
@@ -178,21 +155,21 @@ export function Segmented<T extends string>({ options, value, onChange, label, c
   );
 }
 
-const TILES = ["from-[#0b7d47] to-[#3f9e3a]", "from-[#c98a06] to-[#e0701f]", "from-[#0a6aa8] to-[#2f8fd0]", "from-[#6b3fd0] to-[#9a5be0]", "from-[#0d7f86] to-[#0b7d47]", "from-[#b93a63] to-[#d65f4a]"];
+const TILES = ["bg-[#0b7d47]", "bg-[#a86b00]", "bg-[#0a6aa8]", "bg-[#6b4fb0]", "bg-[#0d7f86]", "bg-[#a63d5c]"];
 /** Coloured tile with a company's first letters. The same name always gets the same colour. */
 export function Monogram({ name, className }: { name: string; className?: string }) {
   let h = 2166136261;
   for (const c of name) h = Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0;
   h = (h ^ (h >>> 15)) >>> 0;
   const letters = name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? "").join("").toUpperCase();
-  return <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br text-xs font-bold text-white shadow-sm ring-1 ring-white/30 ring-inset", TILES[h % TILES.length], className)}>{letters}</span>;
+  return <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg text-xs font-semibold text-white", TILES[h % TILES.length], className)}>{letters}</span>;
 }
 
 /** A company's own icon, or its letters. */
 export function CompanyIcon({ name, domain, on, className }: { name: string; domain?: string; on: boolean; className?: string }) {
   const icon = useIcon(domain, on);
   return icon
-    ? <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white p-1 shadow-sm ring-1 ring-black/10 ring-inset", className)}><img src={icon} alt="" className="size-full rounded-md object-contain" /></span>
+    ? <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white p-1 ring-1 ring-black/10 ring-inset", className)}><img src={icon} alt="" className="size-full rounded-md object-contain" /></span>
     : <Monogram name={name} className={className} />;
 }
 
@@ -263,16 +240,16 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useFocusTrap(open, box, onClose);
-  // On the body: inside a glass card, "fixed" would mean fixed to the card.
+  // On the body: inside a panel card, "fixed" would mean fixed to the card.
   return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0 bg-seed/35 backdrop-blur-[2px]" onClick={onClose} />
+        <motion.div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
+          <div className="absolute inset-0 bg-seed/35" onClick={onClose} />
           <motion.div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-            initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 340, damping: 30 }}
-            className={cn("glass-pop relative max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl p-6 shadow-2xl outline-none sm:rounded-3xl", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
+            initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.12 }}
+            className={cn("pop relative max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl p-6 shadow-2xl outline-none sm:rounded-3xl", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
             <div className="mb-4 flex items-center justify-between gap-4">
               <h2 id={titleId} className="font-display text-xl font-bold">{title}</h2>
               <IconButton label="Close" onClick={onClose}><X size={18} /></IconButton>
@@ -287,11 +264,11 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
 }
 
 /** Empty state. `action` is the one thing to do next. */
-export function Empty({ icon, title, children, action }: { icon: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
+export function Empty({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line px-6 py-12 text-center">
-      <div className="mb-1 grid h-12 w-12 place-items-center rounded-2xl bg-ink-3 text-2xl text-rind">{icon}</div>
-      <h3 className="font-display text-lg font-bold">{title}</h3>
+      {icon && <div className="mb-1 grid h-10 w-10 place-items-center rounded-lg bg-ink-3 text-rind">{icon}</div>}
+      <h3 className="text-base font-semibold">{title}</h3>
       {children && <div className="max-w-sm text-sm text-mute">{children}</div>}
       {action && <div className="mt-3">{action}</div>}
     </div>

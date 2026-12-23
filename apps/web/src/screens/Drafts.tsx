@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PenLine, Download, Copy, Wand2, Trash2, Mail, AlertTriangle, ClipboardPaste, Eye, Check, Pencil } from "lucide-react";
-import confetti from "canvas-confetti";
 import { contextFrom, draftFor, nextBatch, sequenceFor, shield, toCsv, toEml, unshield, type Draft } from "@potluck/core";
 import { asPlainPrompt, rewriteDraftPrompt } from "@potluck/ai";
 import { useWs } from "@/lib/store";
@@ -97,7 +96,7 @@ function DraftLetter({ d }: { d: Draft }) {
 
   return (
     <motion.article initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ type: "spring", stiffness: 320, damping: 30 }}
-      className="glass min-w-0 rounded-2xl">
+      className="panel min-w-0 rounded-2xl">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-5 py-3 md:px-8">
         {s && <TierBadge tier={s.tier} />}
         <div className="min-w-0 flex-1">
@@ -177,8 +176,6 @@ export function Drafts() {
     update((w) => ({ ...w, drafts: [...out, ...w.drafts] }));
     setSel(keyOf(out[0]!)); setTab("drafts");
     note(`Drafted ${plural(batch.length, "account")}${seq ? " (5-step sequences)" : ""}`);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-      confetti({ particleCount: 120, spread: 80, origin: { y: 0.4 }, colors: ["#0b7d47", "#2fa86a", "#f6c443", "#c98a06", "#8fd36a"] });
     toast(`${plural(out.length, "draft")}. Nothing sent.`);
   };
   const exportCsv = () => download(`potluck-drafts-${today()}.csv`, "\uFEFF" + toCsv([["account", "step", "template", "subject", "body", "flags"], ...ws.drafts.map((d) => [d.accountName, d.step, d.templateId, d.subject, d.body, d.flags.join(" ")])]), "text/csv");
@@ -214,9 +211,9 @@ export function Drafts() {
         tabs={[{ id: "drafts", label: `Drafts ${ws.drafts.length}` }, { id: "templates", label: "Templates" }]} />
 
       {tab === "drafts" ? (
-        ws.drafts.length === 0 ? <Empty icon="✍️" title="No drafts yet" action={!batch.length && <ShimmerButton variant="ghost" onClick={() => go("scoring")}>Tune ranking</ShimmerButton>}>{batch.length ? "Press Draft above." : "Drafts go to Group A and B."}</Empty> : (
+        ws.drafts.length === 0 ? <Empty title="No drafts yet" action={!batch.length && <ShimmerButton variant="ghost" onClick={() => go("scoring")}>Tune ranking</ShimmerButton>}>{batch.length ? "Press Draft above." : "Drafts go to Group A and B."}</Empty> : (
           <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-            <div className="glass min-w-0 rounded-2xl p-1.5">
+            <div className="panel min-w-0 rounded-2xl p-1.5">
               <div className="flex items-center justify-between px-3 pt-1.5 pb-2 text-xs text-mute">
                 <span>{plural(ws.drafts.length, "draft")}</span>
                 <span>{toCheck ? <span className="mark">{toCheck} to check</span> : "All ready"}</span>

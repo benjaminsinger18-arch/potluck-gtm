@@ -336,7 +336,7 @@ test("table rows: keyboard Enter opens detail, Escape closes", async ({ page, ba
 test("table can be sorted by a column", async ({ page, baseURL }) => {
   const g = await setup(page, baseURL);
   await importText(page, fx("basic.csv"));
-  const names = () => rows(page).locator("td:nth-child(2) .font-semibold").allTextContents();
+  const names = () => rows(page).locator("td:nth-child(2) .font-medium").allTextContents();
   const head = page.getByRole("button", { name: "Company" });
   await head.click();
   await expect(page.locator("th[aria-sort=ascending]")).toHaveCount(1);

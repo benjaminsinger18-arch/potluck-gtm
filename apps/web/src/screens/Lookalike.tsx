@@ -87,7 +87,7 @@ export function Lookalike() {
     return (
       <div>
         <SectionTitle title="Find similar" doc="similar" />
-        <Empty icon="🍀" title="No companies yet">
+        <Empty title="No companies yet">
           <ShimmerButton className="mt-2" onClick={() => go("accounts")}><Plus size={16} /> Add companies</ShimmerButton>
         </Empty>
       </div>
@@ -137,7 +137,7 @@ export function Lookalike() {
         <div className="space-y-6">
           <Card>
             <h2 className="mb-3 font-display text-lg font-bold">Most similar</h2>
-            {!lifts.length || !matches.length ? <Empty icon="🔍" title="No matches yet" /> : (
+            {!lifts.length || !matches.length ? <Empty title="No matches yet" /> : (
               <ol className="divide-y divide-line">
                 {matches.map((s) => (
                   <li key={s.account.id} className="flex items-center gap-3 py-2">

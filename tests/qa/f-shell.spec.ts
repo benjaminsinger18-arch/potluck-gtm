@@ -277,7 +277,7 @@ test("Privacy: firewall blocks a host that isn't turned on and logs it", async (
   await expect(page.locator('button[title="Activity log"]').first()).toContainText("1 blocked");
 });
 
-test("Privacy: shield and auto-lock persist after lock/unlock, dashboard reflects them", async ({ page }) => {
+test("Privacy: shield and auto-lock persist after lock/unlock", async ({ page }) => {
   await freshVault(page);
   await settings(page, "AI");
   await pickProvider(page, "Groq");
@@ -294,9 +294,9 @@ test("Privacy: shield and auto-lock persist after lock/unlock, dashboard reflect
   await page.getByRole("button", { name: "Lock" }).first().click();
   await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
   await page.getByRole("button", { name: "Unlock" }).click();
-  await page.locator('[data-nav="dashboard"]').first().click();
-  await expect(page.getByText("30 min")).toBeVisible();
-  await expect(page.getByText(before === "true" ? "groq, shield on" : "groq", { exact: true })).toBeVisible();
+  await settings(page, "Privacy");
+  await expect(page.getByText("After 30 min idle")).toBeVisible();
+  await expect(sw).toHaveAttribute("aria-checked", before!);
 });
 
 /* ---------------- Data sources ---------------- */

@@ -1,8 +1,8 @@
 import { read, reply, sameSite, tooMany, visitor } from "./_guard.js";
 import { get, HOST, ok } from "./icon.js";
 
-/** Reads one public page of a company's website for Find info: the homepage, robots.txt, or an about, contact or careers page. Nothing is stored or logged. */
-const PATH = /^(robots\.txt|(?=[\w./-]*(about|company|contact|career|job|team|join))[\w./-]{1,120})?$/i;
+/** Reads one public page of a company's website for Find info: the homepage, robots.txt, or an about, team, contact or careers page. Nothing is stored or logged. */
+const PATH = /^(robots\.txt|(?=[\w./-]*(about|company|contact|career|job|team|join|leader|people|management|who-we-are))[\w./-]{1,120})?$/i;
 
 /** Only what Find info reads: page details, links and text. Scripts, styles and drawings go, which keeps the answer small. */
 export const slim = (html: string) => html

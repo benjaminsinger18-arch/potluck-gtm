@@ -18,3 +18,4 @@ export * from "./market";
 export * from "./channels";
 export * from "./ai-rules";
 export * from "./ai-lookup";
+export * from "./prospecting";

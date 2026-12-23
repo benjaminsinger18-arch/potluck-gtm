@@ -8,5 +8,5 @@ export interface MarketSession { text: string; q: MarketQuery; base: MarketBase;
 
 export interface NetworkSession { list: Account[]; q: string; type: string; state: string; signal: string; tier: string; sort: "like" | "fit" | "name" }
 
-export const session: { networks: NetworkSession | null; local: boolean; find: FindSession | null; market: MarketSession | null; prefill: { what: string; where: string } | null } = { networks: null, local: false, find: null, market: null, prefill: null };
-export function clearSession() { session.networks = null; session.local = false; session.find = null; session.market = null; session.prefill = null; }
+export const session: { networks: NetworkSession | null; tab: string; find: FindSession | null; market: MarketSession | null; prefill: { what: string; where: string } | null } = { networks: null, tab: "all", find: null, market: null, prefill: null };
+export function clearSession() { session.networks = null; session.tab = "all"; session.find = null; session.market = null; session.prefill = null; }
