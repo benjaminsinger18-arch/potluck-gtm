@@ -27,12 +27,12 @@ export async function findNews(ctx: SourceContext, words: string[], where: strin
   const hit = await ctx.cache?.get(`news:${url}`);
   if (hit) return hit as Story[];
   let list: { title?: string; url?: string; seendate?: string }[] | null = null;
-  for (let i = 0; i < 3 && !list; i++) {
+  for (let i = 0; i < 2 && !list; i++) {
     const pause = Math.max(0, last + GAP * (i + 1) - Date.now());
     last = Date.now() + pause;
     if (pause) await sleep(pause, ctx.signal);
     // In a browser "too fast" looks like a dropped connection: that answer lacks the header that lets a page read it.
-    const res = await ctx.fetch(url, { signal: ctx.signal ? AbortSignal.any([ctx.signal, AbortSignal.timeout(40_000)]) : AbortSignal.timeout(40_000) })
+    const res = await ctx.fetch(url, { signal: ctx.signal ? AbortSignal.any([ctx.signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000) })
       .catch((e: Error) => { if (ctx.signal?.aborted || e.name === "BlockedError") throw e; return null; });
     last = Date.now();
     if (!res || res.status === 429 || res.status >= 500) continue;

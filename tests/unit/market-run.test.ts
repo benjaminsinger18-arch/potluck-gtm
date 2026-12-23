@@ -140,7 +140,7 @@ describe("Groq's free models", () => {
   it("searching never uses the model kept for reading", async () => {
     const w = with_([new Response("{}", { status: 500 }), new Response("{}", { status: 429, headers: { "retry-after": "9000" } })]), was = globalThis.fetch;
     globalThis.fetch = w.f;
-    try { await expect(createProvider({ kind: "groq", apiKey: "k" })!.search!(ask)).rejects.toThrow("Rate limited"); } finally { globalThis.fetch = was; }
+    try { await expect(createProvider({ kind: "groq", apiKey: "k" })!.search!(ask)).rejects.toThrow("Free AI is used up"); } finally { globalThis.fetch = was; }
     expect(w.models).toEqual(["openai/gpt-oss-20b", "openai/gpt-oss-20b"]);
   });
   it("a bad key stops at once", async () => { await expect(run([new Response("{}", { status: 401 }), ok()])).rejects.toThrow("Invalid key"); });

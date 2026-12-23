@@ -41,18 +41,17 @@ function knower(ws: Workspace) {
 }
 const sellerOf = (ws: Workspace) => ({ product: ws.profile.product ?? "", value: ws.profile.valueProp ?? "" });
 
-export async function startHunt(ws: Workspace, types: CustomerType[], where: string, onWords: (t: CustomerType[]) => void) {
+export async function startHunt(ws: Workspace, types: CustomerType[], where: string) {
   run?.abort();
   const ctl = new AbortController();
   run = ctl;
   set({ ...EMPTY, busy: true, types });
   try {
     const sites = await siteReader(ctl.signal);
-    const out = await withFeature("find", () => hunt({
+    await withFeature("find", () => hunt({
       seller: sellerOf(ws), types, where, ai: aiReady(ws) ? marketAi(ws, ctl.signal) : null, sites, known: knower(ws), use: huntSources(ws),
       open: { fetch: window.fetch.bind(window), cache: sourceCache, signal: ctl.signal },
     }, (r) => { if (run === ctl) set(r); }));
-    onWords(out.types);
   } catch (e) { if (!ctl.signal.aborted) set({ error: (e as Error).message }); }
   finally { void sourceCache.flush().catch(() => undefined); if (run === ctl) { run = null; set({ busy: false }); } }
 }

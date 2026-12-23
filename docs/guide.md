@@ -177,7 +177,7 @@ Find looks for companies that would buy from you, checks each one, and ranks the
 
 What happens then:
 
-- **Web search** has your AI search for each kind of company, state by state. Potluck takes the websites from the real search results, never from the AI's memory. A new press tries other states. This needs Groq, whose free plan includes web search.
+- **Web search** has your AI search for each kind of company, state by state. Potluck takes the websites from the real search results, never from the AI's memory. A new press tries other states and other search words. This needs Groq, whose free plan includes web search.
 - **News** looks for recent headlines about such companies growing or building. The headline, its date and its link become **Why now**. The free news service is often busy; the other sources don't wait for it.
 - **Networks** and **Resellers** add the best matches from public records, when you sell to networks (the *Networks and data centers* pack).
 - **Every company found is checked on its own website.** Ones that don't exist, are for sale, are about someone else, or show no need for what you sell are dropped. Potluck reads the homepage and the team, about and contact pages, respects robots.txt, and keeps the phone, LinkedIn page and place.

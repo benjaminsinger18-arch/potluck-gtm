@@ -44,7 +44,7 @@ describe("checking a company on its own website", () => {
   });
   it("drops poor fits, and keeps a contact or city only when the site shows it", () => {
     const b = [acc("Acme AV", "acme-av.example"), acc("Acme AV", "acme-av.example"), acc("Acme AV", "acme-av.example")].map((account) => ({ account, site: page() }));
-    const out = applyChecks(b, { companies: [{ n: 1, fits: true, need: "high", contact: "Dana Reyes", title: "Director of Engineering", city: "Reno", state: "NV" }, { n: 2, fits: true, need: "low" }, { n: 3, fits: true, need: "medium", contact: "Made Up", title: "CEO", city: "Chantilly", state: "VA" }] });
+    const out = applyChecks(b, { companies: [{ n: 1, fits: true, need: "high", contact: "Dana Reyes", title: "Director of Engineering", city: "RENO", state: "NV" }, { n: 2, fits: true, need: "low" }, { n: 3, fits: true, need: "medium", contact: "Made Up", title: "CEO", city: "Chantilly", state: "VA" }] });
     expect(out).toHaveLength(2);
     expect(out[0]!.fields).toMatchObject({ contact: "Dana Reyes", contact_title: "Director of Engineering", city: "Reno", state: "NV", need: "high" });
     expect(out[1]!.fields).toEqual({ need: "medium" });

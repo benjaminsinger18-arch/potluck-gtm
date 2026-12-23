@@ -21,7 +21,7 @@ words: 3 short phrases people type to find such a company, like "fiber internet 
 export function wordsPrompt(labels: string[], seller: Seller): PromptPack {
   return {
     system: `You turn kinds of company into search words. ${JSON_ONLY}`,
-    messages: [{ role: "user", content: `For each kind of customer, give 3 short phrases people type to find such companies, best first. The first is the kind itself in full words, as a firm that designs, installs, resells or runs such systems: "AV / broadcast" gives "audio visual systems integrator". The phrases name the company, never my product. Aim at the businesses of that kind that would need my product for their projects or network, not shops for consumers and not rental firms. Example: selling dental chairs to "Dental" gives "dental group practice", "multi-location dental clinic", "dental office builder".
+    messages: [{ role: "user", content: `For each kind of customer, give 3 short phrases people type to find such companies, best first. The first is the kind itself in full words, as a firm that designs, installs, resells or runs such systems: "AV / broadcast" gives "audio visual systems integrator". The phrases name the company, never my product. Aim at the businesses of that kind that would need my product for their projects or network, not shops for consumers, rental or event firms, or studios that make content. Example: selling dental chairs to "Dental" gives "dental group practice", "multi-location dental clinic", "dental office builder".
 
 I sell: ${selling(seller)}
 
@@ -95,7 +95,7 @@ One item per company, in order:
 {"companies":[{"n":1,"name":"","fits":true,"need":"high","contact":"","title":"","city":"","state":""}]}
 - name: what the company calls itself, from the About text.
 - fits: false only when it is clearly a different kind of company.
-- need: how likely this company is to buy what I sell more than once, for itself or for projects it does for others. "high": its own text shows work that uses it. "low": a consumer shop, rental or event firm, tiny consultancy, or work that never touches it. Otherwise "medium".
+- need: how likely this company is to buy what I sell more than once, for itself or for projects it does for others. "high": its own text says it designs, installs, resells or runs equipment that takes this product. "low": it makes content, runs events or rents gear, sells to consumers, only advises, or never touches such equipment. Otherwise "medium". Most companies are not "high".
 - contact and title: one person from the People text who works at this company and would choose or approve buying this, both copied exactly. Never a customer who is quoted, and never a name without a title. Leave both out when nobody fits.
 - city and state: head office, only from the text.` }],
   };

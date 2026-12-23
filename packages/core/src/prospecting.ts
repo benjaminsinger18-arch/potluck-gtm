@@ -7,6 +7,8 @@ const NETS: Record<string, string> = {
   "Cable/DSL/ISP": "Internet providers", NSP: "Network carriers", Content: "Cloud and hosting companies", Enterprise: "Enterprises with their own network",
   "Educational/Research": "Universities", Government: "Local government networks", "Data center": "Data centers",
 };
+/** "JASON REED" and "RIVERVIEW" read better as names. Short ones like "NYC" stay. */
+const calm = (t: string) => (t.length > 3 && t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (c) => c.toUpperCase()) : t);
 const line = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u3010\[][^\u3011\]]*\u2020[^\u3011\]]*[\u3011\]]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const rows = (answer: unknown, key: string): Record<string, unknown>[] => {
   const l = Array.isArray(answer) ? answer : (answer as Record<string, unknown> | null)?.[key];
@@ -150,8 +152,8 @@ export function applyChecks(batch: { account: Account; site: CompanySite }[], an
     const f: Account["fields"] = { ...a.fields, ...(need === "high" || need === "medium" ? { need } : {}) };
     const named = line(r.name, 60), name = named && ` ${norm(`${s.title} ${s.about ?? ""} ${s.text}`)} `.includes(` ${norm(named)} `) && sameCompany(named, a.domain!, s) ? named : a.name;
     const who = line(r.contact, 60), title = line(r.title, 80), said = line(r.city, 60), inCity = stateByName(said), town = !inCity || said.toLowerCase() === "new york", city = town ? said : "", state = (stateByCode(line(r.state, 40)) ?? stateByName(line(r.state, 40)) ?? (town ? undefined : inCity))?.code;
-    if (!f.contact && /^\p{Lu}[\p{L}.'-]+(?: \p{Lu}[\p{L}.'-]*){1,3}$/u.test(who) && title && near(s.people, who, title)) { f.contact = who; f.contact_title = title; f.contact_source = `https://${a.domain}`; }
-    if (!f.city && city && s.text.toLowerCase().includes(city.toLowerCase())) { f.city = city; if (state) f.state = state; }
+    if (!f.contact && /^\p{Lu}[\p{L}.'-]+(?: \p{Lu}[\p{L}.'-]*){1,3}$/u.test(who) && title && near(s.people, who, title)) { f.contact = calm(who); f.contact_title = title; f.contact_source = `https://${a.domain}`; }
+    if (!f.city && city && s.text.toLowerCase().includes(city.toLowerCase())) { f.city = calm(city); if (state) f.state = state; }
     else if (!f.state && !town && state) f.state = state;
     return [{ ...a, name, fields: f }];
   });

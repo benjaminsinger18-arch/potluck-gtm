@@ -154,6 +154,8 @@ function waitFor(res: Response, said: string): number {
   return Number(res.headers.get("retry-after")) || (t ? Number(t[1] ?? 0) * 3600 + Number(t[2] ?? 0) * 60 + Number(t[3] ?? 0) / (t[4] ? 1000 : 1) : 0) || (res.status === 429 ? 5 : 2);
 }
 
+const usedUp = (secs: number) => new ProviderError(`Free AI is used up. Try again in ${secs < 5400 ? `${Math.ceil(secs / 60)} min` : `${Math.ceil(secs / 3600)} h`}`, 429);
+
 export function groq(cfg: ProviderConfig): Provider {
   const base = openAICompatible(cfg), url = (cfg.baseUrl || presetFor("groq").baseUrl!).replace(/\/$/, "");
   return {
@@ -177,7 +179,7 @@ export function groq(cfg: ProviderConfig): Provider {
         if (round || soon > 45) break;
         await wait(soon * 1000 + 300, req.signal);
       }
-      if (soon < Infinity) throw new ProviderError(`Free AI is used up. Try again in ${soon < 5400 ? `${Math.ceil(soon / 60)} min` : `${Math.ceil(soon / 3600)} h`}`, 429);
+      if (soon < Infinity) throw usedUp(soon);
       if (last) await failed(last, base.label);
       throw slow instanceof ProviderError ? slow : new ProviderError("No answer");
     },
@@ -207,7 +209,7 @@ export function groq(cfg: ProviderConfig): Provider {
         const again = res.status === 429 || res.status >= 500 || (res.status === 400 && /tool|failed_generation/i.test(said));
         const secs = waitFor(res, said);
         free[i] = Date.now() + secs * 1000 + 300;
-        if (!again || tries >= 7 || Math.min(...free) - Date.now() > 65_000) await failed(res, base.label);
+        if (!again || tries >= 7 || Math.min(...free) - Date.now() > 65_000) { if (res.status === 429) throw usedUp(secs); await failed(res, base.label); }
       }
     },
   };

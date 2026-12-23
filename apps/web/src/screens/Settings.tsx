@@ -318,6 +318,7 @@ function PrivacySection() {
                 <span className="font-mono text-mute tabular-nums">{new Date(e.at).toLocaleTimeString()}</span>
                 <span className="min-w-0"><span className="font-mono break-all text-zinc-200">{e.method} {e.host}</span> <span className="text-mute">{e.feature}</span></span>
                 {e.status === "blocked" ? <span className="inline-flex items-center gap-1 font-semibold text-flesh"><XCircle size={12} /> Blocked</span>
+                  : e.status === "open" ? <span className="text-mute">Waiting</span>
                   : e.status === "error" ? <span className="font-semibold text-peach">Error</span>
                   : <span className="inline-flex items-center gap-1 text-rind"><CheckCircle2 size={12} /> {e.status}</span>}
               </motion.li>

@@ -79,10 +79,8 @@ export function Hunt() {
     if (!l.length) { setErr("Add who you're looking for"); return; }
     if (toTurnOn(w).ids.length) { setAsk(true); return; }
     setErr(""); setPicked(new Set()); setType(""); setLimit(100);
-    void startHunt(w, l.map(({ label, words }) => ({ label, words })), where, (got) => {
-      const by = new Map(got.map((t) => [t.label, t.words]));
-      update((x) => ({ ...x, who: (x.who.length ? x.who : list).map((t) => ({ ...t, words: by.get(t.label) ?? t.words })) }));
-    });
+    // Search words are made fresh each time, so another press finds other companies.
+    void startHunt(w, l.map(({ label }) => ({ label, words: [] })), where);
   };
   const paste = async (t: string) => {
     setAnswer(t); setErr("");

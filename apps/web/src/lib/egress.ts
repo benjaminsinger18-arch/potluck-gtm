@@ -4,7 +4,7 @@
  *  2. requests to hosts the user has not turned on are blocked before they leave the browser.
  * The build also ships a strict Content-Security-Policy as a second, browser-enforced layer.
  */
-export interface EgressEvent { id: number; at: number; host: string; method: string; bytes: number; status: number | "blocked" | "error"; feature: string }
+export interface EgressEvent { id: number; at: number; host: string; method: string; bytes: number; status: number | "open" | "blocked" | "error"; feature: string }
 
 type Listener = (e: EgressEvent[]) => void;
 const events: EgressEvent[] = [];
@@ -76,11 +76,11 @@ export function installEgressGuard() {
     const own = url.origin === location.origin;
     if (own && !url.pathname.startsWith("/api/")) return real(input, init); // the app's own files
     const host = url.host.toLowerCase();
-    const ev: EgressEvent = { id: ++seq, at: Date.now(), host, method: (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), bytes: bodySize(init?.body), status: "blocked", feature };
+    const ev: EgressEvent = { id: ++seq, at: Date.now(), host, method: (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), bytes: bodySize(init?.body), status: "open", feature };
     events.unshift(ev);
     if (events.length > 500) events.pop();
     // Blocked when the user hasn't turned the host on, or the page's CSP would refuse it anyway.
-    if (!own && (!allowed.has(host) || !cspAllows(url, cspConnectSources(), location.origin))) { emit(); throw new BlockedError(`Blocked: ${host}`); }
+    if (!own && (!allowed.has(host) || !cspAllows(url, cspConnectSources(), location.origin))) { ev.status = "blocked"; emit(); throw new BlockedError(`Blocked: ${host}`); }
     try {
       const res = await real(input, init);
       ev.status = res.status;
