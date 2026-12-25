@@ -37,9 +37,9 @@ export async function findNews(ctx: SourceContext, words: string[], where: strin
     last = Date.now();
     if (!res || res.status === 429 || res.status >= 500) continue;
     if (!res.ok) throw new Error(`News returned ${res.status}`);
-    // A search it can't read comes back as a sentence, not as JSON.
+    // Refusals come back as a sentence, not as JSON.
     const text = await res.text();
-    try { list = (JSON.parse(text) as { articles?: typeof list }).articles ?? []; } catch { list = []; }
+    try { list = (JSON.parse(text) as { articles?: typeof list }).articles ?? []; } catch { /* asked too fast, most likely: try again, and keep nothing */ }
   }
   if (!list) throw new Error("News is busy");
   const seen = new Set<string>();

@@ -1,4 +1,6 @@
+import { rootDomain } from "@potluck/core";
 import type { Source, SourceContext } from "./types";
+import { sleep } from "./discover/util";
 import { NETWORK_HOSTS, footprintOf, loadFootprint, type Footprint } from "./discover/networks";
 import { cachedJson, slugGuesses } from "./types";
 
@@ -17,8 +19,8 @@ export const githubSource: Source = {
     for (const slug of slugGuesses(a).slice(0, 2)) {
       const org = (await cachedJson(ctx, `https://api.github.com/orgs/${slug}`, { headers: { accept: "application/vnd.github+json" } })) as GhOrg | null;
       if (!org) continue;
-      // Make sure it's the same company: the org's website should match the domain when both exist.
-      if (a.domain && org.blog && !org.blog.includes(a.domain)) continue;
+      // Someone else may hold the name: the organization has to list the company's own website.
+      if (a.domain && rootDomain(org.blog) !== rootDomain(a.domain)) continue;
       const repos = ((await cachedJson(ctx, `https://api.github.com/orgs/${slug}/repos?per_page=100&sort=pushed`, { headers: { accept: "application/vnd.github+json" } })) as GhRepo[] | null) ?? [];
       const langs = [...new Set(repos.map((r) => r.language).filter(Boolean) as string[])].sort();
       const stars = repos.reduce((s, r) => s + r.stargazers_count, 0);
@@ -29,7 +31,7 @@ export const githubSource: Source = {
   },
 };
 
-type Hn = { hits: { title: string; created_at: string; points: number }[] };
+type Hn = { hits: { title: string; created_at: string; points: number; url?: string | null }[] };
 
 export const hnSource: Source = {
   id: "hn",
@@ -42,8 +44,8 @@ export const hnSource: Source = {
   async run(a, ctx) {
     if (!a.domain) return {};
     const since = Math.floor(Date.now() / 1000) - 180 * 86400;
-    const j = (await cachedJson(ctx, `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(a.domain)}&tags=story&numericFilters=created_at_i>${since}&hitsPerPage=10`)) as Hn | null;
-    const hits = (j?.hits ?? []).sort((x, y) => y.points - x.points);
+    const j = (await cachedJson(ctx, `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(a.domain)}&tags=story&numericFilters=created_at_i>${since}&hitsPerPage=10&restrictSearchableAttributes=url`)) as Hn | null;
+    const hits = (j?.hits ?? []).filter((h) => h.url && rootDomain(h.url) === rootDomain(a.domain)).sort((x, y) => y.points - x.points);
     return { fields: { hn_mentions: hits.length }, lists: { mentions: hits.map((h) => `${h.title} (${h.created_at.slice(0, 10)})`) } };
   },
 };
@@ -72,12 +74,13 @@ export const wikidataSource: Source = {
   OPTIONAL { ?item wdt:P571 ?inception }
   OPTIONAL { ?item wdt:P749 ?parent }
   OPTIONAL { ?item wdt:P576 ?dissolved }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
 } LIMIT 5`;
     const j = (await cachedJson(ctx, `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { headers: { accept: "application/sparql-results+json" } })) as Sparql | null;
     const b = j?.results.bindings ?? [];
     if (!b.length) return {};
-    const first = (k: string) => b.find((r) => r[k])?.[k]?.value;
+    // Without an English name Wikidata answers with its own number, like "Q140991293".
+    const first = (k: string) => b.map((r) => r[k]?.value).find((v) => v && !/^Q\d+$/.test(v));
     const emp = Math.max(0, ...b.map((r) => Number(r.employees?.value ?? 0)));
     const notes: string[] = [];
     if (first("dissolved")) notes.push(`Dissolved ${first("dissolved")!.slice(0, 4)}: check before outreach`);
@@ -116,6 +119,25 @@ export const peeringdbSource: Source = {
 };
 
 type Crt = { name_value: string; not_before: string }[];
+/** crt.sh turns away requests that come together, so each run asks one at a time, and stops asking after three failures in a row. */
+const crtLines = new WeakMap<SourceContext, { last: Promise<unknown>; failed: number }>();
+function askCrt(ctx: SourceContext, url: string): Promise<Crt | null> {
+  let q = crtLines.get(ctx);
+  if (!q) { q = { last: Promise.resolve(), failed: 0 }; crtLines.set(ctx, q); }
+  const line = q, get = () => cachedJson(ctx, url) as Promise<Crt | null>;
+  const mine = line.last.then(async () => {
+    if ((await ctx.cache?.get(`src:${url}`)) !== undefined) return get();
+    if (line.failed >= 3) throw new Error("crt.sh is busy");
+    try {
+      const j = await get().catch(async (e: Error) => { if (!/returned (429|5\d\d)/.test(e.message)) throw e; await sleep(4000, ctx.signal); return get(); });
+      line.failed = 0;
+      return j;
+    } catch (e) { line.failed++; throw e; }
+    finally { if (line.failed < 3) await sleep(1500, ctx.signal).catch(() => undefined); }
+  });
+  line.last = mine.catch(() => undefined);
+  return mine;
+}
 
 export const crtSource: Source = {
   id: "crtsh",
@@ -127,7 +149,7 @@ export const crtSource: Source = {
   browser: true,
   async run(a, ctx) {
     if (!a.domain) return {};
-    const j = ((await cachedJson(ctx, `https://crt.sh/?q=%25.${encodeURIComponent(a.domain)}&output=json&exclude=expired`)) as Crt | null) ?? [];
+    const j = (await askCrt(ctx, `https://crt.sh/?q=%25.${encodeURIComponent(a.domain)}&output=json&exclude=expired`)) ?? [];
     const cutoff = Date.now() - 90 * 864e5;
     const recent = new Set<string>();
     for (const c of j) if (Date.parse(c.not_before) > cutoff) for (const n of c.name_value.split("\n")) if (!n.startsWith("*")) recent.add(n.toLowerCase());

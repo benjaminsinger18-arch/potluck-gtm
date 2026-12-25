@@ -24,12 +24,12 @@ const genericTemplates: Template[] = [
   {
     id: "stack", label: "Tech stack", when: { list: "tech" },
     subject: "{{product}} + {{list:tech}}",
-    body: "Hi {{first_name | there}},\n\nLooks like {{name}} runs {{list:tech}}. {{product}} plugs in next to that stack: {{valueProp}}.\n\nOpen to a quick comparison?",
+    body: "Hi {{first_name | there}},\n\nLooks like {{name}} runs {{list:tech}}. {{product}} {{valueProp}}.\n\nWhat would it have to work with on your side?",
   },
   {
     id: "default", label: "Default",
     subject: "Idea for {{name}}",
-    body: "Hi {{first_name | there}},\n\n{{product}} {{valueProp}}. Teams like {{name}} use it to {{outcome | [hypothesis: the outcome they care about]}}.\n\nIs this on your radar this quarter?",
+    body: "Hi {{first_name | there}},\n\n{{product}} {{valueProp}}.\n\nHow does {{name}} handle that today?",
   },
 ];
 

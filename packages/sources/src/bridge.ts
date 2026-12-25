@@ -1,4 +1,4 @@
-import { rootDomain } from "@potluck/core";
+import { norm, rootDomain } from "@potluck/core";
 import type { Source, SourceResult } from "./types";
 import { cachedJson } from "./types";
 import { cleanPhone } from "./discover/util";
@@ -69,23 +69,27 @@ export const websiteSource: Source = {
     const key = `site:${a.domain}`, had = await ctx.cache?.get(key);
     if (had) return had as SourceResult;
     const base = `https://${a.domain}/`;
-    const load = async (path: string) => {
-      try { const r = await ctx.fetch(`https://${a.domain}/${path}`, { signal: ctx.signal, headers: { accept: "text/html" } }); return r.ok ? (await r.text()).slice(0, 400_000) : ""; }
-      catch { return ""; }
+    const load = async (path: string, dead?: () => void) => {
+      try { const r = await ctx.fetch(`https://${a.domain}/${path}`, { signal: ctx.signal, headers: { accept: "text/html" } }); if (r.status === 502 || r.status === 504) dead?.(); return r.ok ? (await r.text()).slice(0, 400_000) : ""; }
+      catch { dead?.(); return ""; }
     };
-    const robots = (await load("robots.txt")).slice(0, 100_000);
+    let down = false;
+    const robots = (await load("robots.txt", () => { down = true; })).slice(0, 100_000);
+    if (ctx.signal?.aborted) return {};
+    if (down) throw new Error("Website did not answer"); // the other pages would each wait just as long
     if (robotsBlocks(robots, "/")) return { notes: ["Website asks not to be scanned"] };
     const home = await load(""), links = linksFrom(home, base), own = (u: URL) => rootDomain(u.hostname) === rootDomain(a.domain);
     // The site's own menu says where its pages are; the usual address is the fallback.
     const rest = Object.entries(PAGES).map(([k, re]) => links.find((l) => l.url.hostname.replace(/^www\./, "") === a.domain!.replace(/^www\./, "") && re.test(l.url.pathname))?.url.pathname.slice(1) || k);
-    const html = [home, ...await Promise.all([...new Set(rest)].filter((p) => !robotsBlocks(robots, `/${p}`)).map(load))].join(" ");
+    const html = [home, ...await Promise.all([...new Set(rest)].filter((p) => !robotsBlocks(robots, `/${p}`)).map((p) => load(p)))].join(" ");
     if (!html.trim()) throw new Error("Website did not answer");
     const text = strip(html);
     const roleEmails = [...new Set((html.match(/\b(?:info|sales|hello|contact|partners|support|noc|ops)@[a-z0-9.-]+\.[a-z]{2,}\b/gi) ?? []).map((e) => e.toLowerCase()))].sort();
     const linkedin = html.match(/https?:\/\/(?:www\.)?linkedin\.com\/company\/[A-Za-z0-9_%-]+/)?.[0];
     const phone = phoneFrom(html), about = aboutFrom(home);
     const jobs = links.find((l) => PAGES.careers.test(l.url.href) || /^(careers|jobs)$/i.test(l.text))?.url.href;
-    const hiring = /we(?:'|’)re hiring|join (?:our|the) team|open (?:roles|positions)|careers/i.test(text);
+    // Nearly every site has a Careers link, so that alone says nothing.
+    const hiring = /we(?:'|’)re hiring|join (?:our|the) team|open (?:roles|positions)/i.test(text);
     const news = [...new Set(links.filter((l) => own(l.url) && /\/(news|press|press-releases|blog|newsroom|insights)\/[^/]+/i.test(l.url.pathname) && l.text.length >= 25 && l.text.length <= 140).map((l) => l.text))].slice(0, 5);
     const kw = String(a.fields.keywords ?? "").split(/[,;]/).map((k) => k.trim().toLowerCase()).filter(Boolean);
     const hits = kw.filter((k) => text.toLowerCase().includes(k));
@@ -114,8 +118,9 @@ export const edgarSource: Source = {
   async run(a, ctx) {
     const t = (await cachedJson(ctx, "https://www.sec.gov/files/company_tickers.json")) as Tickers | null;
     if (!t) return {};
-    const n = a.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    const hit = Object.values(t).find((c) => c.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().startsWith(n) && n.length >= 4);
+    // The whole name has to match: "First Bank" is not "First Bankers Trust". SEC adds a state to some ("/DE/").
+    const n = norm(a.name.replace(/[,\s]+(?:national association|n\.?\s?a\.?)\s*$/i, ""));
+    const hit = n.length < 3 ? undefined : Object.values(t).find((c) => norm(c.title.replace(/\s*\/[a-z]{2,3}\/?\s*$/i, "")) === n);
     if (!hit) return {};
     const cik = String(hit.cik_str).padStart(10, "0");
     const s = (await cachedJson(ctx, `https://data.sec.gov/submissions/CIK${cik}.json`)) as Subs | null;

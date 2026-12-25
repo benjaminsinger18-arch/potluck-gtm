@@ -73,7 +73,7 @@ function EgressPulse() {
         {recent && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-peach opacity-75" />}
         <span className={cn("relative inline-flex h-2 w-2 rounded-full", recent ? "bg-peach" : "bg-rind")} />
       </span>
-      <span>{ev.length} sent</span>
+      <span>{ev.length}{ev.length >= 500 && "+"} sent</span>
       {blocked > 0 && <span className="text-flesh">{blocked} blocked</span>}
     </button>
   );

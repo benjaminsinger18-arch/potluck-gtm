@@ -1,15 +1,28 @@
+import { fieldKey } from "./csv";
 import type { Account, FieldValue, Rule } from "./types";
 
+const empty = (v: unknown) => v === undefined || v === null || v === "";
+
+/** A company's value for a field. The exact name first, then the same name written another way: "Total Assets USD" answers total_assets_usd. */
 export function getField(a: Account, field: string): FieldValue {
   if (field === "name") return a.name;
   if (field === "domain") return a.domain;
-  return a.fields[field];
+  const v = a.fields[field];
+  if (!empty(v)) return v;
+  const want = fieldKey(field);
+  for (const [k, x] of Object.entries(a.fields)) if (!k.startsWith("_") && !empty(x) && fieldKey(k) === want) return x;
+  return v;
 }
 
+const RANGE = /^(\d[\d,]*)\s*(?:[-\u2013]|to)\s*(\d[\d,]*)$/i;
 const num = (v: FieldValue): number | null => {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (typeof v === "string" && v.trim() !== "") {
     const t = v.trim();
+    // Headcounts are often exported as "51-200" or "10,001+": the middle, or the number itself.
+    const range = t.match(RANGE), int = (x: string) => Number(x.replace(/,/g, ""));
+    if (range) { const lo = int(range[1]!), hi = int(range[2]!); return lo <= hi ? Math.round((lo + hi) / 2) : null; }
+    if (/^\d[\d,]*\+$/.test(t)) return int(t.slice(0, -1));
     // Only strip real thousands separators ("1,200", "1 200", "1_200"). "50, 1000" is not a number.
     const n = Number(/^[+-]?\d{1,3}([,_ ]\d{3})+(\.\d+)?$/.test(t) ? t.replace(/[,_ ]/g, "") : t);
     return Number.isFinite(n) ? n : null;

@@ -143,18 +143,20 @@ function EnrichModal({ open, onClose, targets: all }: { open: boolean; onClose: 
     setRunning(true);
     setProg({ done: 0, total: targets.length, label: "Starting…" });
     const groups: { sources: Source[]; fetch: typeof fetch; at: number }[] = [
-      { sources: runnable.filter((s) => s.browser), fetch: window.fetch.bind(window), at: 6 },
+      { sources: runnable.filter((s) => s.browser && s.id !== "crtsh"), fetch: window.fetch.bind(window), at: 6 },
       { sources: runnable.filter((s) => !s.browser && viaServer(s)), fetch: siteFetch, at: 6 },
-      { sources: runnable.filter((s) => !s.browser && !viaServer(s)), fetch: bridgeFetch(bridgeToken() ?? ""), at: 2 },
+      { sources: runnable.filter((s) => !s.browser && !viaServer(s)), fetch: bridgeFetch(bridgeToken() ?? ""), at: 6 },
+      // crt.sh takes seconds a company, one at a time. Last, so a stop keeps everything else.
+      { sources: runnable.filter((s) => s.id === "crtsh"), fetch: window.fetch.bind(window), at: 1 },
     ].filter((g) => g.sources.length);
     let accounts = targets;
     const errors: { source: string; error: string }[] = [];
     let failed = false;
     try {
       await withFeature("enrich", async () => {
-        for (const g of groups) {
+        for (const [i, g] of groups.entries()) {
           if (ctl.signal.aborted) break;
-          const r = await enrich(accounts, g.sources, { fetch: g.fetch, cache: sourceCache, signal: ctl.signal }, (d, t, a) => setProg({ done: d, total: t, label: a.name }), g.at);
+          const r = await enrich(accounts, g.sources, { fetch: g.fetch, cache: sourceCache, signal: ctl.signal }, (d, t, a) => setProg({ done: Math.floor((i * t + d) / groups.length), total: t, label: a.name }), g.at);
           accounts = r.accounts; errors.push(...r.errors);
         }
       });

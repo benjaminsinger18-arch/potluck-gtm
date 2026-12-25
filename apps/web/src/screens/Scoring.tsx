@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, RotateCcw, Download, ArrowLeftRight, ChevronDown } from "lucide-react";
-import { autoCuts, describeRule, getPack, groupOf, round2, ruleMatches, scoreAll, validateConfig, MAX_POINTS, type Op, type Rule, type ScoringConfig } from "@potluck/core";
+import { autoCuts, describeRule, getField, getPack, groupOf, round2, ruleMatches, scoreAll, validateConfig, MAX_POINTS, type Op, type Rule, type ScoringConfig } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { download, today, cn } from "@/lib/utils";
@@ -57,7 +57,7 @@ export function Scoring() {
   const [baseline] = useState(() => scoreAll(ws.accounts, ws.config, opts));
   const tally = (list: typeof preview, t: string) => list.filter((s) => (t === "other" ? !["A", "B", "C"].includes(groupOf(s)) : groupOf(s) === t)).length;
   const committedA = useMemo(() => new Set(scoreAll(ws.accounts, ws.config, opts).filter((s) => s.tier === "A").map((s) => s.account.id)), [ws.accounts, ws.config, ws.customers, ws.excludes]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fieldsFound = (f: string) => f === "name" || f === "domain" || ws.accounts.some((a) => a.fields[f] !== undefined || a.lists?.[f] !== undefined);
+  const fieldsFound = (f: string) => f === "name" || f === "domain" || ws.accounts.some((a) => getField(a, f) !== undefined || a.lists?.[f] !== undefined);
 
   const commit = (c: ScoringConfig = draft) => {
     const newA = scoreAll(ws.accounts, c, opts).filter((s) => s.tier === "A" && !committedA.has(s.account.id));
