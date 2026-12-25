@@ -68,7 +68,9 @@ export function LookUp() {
         for (let i = 0; i < left.length; i += SEARCH) {
           setBusy(`${i} of ${left.length}`);
           const part = left.slice(i, i + SEARCH);
-          const r = applyLookup(part, readJson((await ai.search!(prompt(part))).text), today());
+          const ask = async () => applyLookup(part, readJson((await ai.search!(prompt(part))).text), today());
+          // Now and then an answer can't be read. It gets one more go.
+          const r = (await ask()) ?? (ctl.signal.aborted ? null : await ask());
           if (ctl.signal.aborted) return;
           if (r) { merge(r.accounts); found += r.found; }
         }

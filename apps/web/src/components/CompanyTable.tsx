@@ -17,6 +17,8 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
 }) {
   const all = !!picked && rows.length > 0 && rows.every((s) => picked.has(s.account.id));
   const aria = (k: "group" | "name" | "score") => (head ? (head.sorted?.key === k ? (head.sorted.dir === 1 ? "ascending" : "descending") : "none") : undefined);
+  // A column nobody fills only squeezes the names.
+  const typed = rows.some((s) => typeOf(s.account)), reach = rows.some((s) => s.account.fields.contact);
   const long = rows.some((s) => groupOf(s).length > 2);
   return (
     <table className="w-full table-fixed text-sm">
@@ -25,9 +27,9 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
           {picked && <th scope="col" className="w-10 py-2 pl-4"><input type="checkbox" aria-label={`Top ${rows.length}`} className="block h-4 w-4 accent-rind" checked={all} onChange={onAll} /></th>}
           <th scope="col" aria-sort={aria("group")} className={cn(cell, "py-2 font-medium", long ? "w-28" : "w-18")}>{head?.group ?? "Group"}</th>
           <th scope="col" aria-sort={aria("name")} className={cn(cell, "py-2 font-medium")}>{head?.name ?? "Company"}</th>
-          <th scope="col" className={cn(cell, wide, "w-[19%] py-2 font-medium")}>Type</th>
+          {typed && <th scope="col" className={cn(cell, wide, "w-[19%] py-2 font-medium")}>Type</th>}
           <th scope="col" className={cn(cell, wide, "w-[16%] py-2 font-medium")}>Place</th>
-          <th scope="col" className={cn(cell, wide, "w-[20%] py-2 font-medium")}>Contact</th>
+          {reach && <th scope="col" className={cn(cell, wide, "w-[20%] py-2 font-medium")}>Contact</th>}
           <th scope="col" aria-sort={aria("score")} className={cn(cell, "w-20 py-2 text-right font-medium")}>{head?.score ?? "Score"}</th>
         </tr>
       </thead>
@@ -51,9 +53,9 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
                   </div>
                 </div>
               </td>
-              <td className={cn(cell, wide, "truncate text-zinc-300")} title={type}>{type}</td>
+              {typed && <td className={cn(cell, wide, "truncate text-zinc-300")} title={type}>{type}</td>}
               <td className={cn(cell, wide, "truncate text-zinc-300")} title={place}>{place}</td>
-              <td className={cn(cell, wide)}>{f.contact ? <><div className="truncate text-zinc-300" title={String(f.contact)}>{String(f.contact)}</div>{f.contact_title && <div className="truncate text-xs text-mute" title={String(f.contact_title)}>{String(f.contact_title)}</div>}</> : null}</td>
+              {reach && <td className={cn(cell, wide)}>{f.contact ? <><div className="truncate text-zinc-300" title={String(f.contact)}>{String(f.contact)}</div>{f.contact_title && <div className="truncate text-xs text-mute" title={String(f.contact_title)}>{String(f.contact_title)}</div>}</> : null}</td>}
               <td className={cn(cell, "text-right font-medium tabular-nums")} title={`${s.score} pts`}>{s.fit}</td>
             </tr>
           );

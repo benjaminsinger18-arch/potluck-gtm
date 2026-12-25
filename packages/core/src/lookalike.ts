@@ -21,7 +21,7 @@ export function features(a: Account, defs: FeatureDef[]): string[] {
   const out: string[] = [];
   for (const d of defs) {
     if (d.list) {
-      for (const item of a.lists?.[d.field] ?? []) out.push(`${d.field}=${item.toLowerCase()}`);
+      for (const item of new Set((a.lists?.[d.field] ?? []).map((x) => x.toLowerCase()))) out.push(`${d.field}=${item}`);
       continue;
     }
     const v = getField(a, d.field);
@@ -53,6 +53,7 @@ export function computeLift(customers: Account[], others: Account[], defs: Featu
   for (const k of keys) {
     const cc = c.get(k) ?? 0, oc = o.get(k) ?? 0;
     if (cc + oc < MIN_SUPPORT || k.endsWith("=?")) continue;
+    if (cc === 1 && nc > 1 && cc / nc > oc / no) continue; // one customer isn't a pattern
     const p0 = (cc + oc) / (nc + no), K = 2;
     const lift = Math.log(((cc + p0 * K) / (nc + K)) / ((oc + p0 * K) / (no + K)));
     out.push({ feature: k, customers: cc, others: oc, lift: Math.round(lift * 1000) / 1000 || 0 });

@@ -31,10 +31,12 @@ export function customerTypes(accounts: Account[], config: ScoringConfig, max = 
 export const typeOf = (a: Account): string => String(a.fields.segment || NETS[String(a.fields.net_type ?? "")] || a.fields.industry || "");
 
 export interface CustomerType { label: string; words: string[] }
+/** Cut between words: half a word finds nothing. */
+const whole = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max + 1).replace(/\s+\S*$/, "").slice(0, max));
 /** Kinds of customer from an AI's answer, each with the words the news uses for them. */
 export function readTypes(answer: unknown, max = 8): CustomerType[] {
   return rows(answer, "types").flatMap((r) => {
-    const label = line(r.label, 60), words = (Array.isArray(r.words) ? r.words : []).map((w) => line(w, 40).replace(/["()]/g, "")).filter((w) => w.length > 3).slice(0, 4);
+    const label = line(r.label, 60), words = (Array.isArray(r.words) ? r.words : []).map((w) => whole(line(w, 200), 40).replace(/["()]/g, "")).filter((w) => w.length > 3).slice(0, 4);
     return label ? [{ label, words }] : [];
   }).slice(0, max);
 }

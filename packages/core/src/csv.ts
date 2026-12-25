@@ -3,11 +3,11 @@ import { validDomain } from "./match";
 
 export type Delimiter = "," | ";" | "\t";
 
-/** The delimiter of a CSV text: whichever of , ; or tab splits the first line most. */
+/** The delimiter of a CSV text: whichever of , ; or tab splits the first line most. Those inside quotes don't count. */
 export function detectDelimiter(text: string): Delimiter {
-  const firstLine = text.replace(/^﻿/, "").split(/\r?\n/, 1)[0] ?? "";
-  const counts = { ",": firstLine.split(",").length, ";": firstLine.split(";").length, "\t": firstLine.split("\t").length };
-  return (Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? ",") as Delimiter;
+  const line = (text.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0] ?? "").replace(/"[^"]*"/g, "");
+  const parts = (d: Delimiter) => line.split(d).length;
+  return ([",", ";", "\t"] as Delimiter[]).sort((a, b) => parts(b) - parts(a))[0]!;
 }
 
 /** RFC 4180 CSV parser: quotes, escaped quotes, CRLF, embedded newlines, BOM. Auto-detects , ; or tab. */
@@ -58,6 +58,19 @@ const NOT_NAME = /\b(first|last|full|middle|contact|person|owner|id|size|type|we
 
 /** Columns read as lists, split on ";" or "|" (e.g. jobs: "Engineer; Designer"). Export writes them joined with "; ". */
 export const LIST_KEYS = ["jobs", "tech", "mentions", "repos", "subdomains", "notes", "languages", "port_speeds", "role_emails", "keyword_hits", "filings"];
+
+/** "# Employees" and "Total Assets USD" as "employees" and "total_assets_usd". */
+export const fieldKey = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "");
+/** What CRMs call the columns the rules read. Any other column keeps its own name. */
+const COLUMN_NAMES = new Map(Object.entries({
+  employees: ["number_of_employees", "num_employees", "employee_count", "headcount", "company_size", "estimated_num_employees"],
+  industry: ["company_industry", "primary_industry"],
+  country: ["company_country", "country_region", "billing_country", "hq_country"],
+  city: ["company_city", "billing_city", "hq_city"],
+  state: ["company_state", "state_province", "state_region", "billing_state", "billing_state_province"],
+}).flatMap(([name, also]) => [name, ...also].map((k): [string, string] => [k, name])));
+/** The first real website in a cell. Some lists put two in one. */
+const siteIn = (cell = "") => validDomain(cell) || cell.split(/[;,|\s]+/).map((d) => validDomain(d)).find(Boolean) || "";
 
 /** Columns the app computes on export (group, score, ...). Import skips them so they don't come back as data. */
 export const COMPUTED_PREFIX = "potluck_";
@@ -127,7 +140,7 @@ export function accountsFromCsv(text: string, guess?: Partial<ColumnGuess>): { a
   if (g.name < 0 && g.domain < 0) throw new Error("Could not find a company name or domain column. Add a header like 'company' or 'domain'.");
   const accounts: Account[] = [];
   for (const r of rows) {
-    const domain = g.domain >= 0 ? validDomain(r[g.domain]) : "";
+    const domain = g.domain >= 0 ? siteIn(r[g.domain]) : "";
     const name = (g.name >= 0 ? r[g.name]?.trim() : "") || domain || "";
     if (!name) continue;
     const fields: Account["fields"] = {};
@@ -136,8 +149,9 @@ export function accountsFromCsv(text: string, guess?: Partial<ColumnGuess>): { a
       if (i === g.name || i === g.domain || !h) return;
       const key = h.toLowerCase();
       if (key.startsWith(COMPUTED_PREFIX)) return;
-      if (LIST_KEYS.includes(key)) { const l = (r[i] ?? "").split(/[;|]/).map((x) => x.trim()).filter(Boolean); if (l.length) lists[key] = l; }
-      else fields[h] = coerce(r[i] ?? "", delim);
+      if (LIST_KEYS.includes(key)) { const l = (r[i] ?? "").split(/[;|]/).map((x) => x.trim()).filter(Boolean); if (l.length) lists[key] = l; return; }
+      const k = COLUMN_NAMES.get(fieldKey(h)) ?? h, had = fields[k];
+      if (had === undefined || had === "") fields[k] = coerce(r[i] ?? "", delim); // of two columns for one thing, the first filled one counts
     });
     accounts.push({ id: domain || nameId(name), name, domain: domain || undefined, fields, ...(Object.keys(lists).length ? { lists } : {}) });
   }

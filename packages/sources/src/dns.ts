@@ -3,7 +3,7 @@ import { cachedJson } from "./types";
 
 /** TXT verification records and SPF includes reveal which SaaS tools a company uses. */
 export const TXT_SIGNATURES: [RegExp, string][] = [
-  [/google-site-verification|_spf\.google\.com/i, "Google Workspace"],
+  [/_spf\.google\.com/i, "Google Workspace"],
   [/^MS=|spf\.protection\.outlook\.com/i, "Microsoft 365"],
   [/atlassian-domain-verification/i, "Atlassian"],
   [/hubspot|hs-site-verification|_spf\.hubspotemail\.net/i, "HubSpot"],
@@ -45,7 +45,7 @@ export const TXT_SIGNATURES: [RegExp, string][] = [
   [/webflow/i, "Webflow"],
   [/wix/i, "Wix"],
   [/squarespace/i, "Squarespace"],
-  [/hubspotemail|outreach/i, "Outreach"],
+  [/outreach\.io|outreach-|outreach_/i, "Outreach"],
   [/apollo/i, "Apollo"],
   [/gong/i, "Gong"],
   [/greenhouse/i, "Greenhouse"],

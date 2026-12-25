@@ -94,7 +94,7 @@ describe("csv", () => {
   it("imports accounts with guessed columns", () => {
     const { accounts, columns } = accountsFromCsv("Company Name,Website,Employees\nAcme,https://www.acme.com/,1,200\nBeta,beta.io,50");
     expect(columns).toEqual({ name: 0, domain: 1 });
-    expect(accounts[1]).toMatchObject({ id: "beta.io", name: "Beta", fields: { Employees: 50 } });
+    expect(accounts[1]).toMatchObject({ id: "beta.io", name: "Beta", fields: { employees: 50 } });
   });
   it("dedupes by domain and keeps fields", () => {
     const d = dedupe([acct("a.com", "A", { x: 1 }), { id: "a2", name: "A Inc", domain: "www.a.com", fields: { y: 2 } }]);

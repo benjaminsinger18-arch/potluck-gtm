@@ -285,7 +285,7 @@ Press **Find info** on Companies or Prospects (or ⌘K → Find info), switch on
 | Hacker News mentions | Launches and mentions | The company domain, to the public HN Algolia search API | Browser |
 | Wikidata company facts | Industry, HQ, size, parent company | The company domain, to the public Wikidata SPARQL endpoint | Browser |
 | PeeringDB network footprint | Network type, exchanges, data centers, fast ports, and each new port with its place and month | Only a request for PeeringDB's public lists; your companies are matched in your browser | Browser |
-| New subdomains (certificates) | New subdomains, often a sign of a launch | The company domain, to crt.sh (can be slow) | Browser |
+| New subdomains (certificates) | New subdomains, often a sign of a launch | The company domain, to crt.sh (slow: one company at a time, asked last) | Browser |
 | Website scan | What they do, phone, LinkedIn page, careers page, news and shared inboxes, from the company's own site unless its `robots.txt` says no | The company's web address, to Potluck's server, which reads the pages and keeps nothing. With `npx potluck-gtm serve`, your computer reads them instead | Browser, or helper app |
 | SEC EDGAR | Facts on US public companies | One request to data.sec.gov, after matching the name locally against SEC's ticker list | Helper app |
 
