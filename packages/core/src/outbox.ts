@@ -39,3 +39,14 @@ export function outbox(drafts: Draft[], today: string): { todo: Todo[]; sent: Dr
     sent: drafts.filter((d) => d.sent).map((d, i) => ({ d, i })).sort((a, b) => b.d.sent!.localeCompare(a.d.sent!) || a.i - b.i).map((x) => x.d),
   };
 }
+
+/** When each company was last written to or called, and when it replied. */
+export function touches(drafts: Draft[]): Map<string, { last: string; replied?: string }> {
+  const out = new Map<string, { last: string; replied?: string }>();
+  for (const d of drafts) {
+    if (!d.sent) continue;
+    const t = out.get(d.accountId), replied = [t?.replied, d.replied].filter((x): x is string => !!x).sort().at(-1);
+    out.set(d.accountId, { last: t && t.last > d.sent ? t.last : d.sent, ...(replied ? { replied } : {}) });
+  }
+  return out;
+}
