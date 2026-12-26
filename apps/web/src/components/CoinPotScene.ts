@@ -89,6 +89,9 @@ const bounce = (t: number) => {
  */
 export function mountPot(canvas: HTMLCanvasElement, coins: PotCoin[], { still = false, rainbow = false }: { still?: boolean; rainbow?: boolean } = {}): PotHandle {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
+  // Some browsers say yes and then draw it on the processor, which freezes the page for seconds.
+  const gl = renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info"), by = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(by)) { renderer.dispose(); renderer.forceContextLoss(); throw new Error("No graphics card"); }
   renderer.outputColorSpace = SRGBColorSpace;
   const scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.1, 60);
   const pmrem = new PMREMGenerator(renderer), room = new RoomEnvironment(), env = pmrem.fromScene(room, 0.04);
@@ -144,10 +147,12 @@ export function mountPot(canvas: HTMLCanvasElement, coins: PotCoin[], { still = 
   const layAll = () => { for (let i = 0; i < list.length; i++) pose(i, clock); mesh.instanceMatrix.needsUpdate = true; };
   layAll();
 
-  let raf = 0, last = 0, wantX = 0, wantY = 0, dead = false;
+  let raf = 0, last = 0, slow = 0, wantX = 0, wantY = 0, dead = false;
   const frame = (now: number) => {
     raf = 0; if (dead) return;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016; last = now;
+    // A weak computer: skip to the end instead of a slideshow.
+    if (dt >= 0.1 && ++slow > 3) { clock = END - 0.001; still = true; wantX = wantY = 0; }
     const falling = clock < END;
     if (falling) { clock = Math.min(END, clock + dt); layAll(); mesh.computeBoundingSphere(); }
     for (const [i, a] of arcs.entries()) a.geometry.setDrawRange(0, Math.floor((a.geometry.index!.count / 3) * Math.min(1, Math.max(0, clock * 0.9 - i * 0.06))) * 3);
