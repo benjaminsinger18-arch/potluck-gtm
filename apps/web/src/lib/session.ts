@@ -1,5 +1,5 @@
 import type { FoundShare } from "@potluck/ai";
-import type { Account, MarketQuery } from "@potluck/core";
+import type { Account, MarketQuery, ScoringConfig } from "@potluck/core";
 import type { FindStatus, MarketBase, Place, Target, Tip } from "@potluck/sources";
 
 /** Results kept while the app is unlocked, so leaving a screen and coming back doesn't lose them. Never written to disk. */
@@ -8,5 +8,6 @@ export interface MarketSession { text: string; q: MarketQuery; base: MarketBase;
 
 export interface NetworkSession { list: Account[]; q: string; type: string; state: string; signal: string; tier: string; sort: "like" | "fit" | "name" }
 
-export const session: { networks: NetworkSession | null; tab: string; find: FindSession | null; market: MarketSession | null; prefill: { what: string; where: string } | null } = { networks: null, tab: "all", find: null, market: null, prefill: null };
-export function clearSession() { session.networks = null; session.tab = "all"; session.find = null; session.market = null; session.prefill = null; }
+/** `rulesBefore`: the ranking rules from before the AI or Reset replaced them, for Undo. */
+export const session: { rulesBefore: ScoringConfig | null;  networks: NetworkSession | null; tab: string; find: FindSession | null; market: MarketSession | null; prefill: { what: string; where: string } | null } = { rulesBefore: null, networks: null, tab: "all", find: null, market: null, prefill: null };
+export function clearSession() { session.rulesBefore = null; session.networks = null; session.tab = "all"; session.find = null; session.market = null; session.prefill = null; }

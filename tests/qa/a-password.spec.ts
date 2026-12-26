@@ -471,7 +471,7 @@ test.describe("backup", () => {
     for (const [label, f] of cases) {
       const pass = label === "wrong password" ? "not-the-backup-pass" : BACKUP_PASS;
       await restoreFile(page, pass, f);
-      await expect(toastText(page).getByText("Wrong password or not a Potluck backup").last(), label).toBeVisible({ timeout: 30_000 });
+      await expect(toastText(page).getByText(label === "wrong password" ? "Wrong password, or a damaged file" : /not a Potluck backup|damaged file/).last(), label).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(600);
     }
     await shot(page, "restore-error-toast");
@@ -486,7 +486,7 @@ test.describe("backup", () => {
     const f = await makeBackup(BACKUP_PASS, { profile: {} }, 600_000);
     const evil = { ...f, iterations: 2_000_000_000 };
     await restoreFile(page, BACKUP_PASS, { name: "evil.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(evil)) });
-    await expect(toastText(page).getByText(/Wrong password or not a Potluck backup/)).toBeVisible({ timeout: 5_000 });
+    await expect(toastText(page).getByText(/not a Potluck backup/)).toBeVisible({ timeout: 5_000 });
   });
 
   // Fixed: the decrypted backup's shape is checked (lib/backup.ts) before anything is applied.

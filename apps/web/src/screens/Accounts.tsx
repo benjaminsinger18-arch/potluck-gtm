@@ -14,7 +14,7 @@ import { SHEET_TYPES, readSheet } from "@/lib/sheet";
 import { go } from "@/lib/router";
 import { clearOpen, readOpen } from "@/lib/openOn";
 import { Card, Chip, Empty, Field, Input, Modal, SectionTitle, Select, Switch, Textarea, HelperCommand } from "@/components/ui";
-import { FieldList, NAMES, fieldsOf } from "@/components/Fields";
+import { FieldList, NAMES, fieldsOf, nameOf } from "@/components/Fields";
 import { CompanyTable } from "@/components/CompanyTable";
 import { CompanyPanel, H3 } from "@/components/CompanyPanel";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
@@ -296,7 +296,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
             <label className="block text-xs text-mute">Domain<Input className="mt-1" value={draft.domain} onChange={(e) => setDraft({ ...draft, domain: e.target.value })} aria-invalid={badDomain} /></label>
             {badDomain && <p role="alert" className="text-xs text-flesh">Type a web address, like acme.com</p>}
             {draft.fields.map(([k, v], i) => (
-              <label key={k} className="block text-xs text-mute">{k}<Input className="mt-1" value={v} onChange={(e) => setDraft({ ...draft, fields: draft.fields.map((f, j) => j === i ? [k, e.target.value] : f) })} /></label>
+              <label key={k} className="block text-xs text-mute">{nameOf(k)}<Input className="mt-1" value={v} onChange={(e) => setDraft({ ...draft, fields: draft.fields.map((f, j) => j === i ? [k, e.target.value] : f) })} /></label>
             ))}
             <div className="flex gap-2">
               <ShimmerButton type="submit" size="sm" disabled={!draft.name.trim() || badDomain}>Save</ShimmerButton>

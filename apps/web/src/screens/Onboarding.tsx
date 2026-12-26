@@ -222,7 +222,10 @@ export function Onboarding() {
           : <span />}
         {last
           ? <ShimmerButton size="lg" onClick={finish}>Start <ArrowRight size={18} /></ShimmerButton>
-          : <ShimmerButton size="lg" onClick={() => jump(step + 1)}>Next <ArrowRight size={18} /></ShimmerButton>}
+          : <span className="flex items-center gap-2">
+              <button type="button" onClick={finish} title="You can fill this in later, in Settings" className="tap rounded-lg px-3 py-2 text-sm font-medium text-mute hover:text-zinc-100">Skip setup</button>
+              <ShimmerButton size="lg" onClick={() => jump(step + 1)}>Next <ArrowRight size={18} /></ShimmerButton>
+            </span>}
       </div>
     </div>
   );

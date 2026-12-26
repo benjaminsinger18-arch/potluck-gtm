@@ -117,7 +117,7 @@ What leaves your device:
 
 ## Setup wizard and packs
 
-The setup wizard runs after you create a vault. You can run it again from the command palette (**⌘K / Ctrl+K → Redo setup**). It has five steps. Use the arrow keys to move between choices, Space or Enter to pick. If you reload in the middle, setup picks up at the same step.
+The setup wizard runs after you create a vault. You can run it again from the command palette (**⌘K / Ctrl+K → Redo setup**). It has five steps, all optional: **Skip setup** takes you straight in, and you can fill things in later in Settings. Use the arrow keys to move between choices, Space or Enter to pick. If you reload in the middle, setup picks up at the same step.
 
 ![Setup: pick your field](img/setup.png)
 
@@ -359,7 +359,7 @@ Say what a good customer looks like and let an AI write the rules. Leave the box
 
 1. Type what you want, for example "100G ports in the US, no universities".
 2. If an AI is connected in [Settings](#settings), press **Make rules**. If not, pick ChatGPT, Claude, Copilot, Perplexity, Grok or Le Chat: it opens with the request filled in, and a copy is on your clipboard in case it opens empty.
-3. Paste the answer back. The rules and cutoffs change at once. **Undo** puts the old ones back.
+3. Paste the answer back. The rules and cutoffs change at once. **Undo**, at the top of the page, puts the old ones back, even if you left the page in between. The same goes for **Reset**, which brings back the usual rules for your field. Undo lasts until you lock Potluck or close the tab.
 
 With 20 or more companies, the cutoffs fit your list: about the top 10% go in A and the next 30% in B. **Auto**, next to How they score, does the same after you change rules or companies yourself.
 
