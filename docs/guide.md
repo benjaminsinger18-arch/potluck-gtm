@@ -465,6 +465,7 @@ Under each letter you see how many are left to check.
 **After you send it,** press **Mark sent** (or **Mark called**). Potluck never sends anything itself; it only keeps the date:
 - The message moves to the **Sent** tab, and the company's panel shows it under **So far**.
 - The next follow-up shows the day it's due: 3 days after the first message, then 4, 5 and 7 days after the one before it. When the day comes it moves to the top, marked **Due**.
+- Drafted without follow-ups? **Add follow-ups** writes them for everyone who has only a first message.
 - Press **They replied** and that company's follow-ups go away.
 - Pressed one by mistake? **Not sent** and **Undo reply** take it back.
 - **To send** on the Dashboard counts what is ready or due today. The CSV export has both dates.

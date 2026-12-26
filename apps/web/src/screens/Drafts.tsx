@@ -251,6 +251,32 @@ export function Drafts() {
   const reset = () => { update((w) => (email ? { ...w, templates: w.templates.filter((t) => t.id !== "mine") } : { ...w, [channel]: structuredClone(start) })); toast("Back to the standard template"); };
   const groups: { key: "templates" | "sequence" | "linkedin" | "call"; title: string }[] = email ? [{ key: "templates", title: "First email" }, { key: "sequence", title: "Follow-ups" }] : [{ key: channel, title: channel === "call" ? "Script" : "Messages" }];
 
+  // Everyone is drafted: the list is what you came for, so this card shrinks and the wording box waits under Templates.
+  const slim = !batch.length && mine.length > 0 && !writing;
+  const sound = (
+        <div>
+          <div className="mb-1.5 text-sm font-semibold">How should it sound?</div>
+          <AskAi value={ask} onChange={(v) => update((w) => ({ ...w, ask: { ...w.ask, [channel]: v } }))} label="How should it sound?" placeholder={ASK_HINT[channel]} button="Make template"
+            pack={withVoice(templatePrompt({ channel, ask, sell, now: changed ? toPlain(`${email ? `Subject: ${own!.subject}\n\n` : ""}${(own ?? templates[0]!).body}`) : undefined }), voiceText(ws.brand))} onAnswer={useTemplate} />
+        </div>
+  );
+  // Wrote only the first message, and no reply yet: follow-ups can still be added.
+  const late = more ? mine.filter((d) => d.step === 1 && !mine.some((x) => x.accountId === d.accountId && x.step > 1) && !ws.drafts.some((x) => x.accountId === d.accountId && x.replied) && scored.some((x) => x.account.id === d.accountId)) : [];
+  const addFollowUps = () => {
+    const ctx = contextFrom(ws.icp);
+    const out = late.flatMap((d) => {
+      const s = scored.find((x) => x.account.id === d.accountId)!;
+      return (email ? emailsFor(s, templates, ws.sequence, ws.profile, ctx) : sequenceFor(s, ws.linkedin, ws.profile, ctx, channel)).slice(1)
+        .map((x) => (email && d.subject.trim() && /^re:/i.test(x.subject) ? { ...x, subject: `Re: ${d.subject}` } : x));
+    });
+    const by = new Map<string, Draft[]>();
+    for (const x of out) by.set(x.accountId, [...(by.get(x.accountId) ?? []), x]);
+    update((w) => ({ ...w, drafts: w.drafts.flatMap((d) => (channelOf(d) === channel && d.step === 1 ? [d, ...(by.get(d.accountId) ?? [])] : [d])) }));
+    note(`Added ${plural(out.length, "follow-up")}`);
+    toast(`${plural(out.length, "follow-up")} added`);
+    setTab("drafts");
+  };
+
   return (
     <div>
       <SectionTitle title="Drafts" doc="drafts"
@@ -259,13 +285,9 @@ export function Drafts() {
       <FluidTabs active={channel} onChange={setChannel} className="mb-5"
         tabs={CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; return { id: c.id, label: c.label, icon: <Icon size={16} aria-hidden /> }; })} />
 
-      <Card className="mb-6 space-y-5">
-        <div>
-          <div className="mb-1.5 text-sm font-semibold">How should it sound?</div>
-          <AskAi value={ask} onChange={(v) => update((w) => ({ ...w, ask: { ...w.ask, [channel]: v } }))} label="How should it sound?" placeholder={ASK_HINT[channel]} button="Make template"
-            pack={withVoice(templatePrompt({ channel, ask, sell, now: changed ? toPlain(`${email ? `Subject: ${own!.subject}\n\n` : ""}${(own ?? templates[0]!).body}`) : undefined }), voiceText(ws.brand))} onAnswer={useTemplate} />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-4 border-t border-line pt-5">
+      <Card className={cn("mb-6", slim ? "space-y-3 py-3.5" : "space-y-5")}>
+        {!slim && sound}
+        <div className={cn("flex flex-wrap items-center gap-x-6 gap-y-4", !slim && "border-t border-line pt-5")}>
           <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
             <div className="flex items-baseline gap-2">
               {batch.length ? <><span className="font-display text-3xl font-bold tabular-nums">{batch.length}</span><span className="text-sm text-mute">{batch.length === 1 ? "best one" : "best ones"} next</span></>
@@ -275,10 +297,11 @@ export function Drafts() {
               <div className="mt-2 flex flex-wrap gap-1.5">{batch.slice(0, 4).map((s) => <Chip key={s.account.id} className="max-w-48 truncate">{s.account.name}</Chip>)}{batch.length > 4 && <Chip>+{batch.length - 4}</Chip>}</div>
             )}
           </div>
-          {more > 0 && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={seq} onChange={setSeq} label={`${more}-step sequence`} /> Follow-ups</label>}
-          {hasAi && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={each} onChange={setEach} label="AI writes each one" /> AI writes each</label>}
+          {!slim && more > 0 && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={seq} onChange={setSeq} label={`${more}-step sequence`} /> Follow-ups</label>}
+          {!slim && hasAi && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={each} onChange={setEach} label="AI writes each one" /> AI writes each</label>}
           {writing
             ? <ShimmerButton size="lg" variant="ghost" onClick={() => halt.current()}>Writing {writing.done}/{writing.total}. Stop</ShimmerButton>
+            : slim ? late.length > 0 && <ShimmerButton size="sm" variant="ghost" onClick={addFollowUps}><Reply size={14} /> Add follow-ups for {late.length}</ShimmerButton>
             : <ShimmerButton size="lg" onClick={() => void make()} disabled={!batch.length}><PenLine size={18} /> Draft {batch.length || ""}</ShimmerButton>}
         </div>
         {missing.length > 0 && (
@@ -330,6 +353,7 @@ export function Drafts() {
         )
       ) : (
         <div className="space-y-8">
+          {slim && <Card>{sound}</Card>}
           <p className="text-sm text-mute">Potluck fills in the green parts for each company. Add one by typing it in brackets, like [first name] or [city]. {changed && <button className="inline-flex items-center gap-1 font-semibold text-rind hover:underline" onClick={reset}><RotateCcw size={13} aria-hidden /> Use the standard one</button>}</p>
           {groups.map(({ key: group, title }) => (
             <section key={group}>
