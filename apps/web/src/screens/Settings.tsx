@@ -111,7 +111,7 @@ function StyleSection() {
   const habits = useMemo(() => writingHabits(b.samples), [b.samples]);
   const attempt = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { toast((e as Error).message, "err"); } finally { setBusy(false); } };
   const logo = (f?: File) => f && void attempt(async () => { const l = await readLogo(f); if (!l) throw new Error("Can't read that picture"); set({ logo: l, color: (await mainColor(l)) ?? b.color }); });
-  const fromSite = () => void attempt(async () => { const d = rootDomain(site); if (!d) throw new Error("Type a website, like acme.com"); const r = await brandFrom(d); if (!r) throw new Error("No logo on that website"); set({ logo: r.logo, ...(r.color ? { color: r.color } : {}) }); toast("Got your logo and color"); });
+  const fromSite = () => void attempt(async () => { const d = rootDomain(site); if (!d) throw new Error("Type a website, like acme.com"); const r = await brandFrom(d); if (!r) throw new Error("No logo on that website"); set({ logo: r.logo, ...(r.color ? { color: r.color } : {}) }); toast(r.color ? "Got your logo and color" : "Got your logo. It has no color, so pick one."); });
   const add = (f?: File) => f && void attempt(async () => { const t = await readDoc(f); set({ samples: [b.samples.trim(), t].filter(Boolean).join("\n\n").slice(0, 20_000) }); });
   const area = (k: "samples" | "sound" | "say" | "avoid", label: string, placeholder: string, tall?: boolean) => (
     <label className="block"><span className="mb-1.5 block text-sm font-semibold text-zinc-200">{label}</span>
