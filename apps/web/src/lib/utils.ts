@@ -20,6 +20,8 @@ export function localDay(d: Date | string = new Date()): string {
 }
 
 export const today = () => localDay();
+/** "2026-12-30" as Dec 30. */
+export const sayDay = (day: string) => { const [y, m, d] = day.split("-").map(Number); return new Date(y!, m! - 1, d!).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
 
 export function readFile(f: File): Promise<string> {
   return f.text();

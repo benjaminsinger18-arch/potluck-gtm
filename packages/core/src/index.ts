@@ -7,6 +7,7 @@ export * from "./diff";
 export * from "./csv";
 export * from "./drafts";
 export * from "./outreach";
+export * from "./outbox";
 export * from "./crypto";
 export * from "./pii";
 export * from "./packs";
