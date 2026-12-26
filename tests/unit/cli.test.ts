@@ -24,7 +24,7 @@ import { macStore, findKey, checkKey, type KeyStore, type Run } from "../../pack
 import { resolvePublic } from "../../packages/cli/src/serve";
 import { rewriteDrafts } from "../../packages/cli/src/ai";
 import { main } from "../../packages/cli/src/cli";
-import { draftFor, getPack, scoreAll, accountsFromCsv } from "@potluck/core";
+import { sayName, draftFor, getPack, scoreAll, accountsFromCsv } from "@potluck/core";
 
 const memStore = (): KeyStore => {
   const m = new Map<string, string>();
@@ -114,7 +114,7 @@ describe("draft --ai: odd company names", () => {
         const d = draftFor(scored[0]!, getPack("generic-b2b").templates, profile);
         const r = await rewriteDrafts([d], scored, profile, { kind: "custom", baseUrl: `http://127.0.0.1:${port}/v1`, model: "m", shield: true, store: memStore() }, () => {});
         expect(JSON.parse(seen).messages.map((m: { content: string }) => m.content).join("\n")).not.toContain(name);
-        expect(r.drafts[0]!.subject).toBe(`Hi ${name}`);
+        expect(r.drafts[0]!.subject).toBe(`Hi ${sayName(name)}`);
       } finally { srv.close(); }
     });
   }

@@ -20,11 +20,11 @@ export function CompanyPanel({ s, score = s.fit, onClose, children }: { s: Score
       <motion.div className="fixed inset-0 z-40 bg-seed/20" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} aria-hidden />
       <motion.aside role="dialog" aria-modal aria-label={a.name}
         initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ duration: 0.15 }}
-        className="pop fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto p-6 outline-none">
-        <div className="mb-5 flex items-start justify-between gap-3">
+        className="pop fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto px-6 pb-6 outline-none">
+        <div className="band -mx-6 mb-5 flex items-start justify-between gap-3 px-6 py-6">
           <div className="min-w-0">
-            <div className="flex items-center gap-2"><TierBadge tier={groupOf(s)} />{s.grade && <TierBadge tier={s.tier} />}<span className="font-mono text-sm font-bold tabular-nums">{score}</span><span className="font-mono text-sm text-mute tabular-nums">{s.score} pts</span></div>
-            <h2 className="mt-2 line-clamp-2 text-xl font-semibold break-words" title={a.name}>{a.name}</h2>
+            <div className="flex items-center gap-2"><TierBadge tier={groupOf(s)} />{s.grade && <TierBadge tier={s.tier} />}<span className="font-display text-xl font-bold tabular-nums">{score}</span><span className="text-sm text-mute tabular-nums">{s.score} pts</span></div>
+            <h2 className="mt-2 line-clamp-2 font-display text-2xl leading-tight font-bold break-words" title={a.name}>{a.name}</h2>
             {a.domain && <a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" className="text-sm text-mute hover:text-rind hover:underline">{a.domain}</a>}
           </div>
           <button onClick={onClose} className="rounded-lg p-1.5 text-mute hover:bg-ink-3 hover:text-zinc-100" aria-label="Close"><X size={18} /></button>

@@ -128,3 +128,12 @@ describe("connectors", () => {
     expect(kept).toEqual([]);
   }, 60_000);
 });
+
+describe("company names with dotted or bank endings", () => {
+  it("match the plain spelling", async () => {
+    const { norm } = await import("@potluck/core");
+    for (const n of ["Acme L.L.C.", "Acme LLC", "Acme S.A.", "Acme B.V.", "Acme, N.A.", "Acme, National Association", "Acme Inc."]) expect(norm(n)).toBe("acme");
+    expect(norm("U.S. Bank")).toBe(norm("US Bank"));
+    expect(norm("Banana Republic")).toBe("banana republic");
+  });
+});

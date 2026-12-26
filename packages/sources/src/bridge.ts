@@ -2,6 +2,7 @@ import { norm, rootDomain } from "@potluck/core";
 import type { Source, SourceResult } from "./types";
 import { cachedJson } from "./types";
 import { cleanPhone } from "./discover/util";
+import { peopleFrom, rankOf } from "./people";
 
 const strip = (html: string) => html.replace(/<script\b[\s\S]*?<\/script[^>]*>|<style\b[\s\S]*?<\/style[^>]*>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&amp;|&#\d+;/g, " ").replace(/\s+/g, " ");
 
@@ -54,24 +55,26 @@ export function linksFrom(html: string, base: string): Link[] {
   }
   return out;
 }
+/** The page that lists who runs the company, not a loan officers' or cash-management page. */
+const TEAM = /\b(?:team|leadership|our-people|management|officers|executives?|staff)\b/i, NOT_TEAM = /mortgage|lending|loan|treasury|cash|wealth|property|\.(?:pdf|jpe?g|png)$/i;
 const PAGES = { about: /\b(about|company|who-we-are)/i, careers: /\b(careers?|jobs?|join-us|join-our-team)\b/i, contact: /\bcontact/i };
 
 export const websiteSource: Source = {
   id: "website",
-  label: "Website scan",
+  label: "Their website",
   emoji: "🌐",
-  blurb: "Reads the homepage, about, careers and contact pages: what they do, phone, LinkedIn page, news, role inboxes and hiring.",
+  blurb: "Reads their homepage, about, team, careers and contact pages: who runs it, what they do, phone, LinkedIn page, news and hiring.",
   sends: "The company's web address. The pages are read by Potluck's server, or by your computer when the helper runs.",
   hosts: ["(company websites)"],
   browser: false,
   async run(a, ctx) {
     if (!a.domain) return {};
-    const key = `site:${a.domain}`, had = await ctx.cache?.get(key);
+    const key = `site2:${a.domain}`, had = await ctx.cache?.get(key);
     if (had) return had as SourceResult;
     const base = `https://${a.domain}/`;
     const load = async (path: string, dead?: () => void) => {
-      try { const r = await ctx.fetch(`https://${a.domain}/${path}`, { signal: ctx.signal, headers: { accept: "text/html" } }); if (r.status === 502 || r.status === 504) dead?.(); return r.ok ? (await r.text()).slice(0, 400_000) : ""; }
-      catch { dead?.(); return ""; }
+      try { const r = await ctx.fetch(`https://${a.domain}/${path}`, { signal: ctx.signal ? AbortSignal.any([ctx.signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000), headers: { accept: "text/html" } }); if (r.status === 502 || r.status === 504) dead?.(); return r.ok ? (await r.text()).slice(0, 400_000) : ""; }
+      catch (e) { if ((e as Error).name === "LimitError") throw e; dead?.(); return ""; }
     };
     let down = false;
     const robots = (await load("robots.txt", () => { down = true; })).slice(0, 100_000);
@@ -81,7 +84,10 @@ export const websiteSource: Source = {
     const home = await load(""), links = linksFrom(home, base), own = (u: URL) => rootDomain(u.hostname) === rootDomain(a.domain);
     // The site's own menu says where its pages are; the usual address is the fallback.
     const rest = Object.entries(PAGES).map(([k, re]) => links.find((l) => l.url.hostname.replace(/^www\./, "") === a.domain!.replace(/^www\./, "") && re.test(l.url.pathname))?.url.pathname.slice(1) || k);
-    const html = [home, ...await Promise.all([...new Set(rest)].filter((p) => !robotsBlocks(robots, `/${p}`)).map((p) => load(p)))].join(" ");
+    const team = links.filter((l) => own(l.url)).map((l) => l.url.pathname.slice(1)).find((p) => TEAM.test(p) && !NOT_TEAM.test(p) && p.length < 100 && !robotsBlocks(robots, `/${p}`));
+    const [teamHtml, ...pages] = await Promise.all([team ? load(team) : "", ...[...new Set(rest)].filter((p) => p !== team && !robotsBlocks(robots, `/${p}`)).map((p) => load(p))]);
+    const people = peopleFrom(teamHtml!), boss = people.find((p) => rankOf(p.title) < 6);
+    const html = [home, teamHtml, ...pages].join(" ");
     if (!html.trim()) throw new Error("Website did not answer");
     const text = strip(html);
     const roleEmails = [...new Set((html.match(/\b(?:info|sales|hello|contact|partners|support|noc|ops)@[a-z0-9.-]+\.[a-z]{2,}\b/gi) ?? []).map((e) => e.toLowerCase()))].sort();
@@ -94,8 +100,8 @@ export const websiteSource: Source = {
     const kw = String(a.fields.keywords ?? "").split(/[,;]/).map((k) => k.trim().toLowerCase()).filter(Boolean);
     const hits = kw.filter((k) => text.toLowerCase().includes(k));
     const out: SourceResult = {
-      fields: { ...(about ? { about } : {}), ...(phone ? { phone } : {}), ...(linkedin ? { linkedin } : {}), ...(jobs ? { careers_page: jobs } : {}), ...(hiring ? { site_hiring: true } : {}) },
-      lists: { news, role_emails: roleEmails, keyword_hits: hits },
+      fields: { ...(about ? { about } : {}), ...(phone ? { phone } : {}), ...(linkedin ? { linkedin } : {}), ...(jobs ? { careers_page: jobs } : {}), ...(hiring ? { site_hiring: true } : {}), ...(boss ? { contact: boss.name, contact_title: boss.title, contact_source: base + team } : {}) },
+      lists: { ...(people.length ? { people: people.map((p) => `${p.name}, ${p.title}`) } : {}), news, role_emails: roleEmails, keyword_hits: hits },
       notes: roleEmails.length ? ["Role inboxes found: use only for a first touch you'd be happy to defend; never market to NOC/support."] : [],
     };
     await ctx.cache?.set(key, out);
@@ -109,7 +115,7 @@ type Subs = { sicDescription?: string; stateOfIncorporation?: string; addresses?
 /** SEC EDGAR: public US companies, SIC industry, recent 8-K events. Runs via the CLI bridge (no browser CORS). */
 export const edgarSource: Source = {
   id: "edgar",
-  label: "SEC EDGAR (US public cos)",
+  label: "US public companies (SEC)",
   emoji: "🏛️",
   blurb: "For US-listed companies: industry code, HQ state and recent 8-K filings (exec changes, deals).",
   sends: "The company name, matched locally against SEC's public ticker list; then one request to data.sec.gov.",

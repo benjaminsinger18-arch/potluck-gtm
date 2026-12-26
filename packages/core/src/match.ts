@@ -7,8 +7,10 @@ export function norm(name: string): string {
     .toLowerCase()
     .normalize("NFKD").replace(/[̀-ͯ]/g, "")
     .replace(/\bas\d+\b/g, " ")
+    .replace(/\b(?:[a-z]\.){2,}/g, (m) => `${m.replace(/\./g, "")} `) // L.L.C. is LLC
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/[ ]+(?:na|national association) *$/, "") // a US bank's "Inc."
     .replace(LEGAL, " ")
     .replace(/\s+/g, " ")
     .trim();

@@ -41,6 +41,6 @@ export function previewPrompt(ws: Workspace, p: PromptPack, ctx: { names?: strin
 }
 
 export function splitSubject(t: string): { subject?: string; body: string } {
-  const m = t.trim().match(/^subject:\s*(.+)\n+([\s\S]*)$/i);
+  const m = t.trim().match(/^[*_#\s]*subject:[*_ \t]*(.+?)[*_ \t]*\n+([\s\S]*)$/i);
   return m ? { subject: m[1]!.trim(), body: m[2]!.trim() } : { body: t.trim() };
 }

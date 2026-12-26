@@ -1,5 +1,7 @@
+import { applyBrand } from "@/lib/brand";
+import { SETTINGS_SECTION } from "@/lib/openOn";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode, useId } from "react";
 import {
   LayoutDashboard, Building2, Target, SlidersHorizontal, Sparkles, Radar, PenLine, BookOpen, Settings, Lock, Search,
   ShieldCheck, Wand2, Download, Menu, X, Compass, FileText, PieChart, MapPin,
@@ -11,21 +13,25 @@ import { onEgress, type EgressEvent } from "@/lib/egress";
 import { openOnCompanies } from "@/lib/openOn";
 import { REPO_URL, VERSION, GUIDE_URL } from "@/lib/meta";
 import { Tour, startTour } from "@/components/Tour";
+import { Broken } from "@/components/Broken";
+import { followPointer } from "@/lib/lamp";
 import { cn } from "@/lib/utils";
 import { CommandPalette, type CommandItem } from "@/components/watermelon/command-search";
 import { IconButton, Kbd, modKey, useFocusTrap } from "@/components/ui";
 import { PotOfGold } from "./PotOfGold";
 import { Dashboard } from "./Dashboard";
-import { Market } from "./Market";
-import { Find } from "./Find";
-import { Accounts } from "./Accounts";
-import { Scoring } from "./Scoring";
-import { Lookalike } from "./Lookalike";
-import { Signals } from "./Signals";
-import { Drafts } from "./Drafts";
-import { Playbook } from "./Playbook";
-import { SettingsScreen } from "./Settings";
 import { Onboarding } from "./Onboarding";
+
+// Each screen loads by itself, so the first page is quick. The rest follow while you read it.
+const parts = {
+  market: () => import("./Market"), find: () => import("./Find"), accounts: () => import("./Accounts"), scoring: () => import("./Scoring"), lookalike: () => import("./Lookalike"),
+  signals: () => import("./Signals"), drafts: () => import("./Drafts"), playbook: () => import("./Playbook"), settings: () => import("./Settings"),
+};
+const Market = lazy(() => parts.market().then((m) => ({ default: m.Market }))), Find = lazy(() => parts.find().then((m) => ({ default: m.Find })));
+const Accounts = lazy(() => parts.accounts().then((m) => ({ default: m.Accounts }))), Scoring = lazy(() => parts.scoring().then((m) => ({ default: m.Scoring })));
+const Lookalike = lazy(() => parts.lookalike().then((m) => ({ default: m.Lookalike }))), Signals = lazy(() => parts.signals().then((m) => ({ default: m.Signals })));
+const Drafts = lazy(() => parts.drafts().then((m) => ({ default: m.Drafts }))), Playbook = lazy(() => parts.playbook().then((m) => ({ default: m.Playbook })));
+const SettingsScreen = lazy(() => parts.settings().then((m) => ({ default: m.SettingsScreen })));
 
 type NavItem = { id: Route; label: string; icon: typeof LayoutDashboard };
 const GROUPS: { label: string; items: NavItem[] }[] = [
@@ -89,6 +95,7 @@ function Brand({ small }: { small?: boolean }) {
 }
 
 function Nav({ active, onPick }: { active: Route; onPick?: () => void }) {
+  const id = useId();
   return (
     <nav aria-label="Main" className="flex flex-col gap-4">
       {GROUPS.map((g) => (
@@ -100,8 +107,9 @@ function Nav({ active, onPick }: { active: Route; onPick?: () => void }) {
               return (
                 <li key={n.id}>
                   <button type="button" data-nav={n.id} aria-current={on ? "page" : undefined} onClick={() => { go(n.id); onPick?.(); }}
-                    className={cn("flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-                      on ? "bg-ink-3 text-zinc-100" : "text-zinc-400 hover:bg-ink-3 hover:text-zinc-100")}>
+                    className={cn("relative isolate flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                      on ? "text-zinc-100" : "text-zinc-400 hover:bg-ink-3 hover:text-zinc-100")}>
+                    {on && <motion.span layoutId={id} className="absolute inset-0 -z-10 rounded-lg bg-ink-3 shadow-[inset_3px_0_0_var(--rind)]" transition={{ type: "spring", stiffness: 480, damping: 38 }} aria-hidden />}
                     <n.icon size={16} className={cn("shrink-0", on && "text-rind")} />
                     {n.label}
                   </button>
@@ -115,10 +123,15 @@ function Nav({ active, onPick }: { active: Route; onPick?: () => void }) {
   );
 }
 
+const openStyle = () => { try { sessionStorage.setItem(SETTINGS_SECTION, "style"); } catch { /* storage off */ } go("settings"); };
+
 function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () => void; onLock: () => void; saving: boolean }) {
+  const { ws } = useWs();
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto px-3 py-4">
-      <div className="px-2"><Brand /></div>
+      <div className="px-2"><Brand />
+        {(ws.brand.logo || (ws.brand.color && ws.profile.company)) && <button type="button" onClick={() => { openStyle(); onPick?.(); }} title="Your style" className="mt-3 flex w-full items-center gap-2.5 rounded-lg bg-ink-2 px-2.5 py-2 text-left text-sm font-semibold hover:bg-ink-3">
+          {ws.brand.logo && <img src={ws.brand.logo} alt="" className="size-7 shrink-0 rounded-md bg-white object-contain p-0.5" />}<span className="truncate">{ws.profile.company || "Your company"}</span></button>}</div>
       <button type="button" onClick={() => { onPick?.(); window.dispatchEvent(new Event("potluck:palette")); }}
         className="flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm text-mute transition-colors hover:text-zinc-100">
         <Search size={15} /> <span className="flex-1 text-left">Search</span> <Kbd>{modKey}K</Kbd>
@@ -152,7 +165,7 @@ function MobileMenu({ open, onClose, children }: { open: boolean; onClose: () =>
           <div className="absolute inset-0 bg-seed/35" onClick={onClose} />
           <motion.aside ref={box} id="mobile-menu" role="dialog" aria-modal="true" aria-label="Menu" tabIndex={-1}
             initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ type: "spring", stiffness: 340, damping: 34 }}
-            className="pop absolute inset-y-0 left-0 w-[min(17rem,85vw)] rounded-r-3xl outline-none">
+            className="band absolute inset-y-0 left-0 w-[min(17rem,85vw)] rounded-r-3xl outline-none">
             <IconButton label="Close menu" onClick={onClose} className="absolute top-4 right-3 z-10"><X size={18} /></IconButton>
             {children}
           </motion.aside>
@@ -171,7 +184,16 @@ export function Shell() {
   const r: Route = firstRun ? "onboarding" : route;
 
   // New screen starts at the top, and the mobile menu never outlives a navigation.
+  // Fetched early, so a screen still opens after an update or without a connection.
+  // One at a time and after a moment, so the screen you are looking at comes first.
+  useEffect(() => {
+    let gone = false;
+    const t = setTimeout(async () => { for (const load of Object.values(parts)) { if (gone) return; await load().catch(() => {}); } }, 1200);
+    return () => { gone = true; clearTimeout(t); };
+  }, []);
   useEffect(() => { main.current?.scrollTo({ top: 0 }); setMobile(false); }, [r]);
+  useEffect(followPointer, []);
+  useEffect(() => { applyBrand(ws.brand.color); return () => applyBrand(""); }, [ws.brand.color]);
 
   const commands: CommandItem[] = useMemo(() => [
     ...NAV.map((n) => ({ id: n.id, title: n.label, section: "Go to", icon: <n.icon size={16} />, action: () => go(n.id) })),
@@ -189,7 +211,7 @@ export function Shell() {
     <div className="flex h-full">
       <Tour ready={ws.onboarded && r !== "onboarding"} />
       {!firstRun && (
-        <aside className="hidden w-56 shrink-0 border-r border-line bg-ink-2 lg:block">
+        <aside className="band hidden w-56 shrink-0 border-r border-line lg:block">
           <Side active={r} onLock={lockNow} saving={saving} />
         </aside>
       )}
@@ -199,7 +221,7 @@ export function Shell() {
         </MobileMenu>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className={cn("sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-ink-2 px-3 py-2 md:px-6", !firstRun && "lg:hidden")}>
+        <header className={cn("band sticky top-0 z-30 flex items-center gap-2 border-b border-line px-3 py-2 md:px-6", !firstRun && "lg:hidden")}>
           {!firstRun && (
             <IconButton label="Menu" aria-expanded={mobile} aria-controls="mobile-menu" onClick={() => setMobile(true)}><Menu size={20} /></IconButton>
           )}
@@ -210,13 +232,10 @@ export function Shell() {
             <IconButton label="Lock" onClick={() => lockNow()}><Lock size={16} /></IconButton>
           </div>
         </header>
-        <main ref={main} className="min-w-0 flex-1 overflow-y-auto px-4 pt-5 pb-16 md:px-8 md:pt-7">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={r} data-screen={r} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              transition={{ duration: 0.1 }} className="mx-auto max-w-7xl">
-              {SCREENS[r]()}
-            </motion.div>
-          </AnimatePresence>
+        <main ref={main} className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+          <div className="overflow-x-clip px-4 pt-5 pb-16 md:px-8 md:pt-7">
+            <Broken key={r}><Suspense fallback={null}><div data-screen={r} className="mx-auto max-w-7xl">{SCREENS[r]()}</div></Suspense></Broken>
+          </div>
         </main>
       </div>
       <CommandPalette items={commands} />

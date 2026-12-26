@@ -1,0 +1,217 @@
+import { norm, rootDomain, type Account, type FieldValue } from "@potluck/core";
+import type { Source, SourceContext } from "./types";
+import { cachedJson } from "./types";
+import { gdelt } from "./discover/news";
+import { sleep } from "./discover/util";
+
+// Public records about a company. None needs a key. They are searched by name or website, so each one has to prove
+// it found the same company: another firm's numbers are worse than none.
+
+/** Names so common that a match by name alone says nothing, like "First State Bank". */
+const COMMON = new Set("the of and a first second state national community commercial bank banks trust savings federal american america united citizens farmers merchants peoples people security city county home central valley company group services service solutions global international digital systems partners capital financial insurance health medical care center".split(" "));
+export const plainName = (a: Account) => a.name.replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim();
+export const isCommon = (name: string) => norm(name).split(" ").every((w) => COMMON.has(w) || w.length < 2);
+
+/** One request at a time with a pause between, for services that count requests a minute. */
+function lane(gap: number) {
+  let last: Promise<unknown> = Promise.resolve(), at = 0;
+  return (ctx: SourceContext): SourceContext => ({
+    ...ctx,
+    fetch: ((input: RequestInfo | URL, init?: RequestInit) => {
+      const run = last.then(async () => {
+        if (ctx.signal?.aborted) throw new DOMException("Stopped", "AbortError");
+        const wait = at + gap - Date.now();
+        if (wait > 0) await sleep(wait, ctx.signal);
+        at = Date.now();
+        // The time limit starts now, not while waiting in line.
+        const limit = AbortSignal.timeout(15_000);
+        return ctx.fetch(input, { ...init, signal: ctx.signal ? AbortSignal.any([ctx.signal, limit]) : limit });
+      });
+      last = run.catch(() => undefined);
+      return run;
+    }) as typeof fetch,
+  });
+}
+
+/* ---------- website age ---------- */
+
+const RDAP: Record<string, string> = { com: "https://rdap.verisign.com/com/v1", net: "https://rdap.verisign.com/net/v1", org: "https://rdap.publicinterestregistry.org/rdap" };
+type Rdap = { events?: { eventAction?: string; eventDate?: string }[] } | null;
+
+export const domainAgeSource: Source = {
+  id: "domain-age", label: "Website age", emoji: "📅",
+  blurb: "The year the web address was first registered. New ones are often new companies.",
+  sends: "The company domain, to the public registry for .com, .net and .org addresses.",
+  hosts: ["rdap.verisign.com", "rdap.publicinterestregistry.org"], browser: true,
+  async run(a, ctx) {
+    const d = rootDomain(a.domain ?? ""), base = RDAP[d.split(".").pop() ?? ""];
+    if (!d || !base) return {};
+    const j = (await cachedJson(ctx, `${base}/domain/${encodeURIComponent(d)}`)) as Rdap;
+    const year = Number(j?.events?.find((e) => e.eventAction === "registration")?.eventDate?.slice(0, 4));
+    return year > 1980 ? { fields: { website_since: year } } : {};
+  },
+};
+
+/* ---------- legal name and parent ---------- */
+
+type Lei = { attributes: { lei: string; entity: { legalName: { name: string }; status: string; headquartersAddress: { city?: string; region?: string; country?: string } } }; relationships?: Record<string, { links?: Record<string, string> }> };
+const gleif = lane(1050);
+
+export const legalSource: Source = {
+  id: "gleif", label: "Legal name and parent", emoji: "🏛️", late: 1,
+  blurb: "The registered legal name, head office and parent company, from the global company register.",
+  sends: "The company name, to GLEIF, the public register of legal entities.",
+  hosts: ["api.gleif.org"], browser: true,
+  async run(a, ctx) {
+    const name = plainName(a), c = gleif(ctx);
+    if (name.length < 3) return {};
+    const j = (await cachedJson(c, `https://api.gleif.org/api/v1/lei-records?${new URLSearchParams({ "filter[entity.legalName]": name.replace(/,/g, " "), "page[size]": "20" })}`)) as { data?: Lei[] } | null;
+    const same = (j?.data ?? []).filter((r) => r.attributes.entity.status === "ACTIVE" && norm(r.attributes.entity.legalName.name) === norm(name));
+    const state = String(a.fields.state ?? "").toUpperCase(), where = (r: Lei) => (r.attributes.entity.headquartersAddress.region ?? "").split("-").pop()!.toUpperCase();
+    // With the state known it has to agree. Without it, only a single hit with a telling name counts.
+    const fit = /^[A-Z]{2}$/.test(state) ? same.filter((r) => where(r) === state) : isCommon(name) ? [] : same;
+    // "Acme Bank" and "Acme Bank Holdings" compare as equal, so with several the one written the same wins.
+    const bare = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), exact = fit.length > 1 ? fit.filter((r) => bare(r.attributes.entity.legalName.name) === bare(name)) : fit;
+    if (exact.length !== 1) return {};
+    const r = exact[0]!, hq = r.attributes.entity.headquartersAddress;
+    const fields: Record<string, FieldValue> = { legal_name: r.attributes.entity.legalName.name };
+    if (hq.city) fields.city = hq.city;
+    if (hq.country === "US" && hq.region) fields.state = where(r);
+    if (r.relationships?.["direct-parent"]?.links?.["lei-record"]) {
+      const p = (await cachedJson(c, `https://api.gleif.org/api/v1/lei-records/${r.attributes.lei}/direct-parent`)) as { data?: Lei } | null;
+      const parent = p?.data?.attributes.entity.legalName.name;
+      if (parent) fields.parent = parent;
+    }
+    return { fields };
+  },
+};
+
+/* ---------- phone app ---------- */
+
+type App = { trackName: string; sellerUrl?: string; averageUserRating?: number; userRatingCount?: number; currentVersionReleaseDate?: string };
+const store = lane(3100); // about 20 searches a minute
+
+export const appSource: Source = {
+  id: "app-store", label: "iPhone app", emoji: "📱", late: 3,
+  blurb: "Their iPhone app: rating, number of ratings and last update.",
+  sends: "The company name, to Apple's public App Store search.",
+  hosts: ["itunes.apple.com"], browser: true,
+  async run(a, ctx) {
+    if (!a.domain) return {};
+    const j = (await cachedJson(store(ctx), `https://itunes.apple.com/search?${new URLSearchParams({ term: plainName(a), entity: "software", country: "us", limit: "10" })}`)) as { results?: App[] } | null;
+    // Only an app that names the company's own website.
+    const mine = (j?.results ?? []).filter((x) => x.sellerUrl && rootDomain(x.sellerUrl) === rootDomain(a.domain!)).sort((x, y) => (y.userRatingCount ?? 0) - (x.userRatingCount ?? 0))[0];
+    if (!mine) return {};
+    return { fields: { app_name: mine.trackName, ...(mine.userRatingCount ? { app_rating: Math.round((mine.averageUserRating ?? 0) * 10) / 10, app_ratings: mine.userRatingCount } : {}), ...(mine.currentVersionReleaseDate ? { app_updated: mine.currentVersionReleaseDate.slice(0, 10) } : {}) } };
+  },
+};
+
+/* ---------- government contracts ---------- */
+
+type Spend = { results?: { name?: string; amount?: number }[] } | null;
+const spending = lane(900); // it turns people away for a while after about 35 quick questions
+const day = (back = 0) => new Date(Date.now() - back * 864e5).toISOString().slice(0, 10);
+
+export const contractsSource: Source = {
+  id: "contracts", label: "Government contracts", emoji: "🧾", late: 1,
+  blurb: "US federal contracts of the last two years: how much, and from which agencies.",
+  sends: "The company name, to the US government's public spending API.",
+  hosts: ["api.usaspending.gov"], browser: true,
+  async run(a, ctx) {
+    const name = plainName(a);
+    if (name.length < 4 || isCommon(name)) return {};
+    const ask = async (kind: string, text: string, limit: number) => (await cachedJson(spending(ctx), `https://api.usaspending.gov/api/v2/search/spending_by_category/${kind}/`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ filters: { recipient_search_text: [text], award_type_codes: ["A", "B", "C", "D"], time_period: [{ start_date: `${new Date().getUTCFullYear() - 2}-01-01`, end_date: day() }] }, category: kind, limit }),
+    })) as Spend;
+    const mine = ((await ask("recipient", name, 25))?.results ?? []).filter((r) => norm(r.name ?? "") === norm(name) && (r.amount ?? 0) > 0);
+    if (!mine.length) return {};
+    const from = ((await ask("awarding_agency", mine[0]!.name!, 3))?.results ?? []).filter((r) => (r.amount ?? 0) > 0).map((r) => r.name!).filter(Boolean);
+    return { fields: { fed_contracts_usd: Math.round(mine.reduce((s, r) => s + r.amount!, 0)) }, lists: { agencies: from } };
+  },
+};
+
+/* ---------- headlines ---------- */
+
+let quiet = 0; // while the news service is down, a long list should not wait on it company by company
+
+export const headlinesSource: Source = {
+  id: "headlines", label: "News headlines", emoji: "🗞️", late: 8,
+  blurb: "Recent headlines that name the company. The news service takes one question every 8 seconds, so long lists take a while.",
+  sends: "The company name, to the free GDELT news search.",
+  hosts: ["api.gdeltproject.org"], browser: true,
+  async run(a, ctx) {
+    const name = plainName(a).replace(/["()]/g, "").replace(/,? (?:inc|llc|ltd|corp|co|n\.?a|national association)\.?$/i, "");
+    if (name.length < 5 || isCommon(name)) return {};
+    if (Date.now() < quiet) throw new Error("News is busy");
+    const found = await gdelt(ctx, `"${name}" sourcelang:eng`, "3m", 25, () => Date.now() < quiet).catch((e: Error) => { if (e.message === "News is busy") quiet = Date.now() + 120_000; throw e; });
+    const stories = found.filter((s) => ` ${norm(s.title)} `.includes(` ${norm(name)} `)).slice(0, 5);
+    return stories.length ? { lists: { headlines: stories.map((s) => `${s.title} (${s.date})`) } } : {};
+  },
+};
+
+/* ---------- health: recalls and trials ---------- */
+
+const HEALTH = /\b(?:health\w*|medic\w*|hospital|clinic\w*|pharma\w*|bio\w*|thera\w*|surg\w*|dental|diagnos\w*|device\w*|life sciences?|laborator\w*|food\w*|beverage|nutrition|genom\w*|vaccin\w*)\b/i;
+const about = (a: Account) => `${a.name} ${a.fields.industry ?? ""} ${a.fields.segment ?? ""}`;
+type Recall = { results?: { recalling_firm?: string; report_date?: string; reason_for_recall?: string }[] } | null;
+
+export const recallsSource: Source = {
+  id: "fda", label: "FDA recalls", emoji: "⚕️", late: 1,
+  blurb: "Drug, device and food recalls of the last three years. Only for health and food companies.",
+  sends: "The company name, to the FDA's public API. Companies outside health and food are skipped.",
+  hosts: ["api.fda.gov"], browser: true,
+  async run(a, ctx) {
+    const name = plainName(a).replace(/["\\]/g, "");
+    if (!HEALTH.test(about(a)) || isCommon(name)) return {};
+    const since = day(3 * 365).replace(/-/g, "");
+    const got: { date: string; why: string }[] = [];
+    for (const kind of ["device", "drug", "food"]) {
+      const j = (await cachedJson(ctx, `https://api.fda.gov/${kind}/enforcement.json?search=recalling_firm:%22${encodeURIComponent(name)}%22+AND+report_date:%5B${since}+TO+${day().replace(/-/g, "")}%5D&sort=report_date:desc&limit=100`)) as Recall;
+      for (const r of j?.results ?? []) if (norm(r.recalling_firm ?? "") === norm(name)) got.push({ date: r.report_date ?? "", why: (r.reason_for_recall ?? "").replace(/\s+/g, " ").slice(0, 120) });
+    }
+    if (!got.length) return {};
+    got.sort((x, y) => y.date.localeCompare(x.date));
+    const iso = (d: string) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+    return { fields: { recalls_3y: got.length, last_recall: iso(got[0]!.date) }, lists: { recalls: got.slice(0, 5).map((r) => `${r.why} (${iso(r.date)})`) } };
+  },
+};
+
+type Trials = { studies?: { protocolSection?: { identificationModule?: { briefTitle?: string }; sponsorCollaboratorsModule?: { leadSponsor?: { name?: string } }; statusModule?: { overallStatus?: string } } }[] } | null;
+
+export const trialsSource: Source = {
+  id: "trials", label: "Clinical trials", emoji: "🧪", late: 1,
+  blurb: "Clinical trials the company runs now. Only for health companies.",
+  sends: "The company name, to ClinicalTrials.gov. Companies outside health are skipped.",
+  hosts: ["clinicaltrials.gov"], browser: true,
+  async run(a, ctx) {
+    const name = plainName(a);
+    if (!HEALTH.test(about(a)) || isCommon(name)) return {};
+    const j = (await cachedJson(ctx, `https://clinicaltrials.gov/api/v2/studies?${new URLSearchParams({ "query.lead": name, "filter.overallStatus": "RECRUITING,NOT_YET_RECRUITING,ACTIVE_NOT_RECRUITING", pageSize: "100", sort: "LastUpdatePostDate:desc", fields: "BriefTitle,LeadSponsorName,OverallStatus" })}`)) as Trials;
+    const mine = (j?.studies ?? []).filter((s) => norm(s.protocolSection?.sponsorCollaboratorsModule?.leadSponsor?.name ?? "") === norm(name));
+    return mine.length ? { fields: { trials_active: mine.length }, lists: { trials: mine.slice(0, 5).map((s) => s.protocolSection?.identificationModule?.briefTitle ?? "").filter(Boolean) } } : {};
+  },
+};
+
+/* ---------- nonprofits ---------- */
+
+const NONPROFIT = /\b(?:non-?profit\w*|foundation|association|charit\w*|universit\w*|college|school|church|ministr\w*|museum|society|hospital|food bank|ymca|united way)\b/i;
+type Orgs = { organizations?: { ein: number; name: string; state?: string }[] } | null;
+type Org = { organization?: { ein: number }; filings_with_data?: { tax_prd_yr?: number; totrevenue?: number; totassetsend?: number }[] } | null;
+
+export const nonprofitSource: Source = {
+  id: "irs", label: "Nonprofit money", emoji: "🤝",
+  blurb: "For US nonprofits: yearly income and assets, from their tax filings.",
+  sends: "The name, to ProPublica's nonprofit search. Others are skipped.",
+  hosts: ["projects.propublica.org"], browser: false,
+  async run(a, ctx) {
+    const name = plainName(a), state = String(a.fields.state ?? "").toUpperCase();
+    if (!NONPROFIT.test(about(a))) return {};
+    const j = (await cachedJson(ctx, `https://projects.propublica.org/nonprofits/api/v2/search.json?q=${encodeURIComponent(name)}`)) as Orgs;
+    const same = (j?.organizations ?? []).filter((o) => norm(o.name) === norm(name) && (!/^[A-Z]{2}$/.test(state) || o.state === state));
+    if (same.length !== 1) return {};
+    const f = ((await cachedJson(ctx, `https://projects.propublica.org/nonprofits/api/v2/organizations/${same[0]!.ein}.json`)) as Org)?.filings_with_data?.[0];
+    if (!f) return {};
+    return { fields: { ...(f.totrevenue ? { yearly_income_usd: f.totrevenue } : {}), ...(f.totassetsend ? { total_assets_usd: f.totassetsend } : {}), ...(f.tax_prd_yr ? { filing_year: f.tax_prd_yr } : {}) } };
+  },
+};

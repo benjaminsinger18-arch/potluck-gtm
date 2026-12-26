@@ -59,18 +59,18 @@ export function Signals() {
       {/* Two steps, one row. The next step is the filled button. */}
       <div className="panel mb-6 grid gap-3 rounded-2xl p-3 sm:grid-cols-2">
         <div className="flex items-center gap-3 rounded-xl px-2 py-1">
-          <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-sm font-bold", last ? "bg-rind/15 text-rind" : "bg-rind text-white")}>1</span>
+          <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-sm font-bold", last ? "bg-rind/15 text-rind" : "bg-rind text-on-rind")}>1</span>
           <div className="min-w-0 flex-1">
             <div className="font-semibold">Save</div>
-            <div className="truncate text-xs text-mute">{last ? `Last ${localDay(last.at)}` : "Never"}</div>
+            <div className="truncate text-xs text-mute">{last ? `Last ${localDay(last.at)}` : "Not yet"}</div>
           </div>
           <ShimmerButton size="sm" variant={last ? "ghost" : "melon"} onClick={snapshot}><Camera size={14} /> Save today</ShimmerButton>
         </div>
         <div className="flex items-center gap-3 rounded-xl px-2 py-1">
-          <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-sm font-bold", last ? "bg-rind text-white" : "bg-ink-3 text-mute")}>2</span>
+          <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-sm font-bold", last ? "bg-rind text-on-rind" : "bg-ink-3 text-mute")}>2</span>
           <div className="min-w-0 flex-1">
             <div className="font-semibold">Compare</div>
-            <div className="truncate text-xs text-mute">{last ? "After new info" : "Save first"}</div>
+            <div className="truncate text-xs text-mute">{last ? "After new info" : "Save today's list first"}</div>
           </div>
           <ShimmerButton size="sm" variant={last ? "melon" : "ghost"} onClick={compare} disabled={!last}><GitCompare size={14} /> Compare</ShimmerButton>
         </div>

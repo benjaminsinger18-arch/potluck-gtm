@@ -25,7 +25,12 @@ async function openImport(page: Page) {
   await expect(dlg(page)).toBeVisible();
 }
 async function paste(page: Page, text: string) {
-  await dlg(page).getByLabel(/CSV text|Domains/).fill(text);
+  await dlg(page).getByLabel(/CSV text|Domains/).evaluate((el: HTMLTextAreaElement, t) => {
+    if (t.length < 20_000) { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(el, t); el.dispatchEvent(new Event("input", { bubbles: true })); return; }
+    // A real paste: browsers take minutes to type in thousands of lines, so the app takes the clipboard itself.
+    el.select(); const c = new DataTransfer(); c.setData("text/plain", t); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: c, bubbles: true, cancelable: true }));
+  }, text);
+  await expect(status(page)).not.toHaveText("Reading");
 }
 async function addBtn(page: Page) { return dlg(page).getByRole("button", { name: /^(Add|Update)( \d+)?$/ }); }
 async function importText(page: Page, text: string) {
@@ -197,9 +202,9 @@ test("quoted commas, escaped quotes, embedded newlines", async ({ page, baseURL 
   const g = await setup(page, baseURL);
   await importText(page, fx("quotes-newlines.csv"));
   await expect(rows(page)).toHaveCount(3);
-  await expect(rows(page).filter({ hasText: "Harbor, Inc." })).toHaveCount(1);
+  await expect(page.getByRole("row", { name: /^Harbor, Inc\./ })).toHaveCount(1);
   await expect(rows(page).filter({ hasText: 'Iris "The Best" Labs' })).toHaveCount(1);
-  await rows(page).filter({ hasText: "Harbor, Inc." }).click();
+  await page.getByRole("row", { name: /^Harbor, Inc\./ }).click();
   expect((await fieldsOf(page, "Harbor, Inc.")).industry).toBe("software, cloud");
   clean(g);
 });

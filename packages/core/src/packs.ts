@@ -1,5 +1,6 @@
 import type { ScoringConfig } from "./types";
 import type { Template } from "./drafts";
+import { PERSONAL_EMAIL } from "./outreach";
 import type { FeatureDef } from "./lookalike";
 import { AUDIENCE_PACKS, INDUSTRY_PACKS, INFRA_PLAYBOOK, tiersFor, type PackDef, type PackMeta } from "./industry-packs";
 
@@ -16,6 +17,7 @@ export interface Pack extends Partial<PackMeta> {
 }
 
 const genericTemplates: Template[] = [
+  PERSONAL_EMAIL,
   {
     id: "hiring", label: "Hiring signal", when: { list: "jobs" },
     subject: "{{name}} is hiring: {{list:jobs}}",
@@ -47,7 +49,7 @@ const BASE_PACKS: Pack[] = [
     name: "Startup or B2B company",
     emoji: "🚀",
     blurb: "Size, industry, hiring and stack signals. Works with any CSV.",
-    sources: ["dns", "jobs", "wikidata"],
+    sources: ["website", "fdic", "dns", "jobs", "wikidata"],
     scoring: {
       name: "Any B2B",
       tiers: { A: 0, B: 0 }, // set from the rules below (tiersFor)

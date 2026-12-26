@@ -30,10 +30,12 @@ Plus packs for 13 industries you might sell to. More in the [guide's About secti
 | | |
 |:---|:---|
 | **Size a market** | "Guitar players in Houston", in any wording: how many, from which sources, and where to reach them. [Market](docs/guide.md#market) |
-| **Find** | Every US network and data center, ranked, or local businesses by town. Free public sources. [Find](docs/guide.md#find) |
+| **Find** | Companies that would buy from you, each checked on its own website. Also US networks and data centers, resellers, and local businesses by town. Free public sources. [Find](docs/guide.md#find) |
 | **Rank** | Score companies with rules that fit your world and sort them into groups A, B and C. [Ranking](docs/guide.md#ranking) |
-| **Spot** | Pull free public signals (hiring, tech stack, launches) and see what changed. [Changes](docs/guide.md#changes) |
-| **Draft** | First emails or 5-step sequences, with anything to check highlighted. Never sent. [Drafts](docs/guide.md#drafts) |
+| **Playbook** | Have one? Paste it or drop the file, and it fills in the app. No playbook? Potluck helps you make one. [Playbook](docs/guide.md#playbook) |
+| **Your style** | Your voice, words to never use, logo and color, used in every draft and across the app. [Your style](docs/guide.md#your-style) |
+| **Spot** | Pull free public facts (hiring, tools, launches, people, bank figures, federal contracts, app ratings, recalls, trials) and see what changed. [Changes](docs/guide.md#changes) |
+| **Draft** | Emails, LinkedIn messages and call scripts. Say how they should sound in plain words. Anything to check is highlighted. Never sent. [Drafts](docs/guide.md#drafts) |
 | **Any AI or none** | Claude, OpenAI, Gemini, OpenRouter, Groq, Mistral, Ollama, LM Studio, any OpenAI-compatible URL, copy-paste, or rules only. [AI](docs/guide.md#ai-providers) |
 
 ![Find: US networks and data centers, best first](docs/img/find.png)
@@ -42,8 +44,8 @@ Plus packs for 13 industries you might sell to. More in the [guide's About secti
 
 ## Privacy
 - No account, no tracking, no database. Everything is stored in your browser, encrypted with AES-GCM-256 (PBKDF2, 600k iterations).
-- Nothing leaves the device until you turn on a data source or an AI provider. An egress monitor lists every request; anything not allowed is blocked.
-- PII shield swaps emails, phones and names for tokens before text reaches a cloud AI.
+- Nothing leaves the device until you turn on a data source or an AI provider. Setup turns on the sources that fit your field; they send only when you press Find info or Find. An egress monitor lists every request; anything not allowed is blocked.
+- PII shield swaps emails and phone numbers for tokens before text reaches a cloud AI, and names too in drafts.
 - Found a security problem? See [SECURITY.md](SECURITY.md).
 
 ## Command line

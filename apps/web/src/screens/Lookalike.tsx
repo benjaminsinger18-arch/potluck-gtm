@@ -1,16 +1,17 @@
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { Plus, Sparkles, Check } from "lucide-react";
-import { accountsFromCsv, accountsFromDomains, computeLift, dedupe, type FeatureDef } from "@potluck/core";
+import { accountsFromCsv, accountsFromDomains, computeLift, dedupe, features, sayName, type FeatureDef, type ScoredAccount } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { CHARTER, NAMES } from "@/components/Fields";
 import { Card, Chip, Empty, SectionTitle, Textarea, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
 /** "employees=50-199" → "employees 50-199". */
-const nice = (f: string) => f.replace("=", " ");
+const nice = (f: string) => { const [k = "", v = ""] = f.split(/=(.*)/s); return `${NAMES[k] ?? k.replace(/_/g, " ")}: ${CHARTER[v.toUpperCase()] && k === "charter_type" ? CHARTER[v.toUpperCase()] : v.replace(/\d{5,}/g, (n) => Number(n).toLocaleString("en-US", { notation: "compact" }))}`; };
 const times = (lift: number) => { const x = Math.exp(lift); return x >= 10 ? `${Math.round(x)}×` : `${x.toFixed(1)}×`; };
 
 /** CSV only when the first line has a header-like cell (no dot). "a.com, b.io" stays a domain list. */
@@ -60,11 +61,12 @@ export function Lookalike() {
     if (!list.length) { toast("No domains found", "err"); return; }
     update((w) => {
       const seen = new Set(w.customers.map((c) => (c.domain || c.name).toLowerCase()));
-      const fresh = list.filter((a) => !seen.has((a.domain || a.name).toLowerCase()));
+      const fresh = list.filter((a) => { const k = (a.domain || a.name).toLowerCase(); return !seen.has(k) && !!seen.add(k); });
       return { ...w, accounts: dedupe(w.accounts, list), customers: [...w.customers, ...fresh.map((a) => ({ name: a.name, domain: a.domain }))] };
     });
-    note(`Added ${list.length} won customers for lookalike scoring`);
-    toast(`${list.length} added`);
+    const had = new Set(ws.customers.map((c) => (c.domain || c.name).toLowerCase())), added = new Set(list.map((a) => (a.domain || a.name).toLowerCase()).filter((k) => !had.has(k))).size;
+    if (added) note(`Added ${added} won customers for lookalike scoring`);
+    toast(added ? `${added} added` : "Already customers", added ? "ok" : "info");
     setText("");
   };
 
@@ -81,6 +83,9 @@ export function Lookalike() {
   const maxLift = common[0]?.lift || 1;
   const matches = useMemo(() => scored.filter((s) => s.lookalikePct != null && ["A", "B", "C"].includes(s.tier))
     .sort((a, b) => (b.lookalikePct ?? 0) - (a.lookalikePct ?? 0)).slice(0, 10), [scored]);
+  // Many companies tie for the top, so a percentage says little. What they share says why they are here.
+  const good = useMemo(() => new Map(lifts.filter((l) => l.lift > 0).map((l) => [l.feature, l.lift])), [lifts]);
+  const shares = (s: ScoredAccount) => features(s.account, ws.lookalike.defs).filter((f) => good.has(f)).sort((a, b) => good.get(b)! - good.get(a)!);
   const why = customers.length < 2 ? `Customers ${customers.length}/2` : !ws.lookalike.defs.length ? "Traits 0" : "";
 
   if (!ws.accounts.length) {
@@ -97,7 +102,7 @@ export function Lookalike() {
   return (
     <div>
       <SectionTitle title="Find similar" doc="similar" />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <Card className="space-y-5 self-start">
           <div>
             <h2 className="mb-2 flex items-center justify-between font-display font-bold">Your customers <Chip>{ws.customers.length}</Chip></h2>
@@ -113,9 +118,9 @@ export function Lookalike() {
                   const active = on(d.field);
                   return (
                     <button key={d.field} onClick={() => toggle(d)} aria-pressed={active}
-                      className={cn("inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+                      className={cn("inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
                         active ? "border-rind bg-rind/10 text-rind" : "border-line bg-ink-2 text-mute hover:text-fg")}>
-                      {active && <Check size={12} />}{d.field}
+                      {active && <Check size={12} />}{NAMES[d.field] ?? d.field.replace(/_/g, " ")}
                     </button>
                   );
                 })}
@@ -142,11 +147,11 @@ export function Lookalike() {
                 {matches.map((s) => (
                   <li key={s.account.id} className="flex items-center gap-3 py-2">
                     <TierBadge tier={s.tier} />
-                    <span className="min-w-0 flex-1 truncate font-semibold">{s.account.name}</span>
-                    <div className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-ink-3 sm:block">
-                      <motion.div className="h-full rounded-full bg-rind" initial={{ width: 0 }} animate={{ width: `${s.lookalikePct}%` }} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-semibold" title={s.account.name}>{sayName(s.account.name)}</div>
+                      <div className="truncate text-xs text-mute">{shares(s).slice(0, 3).map(nice).join(", ") || "Nothing in common yet"}</div>
                     </div>
-                    <span className="w-12 text-right font-mono text-sm font-bold tabular-nums text-rind">{s.lookalikePct}%</span>
+                    <span className="shrink-0 text-sm font-semibold text-rind tabular-nums">{shares(s).length} shared</span>
                   </li>
                 ))}
               </ol>
@@ -155,7 +160,7 @@ export function Lookalike() {
 
           {!!lifts.length && (
             <Card>
-              <h2 className="mb-3 font-display text-lg font-bold">What customers share</h2>
+              <h2 className="mb-3 font-display text-lg font-bold">Shared traits</h2>
               <ul className="space-y-2">
                 {common.map((l) => (
                   <li key={l.feature} className="text-sm" title={`${l.customers} customers, ${l.others} others`}>

@@ -6,11 +6,15 @@
 
 @theme {
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
   --font-brand: "Bricolage Grotesque Variable", ui-sans-serif, sans-serif;
   --radius-xl: 0.5rem;
   --radius-2xl: 0.625rem;
   --radius-3xl: 0.75rem;
+}
+
+/* Inline, so a .band can restyle everything inside it by changing the variables. */
+@theme inline {
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
@@ -34,9 +38,10 @@
   --color-zinc-600: var(--z600);
   --color-zinc-700: var(--z700);
   --color-zinc-800: var(--z800);
+  --color-on-rind: var(--on-rind);
 }
 
-/* Light is the default; dark is a setting. Plain panels on a quiet page: emerald is for actions and group A, gold for group B and marks. */
+/* Light is the default; dark is a setting. Plain panels on a quiet page: emerald is for actions; gold, silver and copper are groups A, B and C. */
 :root {
   color-scheme: light;
   --ink: #f7f8f6;   /* page */
@@ -46,9 +51,9 @@
   --fg: #0f2419;    /* shamrock ink */
   --mute: #5b6e61;
   --flesh: #c8323b; --flesh-2: #a82831;      /* errors and destructive only */
-  --rind: #0b7d47; --rind-2: #3f9e3a;        /* emerald: primary + tier A */
+  --rind: #0b7d47; --rind-2: #3f9e3a; --on-rind: #ffffff; /* emerald: actions */
   --lime: #ffdd6b;                            /* gold highlighter */
-  --peach: #a86b00; --grape: #6b3fd0; --sky: #0a6aa8; /* gold text, rainbow accents */
+  --peach: #8a5800; --grape: #6b3fd0; --sky: #0a6aa8; /* gold text, rainbow accents */
   --z100: #0f2419; --z200: #1b3326; --z300: #2f4638; --z400: #4c6255; --z500: #748a7c; --z600: #9fb2a5; --z700: #cfdcd2; --z800: #e8efe9;
 }
 .dark {
@@ -56,18 +61,100 @@
   --ink: #0c1611; --ink-2: #132019; --ink-3: #1a2a21; --line: #26392d;
   --fg: #eef7f0; --mute: #9bb0a2;
   --flesh: #ff6b6b; --flesh-2: #ff9494;
-  --rind: #2fc27a; --rind-2: #8fd36a;
+  --rind: #2fc27a; --rind-2: #8fd36a; --on-rind: #0f2419;
   --lime: #f5c542;
   --peach: #f5c542; --grape: #b49bff; --sky: #6cc6ff;
   --z100: #eef7f0; --z200: #dbe8de; --z300: #c3d4c8; --z400: #9bb0a2; --z500: #768b7d; --z600: #586c5f; --z700: #39493f; --z800: #26332b;
 }
 
+/* Your own color. The hue is yours; the lightness is held where text on it stays readable. */
+:root[data-brand] { --rind: oklch(from var(--brand) min(l, 0.5) min(c, 0.2) h); --rind-2: oklch(from var(--brand) 0.6 min(c, 0.18) h); --on-rind: #ffffff; }
+.dark[data-brand] { --rind: oklch(from var(--brand) max(l, 0.76) min(c, 0.15) h); --rind-2: oklch(from var(--brand) 0.84 min(c, 0.12) h); --on-rind: #10140f; }
+
+/* The green baize: side menu, page head and sign-in. Its own small palette, the same in light and dark. */
+.band {
+  color-scheme: dark;
+  --ink: #0b3a26; --ink-2: #104730; --ink-3: #17573b; --line: #23664a;
+  --fg: #f4faf2; --mute: #b3d1c0;
+  --rind: #ffcf4a; --rind-2: #ffe08a; --on-rind: #2b1f00;
+  --flesh: #ffa3a3; --flesh-2: #ffbdbd; --peach: #ffcf4a;
+  --z100: #f4faf2; --z200: #e2f0e4; --z300: #cfe3d4; --z400: #c0d9ca; --z500: #a3c5b3; --z600: #7da491; --z700: #3f7d61; --z800: #1d5e42;
+  background: var(--ink); color: var(--fg);
+}
+:root[data-brand] .band { --ink: oklch(from var(--brand) 0.3 min(c, 0.09) h); --ink-2: oklch(from var(--brand) 0.35 min(c, 0.1) h); --ink-3: oklch(from var(--brand) 0.4 min(c, 0.1) h); --line: oklch(from var(--brand) 0.46 min(c, 0.1) h); --mute: oklch(from var(--brand) 0.85 min(c, 0.04) h); }
+.dark .band { --ink: #08291b; --ink-2: #0d3624; --ink-3: #13452f; --line: #1b523a; }
+/* Runs edge to edge under a centred page. The page frame clips what sticks out, so nothing scrolls sideways. */
+.bleed { position: relative; isolation: isolate; }
+.bleed::before { content: ""; position: absolute; z-index: -1; inset: 0 -100vmax; background: var(--ink); }
+
+/* Lamplight. Each screen has its own colour of light; it comes on once when the screen opens, and a small light follows the pointer. */
+[data-screen] { --lamp: #ffcf4a; }
+[data-screen="market"] { --lamp: #ff9d6c; }
+[data-screen="find"] { --lamp: #6cc6ff; }
+[data-screen="accounts"] { --lamp: #8fe0b0; }
+[data-screen="drafts"] { --lamp: #b9a2ff; }
+[data-screen="scoring"] { --lamp: #ffcf4a; }
+[data-screen="lookalike"] { --lamp: #ff9bc4; }
+[data-screen="signals"] { --lamp: #ffb347; }
+[data-screen="playbook"] { --lamp: #7fe0d2; }
+.bleed::after {
+  content: ""; position: absolute; z-index: -1; inset: 0 -100vmax; pointer-events: none;
+  background: radial-gradient(38rem 15rem at calc(50% + 14rem) 0, color-mix(in srgb, var(--lamp, #ffcf4a) 30%, transparent), transparent 72%),
+    linear-gradient(to top, color-mix(in srgb, var(--lamp, #ffcf4a) 55%, transparent) 2px, transparent 2px);
+  animation: lamp-on .7s cubic-bezier(.2, .8, .3, 1) both;
+}
+/* Two bands in a row share one lamp. */
+.bleed:has(+ .bleed)::after { display: none; }
+.bleed + .bleed::after { top: -7rem; }
+@keyframes lamp-on { from { opacity: 0; } }
+.lamp > .glow {
+  position: absolute; z-index: -1; left: 0; top: 0; width: 24rem; height: 24rem; margin: -12rem 0 0 -12rem; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--lamp, #ffcf4a) 24%, transparent), transparent);
+  transform: translate(var(--mx, 0), var(--my, 0));
+}
+.lamp:hover > .glow { opacity: 1; }
+/* In the mine it is a headlamp: warmer, and it lights the rock itself. */
+.mine > .glow { z-index: 0; mix-blend-mode: color-dodge; background: radial-gradient(closest-side, rgb(255 207 110 / .5), transparent); }
+
+/* Things you can pick up lift a little and catch the light. */
+.lift { transition: transform .18s cubic-bezier(.2, .8, .3, 1), box-shadow .18s, border-color .18s; }
+.lift:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--rind) 45%, var(--line)); box-shadow: 0 10px 22px -14px rgb(15 36 25 / .45); }
+.lift:active { transform: translateY(0); box-shadow: none; }
+
+/* Score bars fill once, in the metal of their group. */
+.fill { transform-origin: left; animation: fill .6s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes fill { from { transform: scaleX(0); } }
+.metal-A { background: linear-gradient(90deg, #e0a010, #ffcb45); }
+.metal-B { background: linear-gradient(90deg, #8fa19b, #c3cfcb); }
+.metal-C { background: linear-gradient(90deg, #a5653a, #dfa578); }
+/* A coin turns over when you point at its row. */
+tr .coin-A { transition: transform .45s cubic-bezier(.2, .8, .3, 1); }
+tr:hover .coin-A, tr:focus-visible .coin-A { transform: rotateY(360deg); }
+
+/* A button with an edge you push down. */
+.pop-press { --lip: color-mix(in srgb, var(--rind) 68%, black); box-shadow: 0 3px 0 var(--lip); }
+.pop-press { position: relative; overflow: hidden; }
+.pop-press::after { content: ""; position: absolute; inset: 0 60%; pointer-events: none; opacity: 0; background: linear-gradient(100deg, transparent, rgb(255 255 255 / .5), transparent); transform: translateX(-260%); }
+.pop-press:hover:not(:disabled) { background: color-mix(in srgb, var(--rind) 88%, white); }
+.pop-press:hover:not(:disabled)::after { opacity: 1; transform: translateX(260%); transition: transform .6s ease-out; }
+.pop-press:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--lip); }
+.pop-press:disabled { box-shadow: none; }
+
+/* Light behind the pot, after Spell UI's "light-rays" (MIT). Still, so it costs nothing. */
+.rays { background: repeating-conic-gradient(from -6deg at 50% 58%, rgb(255 207 74 / .13) 0 7deg, transparent 9deg 19deg, rgb(255 207 74 / .07) 21deg 24deg, transparent 26deg 36deg); mask-image: radial-gradient(closest-side, #000 18%, transparent 92%); }
+
+/* Coins: the group marks. */
+.coin { border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--edge), inset 0 0 0 3px var(--dish), 0 1px 0 var(--edge); }
+.coin-A { background: #ffcb45; color: #4a3200; --edge: #c98a06; --dish: #ffe08a; }
+.coin-B { background: #d8e0de; color: #2f3f3a; --edge: #8fa19b; --dish: #f0f5f3; }
+.coin-C { background: #dfa578; color: #4d2508; --edge: #a5653a; --dish: #efc6a6; }
+
 html, body, #root { height: 100%; }
 body { @apply bg-ink text-zinc-100 font-sans antialiased; font-feature-settings: "ss01"; }
 
-/* panel: a sheet on the page. pop: something that floats over it. */
+/* panel: a sheet on the page, lit from above. pop: something that floats over it. */
 @layer components {
-  .panel { background: var(--ink-2); border: 1px solid var(--line); }
+  .panel { background: var(--ink-2); border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(15 36 25 / .04), 0 14px 28px -24px rgb(15 36 25 / .3); }
   .pop { background: var(--ink-2); border: 1px solid var(--line); box-shadow: 0 12px 32px -8px rgb(15 36 25 / .22); }
 }
 
@@ -100,3 +187,12 @@ p { text-wrap: pretty; }
 /* Tailwind v4 resets buttons to the default cursor; make every clickable thing look clickable. */
 button:not(:disabled), [role="button"], [role="tab"], [role="switch"], label:has(input), select, summary { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+
+/* Silver is a bar and copper is a rough rock, so the groups differ by shape and not only by colour. */
+.coin-B { border-radius: 5px; clip-path: polygon(16% 10%, 84% 10%, 100% 90%, 0 90%); }
+.coin-C { border-radius: 0; clip-path: polygon(24% 4%, 66% 0, 96% 26%, 100% 66%, 74% 98%, 28% 100%, 2% 72%, 4% 28%); }
+/* Carts on the Prospects screen roll a little when you point at them. */
+.cart-art, .cart-wheel { transition: transform .35s cubic-bezier(.2, .8, .3, 1); }
+.cart:hover .cart-art, .cart[aria-pressed="true"] .cart-art { transform: translateX(5px); }
+.cart:hover .cart-wheel, .cart[aria-pressed="true"] .cart-wheel { transform: rotate(80deg); }
+@media (prefers-reduced-motion: reduce) { .cart-art, .cart-wheel { transition: none; } }

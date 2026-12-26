@@ -1,11 +1,12 @@
 import type { Account, ScoredAccount } from "./types";
 import { getField } from "./rules";
+import { factsText, hookFor, type OutreachChannel } from "./outreach";
 
 export interface Template {
   id: string;
   label: string;
   /** Picked when this field condition is true, first match wins. Omit for the default. */
-  when?: { field?: string; present?: boolean; list?: string };
+  when?: { field?: string; present?: boolean; list?: string; /** Something real is known to open with. */ hook?: boolean };
   subject: string;
   body: string;
 }
@@ -15,6 +16,8 @@ export interface Draft {
   accountName: string;
   templateId: string;
   step: number;
+  /** Left out: an email. */
+  channel?: OutreachChannel;
   subject: string;
   body: string;
   flags: string[];
@@ -86,6 +89,7 @@ export function render(tpl: string, a: Account, extra: Record<string, string> = 
 export function pickTemplate(a: Account, templates: Template[]): Template {
   for (const t of templates) {
     if (!t.when) continue;
+    if (t.when.hook && hookFor(a)) return t;
     if (t.when.list && (a.lists?.[t.when.list]?.length ?? 0) > 0) return t;
     if (t.when.field) {
       const v = getField(a, t.when.field);
@@ -121,15 +125,19 @@ const possessive = (t: string) => t.replace(/s's\b/g, "s'");
 /** The person to greet: a first_name column, else the first word of the contact. Never a role inbox or a technical contact. */
 function firstName(a: Account): string {
   const who = fieldText(a, "contact") || a.contacts?.find((c) => c.name && c.kind !== "technical" && c.kind !== "role")?.name?.trim() || "";
-  const words = who.split(/\s+/);
+  const words = who.replace(/^([^\s,]+), *(\S.*)$/, "$2 $1").split(/\s+/); // "Smith, Jane" is Jane
   return words.length > 1 && !/@/.test(who) ? words[0]!.replace(/^(?:dr|mr|mrs|ms|prof)\.?$/i, "") || words[1]! : "";
 }
 
-export function draftFor(s: ScoredAccount, templates: Template[], p: SenderProfile, step = 1, context: Record<string, string> = {}): Draft {
+/** How you would say a company's name: "Acme Bank, National Association" is Acme Bank. */
+export const sayName = (n: string) => n.replace(/(?:,\s*|\s+)(?:national association|n\.\s?a\.|ssb|inc\.?|incorporated|l\.?l\.?c\.?|ltd\.?)\s*$/i, "").trim() || n;
+
+export function draftFor(s: ScoredAccount, templates: Template[], p: SenderProfile, step = 1, context: Record<string, string> = {}, channel: OutreachChannel = "email"): Draft {
+  const email = channel === "email";
   const tr = (x?: string) => x?.trim() ?? "";
-  const own = step === 1 ? fieldText(s.account, "email_body") : "";
+  const own = email && step === 1 ? fieldText(s.account, "email_body") : "";
   const t = own ? { id: "own", label: "Own", subject: "", body: "" } : pickTemplate(s.account, templates);
-  const extra = { product: tr(p.product), company: tr(p.company), valueProp: tr(p.valueProp), sender: tr(p.senderName), why: whyNow(s.account) };
+  const extra = { product: tr(p.product), company: tr(p.company), valueProp: tr(p.valueProp), sender: tr(p.senderName), why: whyNow(s.account), hook: hookFor({ ...s.account, name: sayName(s.account.name) }, channel), facts: factsText(s), name: sayName(s.account.name) };
   const first = firstName(s.account);
   const defaults = { ...contextFrom(context), ...(first ? { first_name: first } : {}) };
   // An email written for this company is used as it is.
@@ -138,25 +146,17 @@ export function draftFor(s: ScoredAccount, templates: Template[], p: SenderProfi
   if (!own) { subj.text = possessive(subj.text); body.text = possessive(body.text); }
   if (!body.text.trim()) { body.text = "[verify: body]"; body.missing.push("body"); }
   const flags = [...new Set([...subj.missing, ...body.missing])].map((m) => `verify:${m}`);
-  if (!subj.text.trim()) flags.push("missing-subject");
-  if (!p.postalAddress?.trim()) flags.push("missing-postal-address");
+  if (email && !subj.text.trim()) flags.push("missing-subject");
+  if (email && !p.postalAddress?.trim()) flags.push("missing-postal-address");
   if (p.euWarning) flags.push("eu-check-lawful-basis");
   const cleanContacts = (s.account.contacts ?? []).filter((c) => c.kind !== "technical" && c.kind !== "role");
   if ((s.account.contacts?.length ?? 0) > 0 && cleanContacts.length === 0) flags.push("only-technical-or-role-contacts: do not market to them");
-  return { accountId: s.account.id, accountName: s.account.name, templateId: t.id, step, subject: subj.text, body: body.text + (own && tr(p.postalAddress) && plain(own).includes(plain(p.postalAddress)) ? "" : footer(p)), flags };
+  return { accountId: s.account.id, accountName: s.account.name, templateId: t.id, step, ...(email ? {} : { channel }), subject: subj.text, body: body.text + (!email || own && tr(p.postalAddress) && plain(own).includes(plain(p.postalAddress)) ? "" : footer(p)), flags };
 }
 
-/** A 5-touch sequence. Each step uses a different angle, so follow-ups don't repeat. */
-export const SEQUENCE_STEPS = [
-  { day: 0, angle: "trigger", note: "Lead with the signal" },
-  { day: 3, angle: "proof", note: "One proof point" },
-  { day: 7, angle: "question", note: "A sharp question" },
-  { day: 12, angle: "resource", note: "Give something useful" },
-  { day: 20, angle: "breakup", note: "Polite close" },
-] as const;
 
-export function sequenceFor(s: ScoredAccount, steps: Template[], p: SenderProfile, context: Record<string, string> = {}): Draft[] {
-  return steps.slice(0, 5).map((t, i) => draftFor(s, [t], p, i + 1, context));
+export function sequenceFor(s: ScoredAccount, steps: Template[], p: SenderProfile, context: Record<string, string> = {}, channel: OutreachChannel = "email"): Draft[] {
+  return steps.slice(0, 5).map((t, i) => draftFor(s, [t], p, i + 1, context, channel));
 }
 
 /** Next batch: tiers A then B, not yet drafted, one per root domain, capped. */

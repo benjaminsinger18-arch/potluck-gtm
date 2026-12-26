@@ -240,7 +240,7 @@ test("CSV export: header, UTF-8 names, formula cells neutralised, newlines quote
   expect(dl.suggestedFilename()).toMatch(/^potluck-drafts-\d{4}-\d{2}-\d{2}\.csv$/);
   const raw = readFileSync((await dl.path())!);
   const text = raw.toString("utf8").replace(/^\uFEFF/, "");
-  expect(text.split("\n")[0]).toBe("account,step,template,subject,body,flags");
+  expect(text.split("\n")[0]).toBe("account,step,template,subject,body,flags,channel");
   expect(text).toContain("株式会社テスト");
   expect(text).not.toMatch(/(^|,)"?=HYPERLINK/m);
   expect(text).toContain("'=HYPERLINK");
@@ -299,7 +299,7 @@ test("privacy shield hides odd company names in the AI prompt", async ({ page })
   await importCsv(page, `${HEAD}\n株式会社テスト,jp.example,300,software,us,,\n"Harbor, Inc.",harbor.example,300,software,us,,\n🍀 Lucky Co,lucky.example,300,software,us,,\nNimbus Test Co,nimbus.example,300,software,us,,`);
   await makeDrafts(page);
   const leaks: string[] = [];
-  for (const name of ["Nimbus Test Co", "株式会社テスト", "Harbor, Inc.", "🍀 Lucky Co"]) {
+  for (const name of ["Nimbus Test Co", "株式会社テスト", "Harbor", "🍀 Lucky Co"]) {
     await pickDraft(page, name);
     await page.getByRole("button", { name: "What the AI sees" }).click();
     const txt = await page.getByLabel("AI prompt preview").inputValue();
@@ -357,7 +357,7 @@ test("new companies imported after Save show as new, once", async ({ page }) => 
   await expect(eventRows(page)).toHaveCount(2);
   await expect(eventRows(page).filter({ hasText: "Zed Test Co" })).toHaveCount(1);
   await expect(eventRows(page).filter({ hasText: "Yak Test Co" })).toHaveCount(1);
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; // local day, as the app shows it
   await expect(eventRows(page).first()).toContainText(today);
   await compare(page);
   await expect(eventRows(page)).toHaveCount(2);

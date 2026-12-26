@@ -281,7 +281,7 @@ export const INDUSTRY_PACKS: PackDef[] = [
   {
     id: "financial-services", group: "sell", name: "Banks, credit unions & insurers", emoji: "🏦",
     blurb: "Community banks and credit unions: assets, branches, mergers, core provider.",
-    sources: ["dns", "jobs"],
+    sources: ["website", "fdic", "dns", "jobs"],
     channels: ["Email", "State bankers and credit union leagues", "ICBA, America's Credit Unions events", "Core-provider marketplaces (Fiserv, Jack Henry, FIS)", "Peer referrals"],
     personas: ["CEO", "CFO", "CIO/CTO", "CISO", "Chief Risk Officer", "COO", "Chief Lending Officer", "Head of Digital"],
     compliance: ["Expect vendor due diligence (SOC 2, GLBA)", "No consumer data in outreach", CAN_SPAM],

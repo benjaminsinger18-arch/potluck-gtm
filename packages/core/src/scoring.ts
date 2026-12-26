@@ -188,7 +188,8 @@ function mergeTwo(a: Account, b: Account, bWins: boolean): Account {
 export function dedupe(accounts: Account[], incoming?: Account[]): Account[] {
   const out: Account[] = [];
   const byDomain = new Map<string, number[]>();
-  const byName = new Map<string, number[]>();
+  const byName = new Map<string, number[]>(), noSite = new Map<string, number[]>();
+  const put = (m: Map<string, number[]>, k: string, i: number) => { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); };
   // Rows from Find carry a place: the same name or website in two places is two businesses.
   const place = (a: Account) => String(a.fields.place_id ?? "");
   const samePlace = (a: Account, b: Account) => !place(a) || !place(b) || place(a) === place(b);
@@ -198,15 +199,17 @@ export function dedupe(accounts: Account[], incoming?: Account[]): Account[] {
     let i = dk ? byDomain.get(dk)?.find((j) => samePlace(a, out[j]!)) : undefined;
     // Same name: join when one side has no domain (never merge two different domains).
     if (i === undefined && nk) {
-      i = byName.get(nk)?.find((j) => (!dk || !rootDomain(out[j]!.domain)) && samePlace(a, out[j]!));
+      i = (dk ? noSite : byName).get(nk)?.find((j) => (!dk || !rootDomain(out[j]!.domain)) && samePlace(a, out[j]!));
     }
+    const isNew = i === undefined;
+    const was = isNew ? "" : rootDomain(out[i!]!.domain), wasName = isNew ? "" : normName(out[i!]!.name);
     if (i === undefined) {
       out.push(a);
       i = out.length - 1;
     } else out[i] = mergeTwo(out[i]!, a, wins);
     const d = rootDomain(out[i]!.domain);
-    if (d && !byDomain.get(d)?.includes(i)) byDomain.set(d, [...(byDomain.get(d) ?? []), i]);
-    if (nk && !byName.get(nk)?.includes(i)) byName.set(nk, [...(byName.get(nk) ?? []), i]);
+    if (d && (isNew || d !== was)) put(byDomain, d, i);
+    if (nk && (isNew || (nk !== wasName && !byName.get(nk)?.includes(i)))) { put(byName, nk, i); if (!d) put(noSite, nk, i); }
   };
   for (const a of accounts) add(a, false);
   if (incoming) for (const a of dedupe(incoming)) add(a, true);

@@ -16,6 +16,38 @@ export async function readSheet(f: File): Promise<string> {
   return text;
 }
 
+export const DOC_TYPES = ".txt,.md,.pdf,.docx,.csv,.xlsx,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** Any document as plain text, read in the browser. Word headings keep a "#" so their sections can be told apart. */
+export async function readDoc(f: File): Promise<string> {
+  if (f.size > 20_000_000) throw new Error("Use a file under 20 MB");
+  const head = new Uint8Array(await f.slice(0, 8).arrayBuffer()), starts = (...b: number[]) => b.every((x, i) => head[i] === x);
+  let text: string;
+  if (starts(0x25, 0x50, 0x44, 0x46)) text = (await pdfPages(await f.arrayBuffer())).map(pageText).join("\n\n");
+  else if (starts(0x50, 0x4b)) {
+    const doc = await (await unzip(await f.arrayBuffer()))("word/document.xml");
+    if (!doc) return readSheet(f);
+    text = all(xml(doc), "p").map((p) => {
+      const t = [...p.getElementsByTagNameNS("*", "*")].map((n) => (n.localName === "t" ? n.textContent : n.localName === "tab" && n.parentElement?.localName === "r" ? "\t" : n.localName === "br" ? "\n" : "")).join("");
+      return t.trim() && /^(?:heading|title)/i.test(all(p, "pStyle")[0]?.getAttribute("w:val") ?? "") ? `# ${t}` : t;
+    }).join("\n");
+  } else if (starts(0xd0, 0xcf, 0x11, 0xe0)) throw new Error("Save it as .docx first");
+  else text = (await f.text()).replace(/^\uFEFF/, "");
+  if (/\u0000/.test(text)) throw new Error("Can't read this file");
+  if (!text.trim()) throw new Error("Empty file");
+  return text.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Words of one page back into lines, top to bottom. A bigger gap means a new paragraph. */
+function pageText(words: Word[]): string {
+  const lines: { y: number; h: number; w: Word[] }[] = [];
+  for (const w of [...words].sort((a, b) => b.y - a.y || a.x - b.x)) {
+    const l = lines.at(-1);
+    if (l && Math.abs(l.y - w.y) < Math.max(l.h, w.h) * 0.5) l.w.push(w); else lines.push({ y: w.y, h: w.h, w: [w] });
+  }
+  return lines.map((l, i) => { const p = lines[i - 1]; return (p && p.y - l.y > Math.max(p.h, l.h) * 1.9 ? "\n" : "") + l.w.sort((a, b) => a.x - b.x).map((w) => w.s.trim()).join(" "); }).join("\n");
+}
+
 /** Titles above the table are dropped, so the first line is the header. */
 function table(rows: string[][]): string {
   const full = (r: string[]) => r.filter((c) => c.trim()).length;
@@ -101,7 +133,9 @@ function oldXmlRows(doc: Document): string[][] {
 export interface Word { s: string; x: number; y: number; w: number; h: number }
 interface Cell { s: string; x: number; end: number }
 
-async function pdfRows(data: ArrayBuffer): Promise<string[][]> {
+const pdfRows = async (data: ArrayBuffer) => pagesToRows(await pdfPages(data));
+
+async function pdfPages(data: ArrayBuffer): Promise<Word[][]> {
   // Loaded only when a PDF is opened: it is bigger than the rest of the app.
   const [{ getDocument, GlobalWorkerOptions }, { default: PdfWorker }] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?worker")]);
   const worker = new PdfWorker();
@@ -113,7 +147,7 @@ async function pdfRows(data: ArrayBuffer): Promise<string[][]> {
       pages.push(c.items.filter((t): t is TextItem => "str" in t && !!t.str.trim()).map((t) => ({ s: t.str, x: t.transform[4], y: t.transform[5], w: t.width, h: t.height || Math.abs(t.transform[3]) || 10 })));
     }
     if (!pages.some((p) => p.length)) throw new Error("No text in this PDF"); // a scan
-    return pagesToRows(pages);
+    return pages;
   } catch (e) {
     const m = (e as Error).name;
     throw m === "PasswordException" ? new Error("This PDF has a password") : m === "InvalidPDFException" ? new Error("Can't read this file") : e;

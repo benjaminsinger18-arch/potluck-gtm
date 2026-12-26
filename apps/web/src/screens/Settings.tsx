@@ -1,11 +1,13 @@
 import { motion } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Bot, Database, ShieldCheck, HardDrive, Trash2, Download, Upload, RefreshCw, ExternalLink, CheckCircle2, XCircle,
-  Moon, Sun, UserRound, Palette, AlertTriangle, Activity, Wand2,
+  Moon, Sun, UserRound, Palette, AlertTriangle, Activity, Wand2, PenLine,
 } from "lucide-react";
 import { applyTheme, isDark } from "@/lib/theme";
-import { exportVault, importVault, passwordOk, type SenderProfile, type Vault } from "@potluck/core";
+import { brandFrom, mainColor, readLogo } from "@/lib/brand";
+import { DOC_TYPES, readDoc } from "@/lib/sheet";
+import { exportVault, importVault, passwordOk, rootDomain, writingHabits, type Brand, type SenderProfile, type Vault } from "@potluck/core";
 import { createProvider, PRESETS, presetFor, ProviderError } from "@potluck/ai";
 import { DISCOVERERS, SOURCES } from "@potluck/sources";
 import { useWs, allowedHosts } from "@/lib/store";
@@ -17,7 +19,8 @@ import type { Workspace } from "@/lib/workspace";
 import { parseBackup } from "@/lib/backup";
 import { download, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
-import { Chip, HelperCommand, InfoLink, Input, KeyInput, Modal, SectionTitle, Select, Switch, onRadioKeys, radioTabIndex } from "@/components/ui";
+import { SETTINGS_SECTION } from "@/lib/openOn";
+import { Chip, ConfirmButton, HelperCommand, InfoLink, Input, KeyInput, Modal, SectionTitle, Select, Switch, Textarea, onRadioKeys, radioTabIndex } from "@/components/ui";
 import { CAN_APOLLO, CAN_RESET, type DocId } from "@/lib/meta";
 import { keyOk } from "@/lib/marketAi";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
@@ -25,7 +28,6 @@ import { toast } from "@/components/watermelon/toast";
 import { hintsFor } from "@/lib/hints";
 
 /** Other screens can open a section: sessionStorage.setItem(SETTINGS_SECTION, "profile") then go("settings"). */
-export const SETTINGS_SECTION = "potluck-settings-section";
 
 
 /** Pick a sensible model from what the key can use: the preset default, else a fast/cheap one, else the first. */
@@ -65,18 +67,6 @@ function Row({ title, hint, children, stack }: { title: ReactNode; hint?: ReactN
   );
 }
 
-/** Two-step button for destructive actions: first press arms it, second press runs it. */
-function ConfirmButton({ onConfirm, children, armed = "Sure?", disabled }: { onConfirm: () => void; children: ReactNode; armed?: string; disabled?: boolean }) {
-  const [on, setOn] = useState(false);
-  useEffect(() => { if (!on) return; const t = setTimeout(() => setOn(false), 3000); return () => clearTimeout(t); }, [on]);
-  return (
-    <ShimmerButton size="sm" variant={on ? "danger" : "ghost"} disabled={disabled}
-      onClick={() => { if (on) { setOn(false); onConfirm(); } else setOn(true); }}>
-      {on ? armed : children}
-    </ShimmerButton>
-  );
-}
-
 /* ---------- sections ---------- */
 
 function ProfileSection() {
@@ -107,6 +97,59 @@ function ProfileSection() {
         <Switch on={ws.profile.euWarning} onChange={(v) => set("euWarning", v)} label="I email the EU or UK" />
       </Row>
     </Panel>
+  );
+}
+
+const COLORS = ["#0b7d47", "#1d4ed8", "#7c3aed", "#be185d", "#c2410c", "#0f766e", "#334155"];
+
+function StyleSection() {
+  const { ws, update } = useWs();
+  const b = ws.brand, set = (x: Partial<Brand>) => update((w) => ({ ...w, brand: { ...w.brand, ...x } }));
+  const [site, setSite] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pic = useRef<HTMLInputElement>(null), doc = useRef<HTMLInputElement>(null);
+  const habits = useMemo(() => writingHabits(b.samples), [b.samples]);
+  const attempt = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { toast((e as Error).message, "err"); } finally { setBusy(false); } };
+  const logo = (f?: File) => f && void attempt(async () => { const l = await readLogo(f); if (!l) throw new Error("Can't read that picture"); set({ logo: l, color: (await mainColor(l)) ?? b.color }); });
+  const fromSite = () => void attempt(async () => { const d = rootDomain(site); if (!d) throw new Error("Type a website, like acme.com"); const r = await brandFrom(d); if (!r) throw new Error("No logo on that website"); set({ logo: r.logo, ...(r.color ? { color: r.color } : {}) }); toast("Got your logo and color"); });
+  const add = (f?: File) => f && void attempt(async () => { const t = await readDoc(f); set({ samples: [b.samples.trim(), t].filter(Boolean).join("\n\n").slice(0, 20_000) }); });
+  const area = (k: "samples" | "sound" | "say" | "avoid", label: string, placeholder: string, tall?: boolean) => (
+    <label className="block"><span className="mb-1.5 block text-sm font-semibold text-zinc-200">{label}</span>
+      <Textarea value={b[k]} onChange={(e) => set({ [k]: e.target.value })} placeholder={placeholder} maxLength={20_000} className={tall ? "min-h-36" : "min-h-16"} /></label>
+  );
+  return (
+    <div className="space-y-8">
+      <Panel title="Your voice" doc="style" icon={<PenLine size={18} className="text-rind" />} right={<button onClick={() => doc.current?.click()} disabled={busy} className="inline-flex items-center gap-1.5 text-xs font-semibold text-mute hover:text-rind"><Upload size={13} /> Add a file</button>}>
+        <input ref={doc} type="file" accept={DOC_TYPES} hidden onChange={(e) => { add(e.target.files?.[0]); e.target.value = ""; }} />
+        <div className="space-y-4 py-4">
+          <p className="text-sm text-mute">Every message AI writes for you will sound like this.</p>
+          {area("samples", "Things you wrote", "Paste a few emails or posts, or your company's style guide", true)}
+          {habits.length > 0 && <div className="flex flex-wrap gap-1.5" aria-label="What Potluck noticed">{habits.map((h) => <Chip key={h}>{h}</Chip>)}</div>}
+          {area("sound", "How it should sound", "Friendly and short. Like texting a smart friend.")}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {area("avoid", "Words to never use", "synergy, leverage, circle back")}
+            {area("say", "True things you can say", "SOC 2 certified\nLive in 2 weeks")}
+          </div>
+        </div>
+      </Panel>
+      <Panel title="Your look" icon={<Palette size={18} className="text-rind" />}>
+        <div className="space-y-5 py-4">
+          <form className="flex gap-2 max-sm:flex-col" onSubmit={(e) => { e.preventDefault(); fromSite(); }}>
+            <Input value={site} onChange={(e) => setSite(e.target.value)} placeholder="yourcompany.com" aria-label="Your website" />
+            <ShimmerButton type="submit" variant="ghost" className="shrink-0" disabled={busy || !site.trim()}>{busy ? <RefreshCw size={16} className="animate-spin" /> : <Wand2 size={16} />} Get logo and color</ShimmerButton>
+          </form>
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="button" onClick={() => pic.current?.click()} aria-label={b.logo ? "Change logo" : "Add logo"} className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-line bg-white text-xs font-semibold text-[#5b6e61] hover:border-rind">{b.logo ? <img src={b.logo} alt="Your logo" className="size-full object-contain p-1.5" /> : "Logo"}</button>
+            <input ref={pic} type="file" accept="image/*" hidden onChange={(e) => { logo(e.target.files?.[0]); e.target.value = ""; }} />
+            <div role="group" aria-label="Color" className="flex flex-wrap items-center gap-2">
+              {COLORS.map((c, i) => { const v = i ? c : "", on = b.color === v; return <button key={c} type="button" aria-pressed={on} aria-label={i ? `Color ${c}` : "Potluck green"} onClick={() => set({ color: v })} style={{ background: c }} className={cn("size-9 rounded-full transition-transform hover:scale-110", on && "ring-2 ring-zinc-100 ring-offset-2 ring-offset-ink-2")} />; })}
+              <input type="color" aria-label="Pick any color" value={b.color || "#0b7d47"} onChange={(e) => set({ color: e.target.value })} className="size-9 cursor-pointer rounded-full border border-line bg-transparent p-0.5" />
+            </div>
+            {(b.logo || b.color) && <button type="button" onClick={() => set({ logo: "", color: "" })} className="text-sm font-semibold text-mute hover:text-flesh">Reset</button>}
+          </div>
+        </div>
+      </Panel>
+    </div>
   );
 }
 
@@ -208,6 +251,8 @@ function AiSection() {
   );
 }
 
+const FINDERS = [{ id: "networks", label: "US networks", browser: true }, { id: "sellers", label: "School purchases", browser: true }, { id: "news", label: "News", browser: true }, ...DISCOVERERS, { id: "market", label: "Market size", browser: true }];
+
 function SourcesSection() {
   const { ws, update, note } = useWs();
   const [bridge, setBridge] = useState<boolean | null>(null);
@@ -220,9 +265,13 @@ function SourcesSection() {
     update((w) => ({ ...w, sources: on ? [...new Set([...w.sources, id])] : w.sources.filter((s) => s !== id) }));
     note(`Data source ${SOURCES.find((s) => s.id === id)?.label} turned ${on ? "on" : "off"}`, "decision");
   };
+  const ids = SOURCES.map((s) => s.id), allOn = ids.every((id) => ws.sources.includes(id)) && FINDERS.every((d) => ws.finders.includes(d.id));
+  const onCount = ids.filter((id) => ws.sources.includes(id)).length + FINDERS.filter((d) => ws.finders.includes(d.id)).length;
+  const all = (on: boolean) => { update((w) => ({ ...w, sources: on ? ids : [], finders: on ? FINDERS.map((d) => d.id) : [] })); note(`All data sources turned ${on ? "on" : "off"}`, "decision"); toast(on ? "All on" : "All off", on ? "ok" : "info"); };
   return (
     <Panel title="Data sources" doc="sources" icon={<Database size={18} className="text-rind" />}
-      right={<span className="text-xs text-mute">{ws.sources.length + ws.finders.length} on</span>}>
+      right={<span className="flex items-center gap-3"><span className="text-xs text-mute tabular-nums">{onCount} of {ids.length + FINDERS.length} on</span>
+        <ShimmerButton size="sm" variant="ghost" onClick={() => all(!allOn)}>{allOn ? "Turn all off" : "Turn all on"}</ShimmerButton></span>}>
       <Row title={<span className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", bridge ? "bg-rind" : bridge === null ? "bg-zinc-500 animate-pulse" : "bg-zinc-500")} />Helper app</span>}
         hint={bridge ? "Connected" : bridge === null ? "Checking" : "Not running"}>
         {bridge === false && <HelperCommand className="max-w-full overflow-x-auto" />}
@@ -233,8 +282,9 @@ function SourcesSection() {
           <div key={s.id} className="flex items-start gap-3 border-b border-line py-3.5 last:border-b-0">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{s.label}
-                {s.browser || (s.id === "website" && CAN_APOLLO) ? <Chip className="border-rind/30 text-rind">Browser</Chip> : <Chip className="border-peach/30 text-peach">Helper</Chip>}
+                {!s.browser && !(s.id === "website" && CAN_APOLLO) && <Chip className="border-peach/30 text-peach">Needs helper</Chip>}
               </div>
+              <p className="mt-0.5 text-sm text-mute">{s.blurb}</p>
             </div>
             <Switch on={on} onChange={(v) => toggle(s.id, v)} label={s.label} />
           </div>
@@ -245,10 +295,10 @@ function SourcesSection() {
         <Switch on={!!ws.icons} label="Company icons" onChange={(on) => { update((w) => ({ ...w, icons: on })); note(`Company icons turned ${on ? "on" : "off"}`, "decision"); }} />
       </div>}
       <h3 className="pt-5 pb-1 font-display text-sm font-bold">Find and Market</h3>
-      {[{ id: "networks", label: "US networks", browser: true }, { id: "sellers", label: "School purchases", browser: true }, { id: "news", label: "News", browser: true }, ...DISCOVERERS, { id: "market", label: "Market size", browser: true }].map((d) => (
+      {FINDERS.map((d) => (
         <div key={d.id} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-semibold">{d.label}
-            {d.browser ? <Chip className="border-rind/30 text-rind">Browser</Chip> : <Chip className="border-peach/30 text-peach">Helper</Chip>}
+            {!d.browser && <Chip className="border-peach/30 text-peach">Needs helper</Chip>}
           </div>
           <Switch on={ws.finders.includes(d.id)} label={d.label} onChange={(on) => {
             update((w) => ({ ...w, finders: on ? [...new Set([...w.finders, d.id])] : w.finders.filter((x) => x !== d.id) }));
@@ -268,7 +318,7 @@ function ResetRow() {
   const [busy, setBusy] = useState(false);
   useEffect(() => { void resetHint().then(setHint, () => setHint(null)); }, []);
   if (hint === undefined) return null;
-  if (hint) return <Row title="Password reset" hint={hint}><ConfirmButton onConfirm={() => void clearReset().then(() => { setHint(null); toast("Reset emails off", "info"); })}>Turn off</ConfirmButton></Row>;
+  if (hint) return <Row title="Password reset" hint={hint}><ConfirmButton size="sm" variant="ghost" onConfirm={() => void clearReset().then(() => { setHint(null); toast("Reset emails off", "info"); })}>Turn off</ConfirmButton></Row>;
   const save = async () => {
     setBusy(true);
     try {
@@ -396,17 +446,17 @@ function DataSection() {
         </div>
       </Panel>
       <Panel title="Workspace" icon={<Database size={18} className="text-rind" />}>
-        <Row stack title="Emails per batch" hint={`${ws.batchCap} companies`}>
-          <input type="range" min={5} max={200} step={5} value={ws.batchCap} onChange={(e) => update((w) => ({ ...w, batchCap: Number(e.target.value) }))} className="w-full accent-rind" aria-label="Emails per batch" />
+        <Row stack title="Drafts at a time" hint={`${ws.batchCap} companies`}>
+          <input type="range" min={5} max={200} step={5} value={ws.batchCap} onChange={(e) => update((w) => ({ ...w, batchCap: Number(e.target.value) }))} className="w-full accent-rind" aria-label="Drafts at a time" />
         </Row>
         <Row title="Saved lookups">
           <ShimmerButton size="sm" variant="ghost" onClick={async () => { await vault.sourceCache.clear(); toast("Lookups cleared"); }}>Clear</ShimmerButton>
         </Row>
         <Row title="Drafts" hint={`${ws.drafts.length}`}>
-          <ConfirmButton disabled={!ws.drafts.length} onConfirm={() => { update((w) => ({ ...w, drafts: [] })); toast("Drafts cleared"); }}>Clear</ConfirmButton>
+          <ConfirmButton size="sm" variant="ghost" disabled={!ws.drafts.length} onConfirm={() => { update((w) => ({ ...w, drafts: [] })); toast("Drafts cleared"); }}>Clear</ConfirmButton>
         </Row>
         <Row title="Customers and excludes" hint={`${ws.customers.length} customers, ${ws.excludes.length} excludes`}>
-          <ConfirmButton disabled={!ws.customers.length && !ws.excludes.length} onConfirm={() => { update((w) => ({ ...w, customers: [], excludes: [] })); toast("Lists cleared"); }}>Clear</ConfirmButton>
+          <ConfirmButton size="sm" variant="ghost" disabled={!ws.customers.length && !ws.excludes.length} onConfirm={() => { update((w) => ({ ...w, customers: [], excludes: [] })); toast("Lists cleared"); }}>Clear</ConfirmButton>
         </Row>
       </Panel>
     </div>
@@ -442,6 +492,7 @@ function DangerSection() {
 
 const NAV = [
   { id: "profile", label: "Profile", icon: UserRound, view: ProfileSection },
+  { id: "style", label: "Your style", icon: PenLine, view: StyleSection },
   { id: "ai", label: "AI", icon: Bot, view: AiSection },
   { id: "sources", label: "Data sources", icon: Database, view: SourcesSection },
   { id: "privacy", label: "Privacy", icon: ShieldCheck, view: PrivacySection },

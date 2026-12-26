@@ -6,12 +6,13 @@ import { useWs } from "@/lib/store";
 import { runPrompt } from "@/lib/ai";
 import { download, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
+import { PlanBox } from "@/components/PlanBox";
 import { Card, Chip, Input, SectionTitle, Select } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { toast } from "@/components/watermelon/toast";
 
-const ICP_LABEL: Record<string, string> = { pain: "Pain", buyer: "Buyer", user: "User", size: "Size", regions: "Regions", triggers: "Buy now when", disqualifiers: "Bad fit" };
+const ICP_LABEL: Record<string, string> = { pain: "Pain", buyer: "Buyer", user: "User", size: "Size", regions: "Regions", triggers: "Signs they're ready", disqualifiers: "Bad fit" };
 const labelOf = (k: string) => ICP_LABEL[k] ?? k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^\w/, (c) => c.toUpperCase());
 
 /** Long text shows a few lines, tap to see all. */
@@ -66,13 +67,15 @@ export function Playbook() {
       <SectionTitle title="Playbook" doc="playbook"
         right={<ShimmerButton size="sm" variant="ghost" onClick={() => download(`potluck-playbook-${today()}.md`, playbookMarkdown({ title: `${ws.profile.company || "Potluck"} GTM playbook`, icp: ws.icp, scored, log: ws.log }), "text/markdown")}><Download size={14} /> Export</ShimmerButton>} />
 
+      <PlanBox start={icp.length ? "have" : "make"} />
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="self-start">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="font-display text-lg font-bold">Target</h2>
             <div className="flex gap-2">
               <ShimmerButton size="sm" variant="ghost" onClick={() => go("onboarding")} aria-label="Edit target"><Pencil size={14} /> Edit</ShimmerButton>
-              <ShimmerButton size="sm" onClick={sharpen} disabled={busy}><Wand2 size={14} /> {busy ? "Working" : "Sharpen"}</ShimmerButton>
+              <ShimmerButton size="sm" onClick={sharpen} disabled={busy}><Wand2 size={14} /> {busy ? "Working" : "Improve with AI"}</ShimmerButton>
             </div>
           </div>
           <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2.5 text-sm">
@@ -144,7 +147,7 @@ export function Playbook() {
                     <span className="font-semibold">{l.source}</span>
                     <span className="min-w-0 text-zinc-400">{l.what}</span>
                     <span className="ml-auto flex gap-1.5">
-                      <Chip>{l.auth === "none" ? "no key" : "free key"}</Chip>
+                      <Chip>{l.auth === "none" ? "free" : "free key"}</Chip>
                       <Chip>{l.browser ? "browser" : "helper app"}</Chip>
                     </span>
                   </li>

@@ -17,7 +17,7 @@ let state = EMPTY, run: AbortController | null = null;
 const subs = new Set<() => void>();
 const set = (p: Partial<HuntState>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 export const useHunt = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => state);
-export const stopHunt = () => { run?.abort(); run = null; set({ busy: false, steps: state.steps.map((s) => (s.state === "wait" ? { ...s, state: "ok" } : s)) }); };
+export const stopHunt = () => { run?.abort(); run = null; set({ busy: false, steps: state.steps.map((s) => (s.state === "wait" ? { ...s, state: "busy", note: "Stopped" } : s)) }); };
 onLock.add(() => { run?.abort(); run = null; set(EMPTY); });
 
 const HOSTS: Partial<Record<HuntId, string[]>> = { news: NEWS_HOSTS, networks: NETWORK_HOSTS, sellers: SELLER_HOSTS };

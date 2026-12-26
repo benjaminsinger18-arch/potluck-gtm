@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
+import { fromPlain } from "@potluck/core";
 import { cn } from "@/lib/utils";
 
 const TAG = /\{\{[^{}]*\}\}|\[(?:verify|hypothesis)[^\]]*\]/g;
-const NAMES: Record<string, string> = { name: "Company", first_name: "First name", product: "Your product", valueProp: "What it does", company: "Your company", sender: "Your name", why: "Reason to write", "list:jobs": "Open jobs", "list:tech": "Their tools" };
+const NAMES: Record<string, string> = { name: "Company", first_name: "First name", product: "Your product", valueProp: "What it does", company: "Your company", sender: "Your name", hook: "Something real about them", facts: "What we know", pain: "The problem you fix", why: "Reason to write", "list:jobs": "Open jobs", "list:tech": "Their tools" };
 
 /** What a merge field is called on screen: its plain name, or the note that says what to fill in. */
 export function tagName(raw: string): string {
@@ -22,7 +23,7 @@ function draw(el: HTMLElement, value: string) {
     tag.dataset.tag = m[0];
     tag.textContent = tagName(m[0]);
     // Yellow: nothing fills this in, so you will be asked to.
-    tag.className = /\[(?:verify|hypothesis)/.test(m[0]) ? "mark font-semibold" : "mx-px rounded-md bg-rind/14 px-1.5 py-0.5 text-[0.92em] font-semibold text-rind";
+    tag.className = /\[(?:verify|hypothesis)/.test(m[0]) ? "mark font-semibold" : "rounded-md bg-rind/14 px-1 py-0.5 text-[0.92em] font-semibold text-[#085c36] dark:text-rind";
     out.push(tag);
     last = m.index + m[0].length;
   }
@@ -60,7 +61,13 @@ export function TemplateBox({ value, onChange, label, line }: { value: string; o
   };
   return (
     <div ref={ref} role="textbox" aria-label={label} aria-multiline={!line} data-raw={value} contentEditable="plaintext-only" suppressContentEditableWarning spellCheck
-      onInput={save} onBlur={() => { if (ref.current) draw(ref.current, shown.current ?? value); }}
+      onInput={save} onBlur={() => {
+        if (!ref.current) return;
+        // "[first name]" typed by hand becomes a real blank.
+        const now = shown.current ?? value, v = fromPlain(now);
+        draw(ref.current, v); shown.current = v;
+        if (v !== now) onChange(v);
+      }}
       onKeyDown={(e) => { if (line && e.key === "Enter") e.preventDefault(); }}
       className={cn("w-full rounded-xl border border-line bg-ink-2 px-3.5 py-2.5 text-sm leading-7 break-words whitespace-pre-wrap text-zinc-100 outline-none focus:border-rind focus:ring-2 focus:ring-rind/25", !line && "min-h-36")} />
   );

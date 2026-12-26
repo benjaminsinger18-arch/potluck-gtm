@@ -91,14 +91,15 @@ test("Find info: only the companies on screen, one PeeringDB load, and it says w
   await add("prospects", "company,domain\nP One,p1.example\nP Two,p2.example", 2);
   await page.getByRole("main").getByRole("button", { name: "Find info" }).click();
   const dlg = page.getByRole("dialog", { name: "Find info" });
-  await expect(dlg.getByText("2 with a domain")).toBeVisible();
+  await expect(dlg.getByText("2 companies")).toBeVisible();
+  await dlg.getByRole("button", { name: "More places to look" }).click();
   for (const s of await dlg.getByRole("switch").all()) {
-    const want = /Website scan|PeeringDB/.test((await s.getAttribute("aria-label"))!);
+    const want = /Their website|PeeringDB/.test((await s.getAttribute("aria-label"))!);
     if ((await s.getAttribute("aria-checked") === "true") !== want) await s.click();
   }
   await page.waitForTimeout(500);
   await page.screenshot({ path: "qa-out/find-info.png" });
-  await dlg.getByRole("button", { name: "Run 2" }).click();
+  await dlg.getByRole("button", { name: "Find info" }).click();
   await expect(page.getByText("New info for 2 of 2", { exact: true })).toBeVisible();
   expect([...sites].sort()).toEqual(["p1.example", "p2.example"]);
   expect(pdb).toHaveLength(3);
