@@ -70,3 +70,33 @@ test("mark sent, follow-up comes due, reply ends it, and it all survives a lock"
   await page.getByRole("tab", { name: /^Drafts \d/ }).click();
   await expect(list).toHaveCount(all);
 });
+
+test("follow-ups can be added after the first emails, and the top card shrinks once everyone is drafted", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
+  await page.getByLabel("Repeat password").fill(TEST_PASSPHRASE);
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: /Have a playbook/ }).click();
+  await page.locator('input[type="file"]').setInputFiles("tests/fixtures/playbook.md");
+  await page.getByRole("button", { name: "Read it" }).click();
+  await page.getByRole("button", { name: /^Use / }).click();
+  await page.getByRole("button", { name: "Close tour" }).click();
+  await page.goto("/#/accounts");
+  await page.getByRole("button", { name: /^Add( companies)?$/ }).first().click();
+  await page.getByLabel("CSV text").fill("company,domain,total_assets_usd,months_since_merger,acquired\nLakeside Bank,lakeside.example,900000000,3,Bay Savings\nHarbor Trust,harbor.example,700000000,3,Pine Bank");
+  await page.getByRole("dialog").getByRole("button", { name: /^Add 2/ }).click();
+  await page.goto("/#/drafts");
+  await expect(page.getByText("How should it sound?")).toBeVisible();
+  await page.getByRole("button", { name: /^Draft 2/ }).click();
+  await expect(page.getByText("All drafted")).toBeVisible();
+  await expect(page.getByText("How should it sound?")).toHaveCount(0);
+  await page.getByLabel("Subject").fill("Your loan desk");
+  await page.getByRole("button", { name: "Add follow-ups for 2" }).click();
+  await expect(page.getByRole("button", { name: /Add follow-ups/ })).toHaveCount(0);
+  const list = page.getByRole("list", { name: "Drafts" }).getByRole("button");
+  expect(await list.count()).toBeGreaterThan(3);
+  await expect(list.nth(1)).toContainText("Re: Your loan desk"); // replies to the subject you changed
+  if (process.env.SHOT) { await page.waitForTimeout(3500); await page.screenshot({ path: `${process.env.SHOT}/slim.png` }); }
+  await page.getByRole("tab", { name: "Templates" }).click();
+  await expect(page.getByText("How should it sound?")).toBeVisible();
+});
