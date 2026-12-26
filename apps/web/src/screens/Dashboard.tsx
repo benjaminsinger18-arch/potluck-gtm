@@ -96,7 +96,7 @@ export function Dashboard() {
               </ul>
             ) : <p className="mt-4 max-w-xs text-mute">Every company you add becomes a coin. The best ones land on top.</p>}
           </div>
-          <CoinPot rainbow className="-mx-4 h-72 md:h-80 lg:mx-0 lg:h-[25rem]" coins={coins} fallback={<PotOfGold className="h-48 w-auto md:h-60" />} onPick={(id) => openAccounts("all", id, list)}
+          <CoinPot rainbow className="-mx-4 h-72 md:h-80 lg:mx-0 lg:h-[25rem]" coins={coins} fallback={<PotOfGold rainbow coins={coins.length} className="h-56 w-auto md:h-72" />} onPick={(id) => openAccounts("all", id, list)}
             label={(id) => { const s = byId.get(id); return s && <span className="flex items-center gap-2.5"><TierBadge static tier={groupOf(s)} /><span className="min-w-0"><span className="line-clamp-2 font-semibold">{s.account.name}</span><span className="text-mute">Score {s.fit}</span></span></span>; }} />
         </div>
         <div className="grid grid-cols-2 border-t border-line sm:grid-cols-5">
