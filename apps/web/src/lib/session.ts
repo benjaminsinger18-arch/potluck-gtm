@@ -9,5 +9,5 @@ export interface MarketSession { text: string; q: MarketQuery; base: MarketBase;
 export interface NetworkSession { list: Account[]; q: string; type: string; state: string; signal: string; tier: string; sort: "like" | "fit" | "name" }
 
 /** `rulesBefore`: the ranking rules from before the AI or Reset replaced them, for Undo. */
-export const session: { rulesBefore: ScoringConfig | null;  networks: NetworkSession | null; tab: string; find: FindSession | null; market: MarketSession | null; prefill: { what: string; where: string } | null } = { rulesBefore: null, networks: null, tab: "all", find: null, market: null, prefill: null };
+export const session: { rulesBefore: ScoringConfig | null;  networks: NetworkSession | null; tab: string; find: FindSession | null; market: MarketSession | null; prefill: { what: string; where: string; state?: string } | null } = { rulesBefore: null, networks: null, tab: "all", find: null, market: null, prefill: null };
 export function clearSession() { session.rulesBefore = null; session.networks = null; session.tab = "all"; session.find = null; session.market = null; session.prefill = null; }

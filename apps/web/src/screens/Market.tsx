@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Copy, Download, ExternalLink, PieChart, RefreshCw } from "lucide-react";
-import { matchCategory, countOnly, getCategory, roundCount, sizeMarket, totalUnit, unitOf, type MarketSize } from "@potluck/core";
+import { matchCategory, countOnly, getCategory, roundCount, sizeMarket, totalUnit, unitOf, type MarketSize, type MarketQuery } from "@potluck/core";
 import { createProvider, presetFor } from "@potluck/ai";
 import { MARKET_HOSTS, answerMarket, type SourceContext } from "@potluck/sources";
 import { useWs } from "@/lib/store";
@@ -38,6 +38,9 @@ export function marketMarkdown(m: MarketSession, size: MarketSize | null): strin
     ...(channels.length ? ["## Reach them", ...channels.map((c, i) => `${i + 1}. **${c.name}**: ${[c.why, c.first].filter(Boolean).map((x) => x.replace(/\.$/, "")).join(". ")}.${c.url ? ` ${c.url}` : ""}`), ""] : []),
   ].join("\n");
 }
+
+/** The words Potluck didn't know, the way you wrote them ("zorbers", not the trimmed "zorber" it matches with). */
+const asTyped = (q: MarketQuery) => (q.loose ?? "").split(" ").map((w) => q.text.split(/[\s,]+/).find((t) => t.toLowerCase().startsWith(w)) ?? w).join(" ");
 
 export function Market() {
   const { ws, update, note } = useWs();
@@ -113,7 +116,7 @@ export function Market() {
   const kinds = [...new Set(ws.who.filter((x) => x.on).flatMap((x) => matchCategory(x.label).hit?.label ?? []))];
   // Your own kinds of customer in a few places. The general ones are only for when Potluck doesn't know yours.
   const examples = kinds.length ? ["Texas", "Ohio", "New England", "California"].map((at, i) => `${kinds[i % kinds.length]} in ${at}`) : EXAMPLES;
-  const target = (label: string) => { session.prefill = { what: label, where: m?.q.place ?? "" }; go("find"); };
+  const target = (label: string) => { session.prefill = { what: label, where: m?.q.place ?? "", ...(m && !m.q.place && m.q.states.length === 1 ? { state: m.q.label } : {}) }; go("find"); };
   const submit = (e: FormEvent) => { e.preventDefault(); void size(text); };
 
   return (
@@ -142,13 +145,15 @@ export function Market() {
                 <Chip>{m.base.area ?? m.q.label}</Chip>
                 {result && !direct && <Chip className="bg-lime text-seed">{m.origin === "ai" && !m.found?.checked ? "AI guess" : m.origin === "you" ? "Your estimate" : "Estimate"}</Chip>}
                 {m.origin === "ai" && m.found?.broad && <Chip className="bg-peach/12 text-peach">At most</Chip>}
-                {m.q.loose && m.origin !== "you" && <Chip className="bg-peach/12 text-peach">“{m.q.loose}” not counted</Chip>}
+                {m.q.loose && m.origin !== "you" && <Chip className="bg-peach/12 text-peach">“{asTyped(m.q)}” not counted</Chip>}
                 {!only && m.base.ignored.filter((k) => k === "income above $200k" || !m.q.country || m.q[k]).map((k) => <Chip key={k} className="bg-peach/12 text-peach">{k[0]!.toUpperCase() + k.slice(1)} not counted</Chip>)}
               </div>
               <div data-testid="market-size" aria-live="polite" className="mt-3 font-display text-4xl font-bold tracking-tight tabular-nums text-balance sm:text-5xl">
                 {result ? range(result.low, result.high) : roundCount(total)}
               </div>
-              {m.q.loose && m.origin !== "you" && m.q.label === "US" && !m.q.place && !m.q.country && <p className="mt-2 text-sm text-peach">Potluck didn't know “{m.q.loose}”, so this is the whole US. For a place, write it like “in Austin, TX”.</p>}
+              {m.q.loose && m.origin !== "you" && (!m.q.segment && !m.q.category && !result
+                ? <p className="mt-2 text-sm text-peach">Potluck didn't know “{asTyped(m.q)}”, so this is everyone. Type what share of them you mean below{ready ? "" : ", or connect a free AI to estimate it"}.</p>
+                : m.q.label === "US" && !m.q.place && !m.q.country && <p className="mt-2 text-sm text-peach">Potluck didn't know “{asTyped(m.q)}”, so this is the whole US. For a place, write it like “in Austin, TX”.</p>)}
               <div className="mt-1 text-sm text-mute">{result ? unitOf(m.q) : `${totalUnit(m.q)} in total`}</div>
               {m.origin === "ai" && m.found?.why && <p className="mt-3 text-sm">{m.found.why}</p>}
 
