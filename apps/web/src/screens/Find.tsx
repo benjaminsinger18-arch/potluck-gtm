@@ -277,7 +277,7 @@ function LocalFind() {
         <section aria-label="Results">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <h2 className="flex flex-wrap items-center gap-2 font-display text-lg font-bold" aria-live="polite">
-              {total} {cat?.label.toLowerCase()}
+              {total} {total === 1 ? "match" : cat?.label.toLowerCase()}
               {result.places.length > 1 ? (
                 <Select aria-label="Place" className="w-auto py-1.5 font-sans text-sm font-medium" value={result.place.label} disabled={busy}
                   onChange={(e) => { const p = result.places.find((x) => x.label === e.target.value)!; setWhere(p.label); void search({ what: result.what, where: p.label, miles: result.miles, category: cat, place: p, places: result.places }); }}>

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { openAccounts, openOnCompanies as openOn } from "@/lib/openOn";
 import { Breakdown } from "@/components/Breakdown";
 import { CoinPot } from "@/components/CoinPot";
+import { sayChange } from "@/components/Fields";
 import { CompanyTable } from "@/components/CompanyTable";
 import { SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
@@ -132,7 +133,7 @@ export function Dashboard() {
           )}
           {ws.events.length > 0 && (
             <Panel title="Latest changes" to={() => go("signals")}>
-              <ul className="space-y-1.5 text-sm">{ws.events.slice(0, 6).map((e, i) => <li key={`${e.accountId}-${i}`} className="truncate"><span className="font-medium">{e.accountName}</span> <span className="text-mute">{e.detail}</span></li>)}</ul>
+              <ul className="space-y-1.5 text-sm">{ws.events.slice(0, 6).map((e, i) => <li key={`${e.accountId}-${i}`} className="truncate"><span className="font-medium">{e.accountName}</span> <span className="text-mute">{sayChange(e)}</span></li>)}</ul>
             </Panel>
           )}
         </div>

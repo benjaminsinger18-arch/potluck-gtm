@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from "vitest";
-import { accountsFromCsv, accountsFromDomains, applyLookalike, buildMatcher, computeLift, dedupe, emailsFor, emptyPlan, fieldOf, diffConfig, diffSnapshots, draftFor, exportVault, render, getPack, groupOf, importVault, nextBatch, norm, parseCsv, rootDomain, scoreAll, shield, toCsv, toEml, unshield, type Account, type ScoringConfig, isProspect } from "@potluck/core";
+import { accountsFromCsv, accountsFromDomains, applyLookalike, buildMatcher, computeLift, dedupe, emailsFor, emptyPlan, fieldOf, openerFor, diffConfig, diffSnapshots, draftFor, exportVault, render, getPack, groupOf, importVault, nextBatch, norm, parseCsv, rootDomain, scoreAll, shield, toCsv, toEml, unshield, type Account, type ScoringConfig, isProspect } from "@potluck/core";
 
 const cfg: ScoringConfig = {
   name: "t", tiers: { A: 60, B: 40 },
@@ -311,5 +311,15 @@ describe("agent finds, 2026-12-26", () => {
     const std = emailsFor(s!, first, getPack("generic-b2b").sequence, p);
     expect(std.map((d) => d.step)).toEqual([1, 2, 3, 4, 5]);
     expect(std[0]!.body).toContain("First.");
+  });
+  test("a change becomes an opening line only when it can be said plainly", () => {
+    const a = (fields: Record<string, string | number>, lists = {}) => [{ id: "a", name: "Lakeside Bank", fields, lists }];
+    const say = (x: ReturnType<typeof a>, y: ReturnType<typeof a>) => diffSnapshots(x, y).map((e) => openerFor(e));
+    expect(say(a({ employees: 310 }), a({ employees: 1340 }))).toEqual(["Saw Lakeside Bank grew from 310 to 1,340 people."]);
+    expect(say(a({}, { jobs: ["Teller"] }), a({}, { jobs: ["Teller", "Credit Analyst"] }))).toEqual(["Saw Lakeside Bank has a new opening: Credit Analyst."]);
+    expect(say(a({ acquired: "" }), a({ acquired: "Bay Savings" }))).toEqual(["Saw Lakeside Bank merged with Bay Savings."]);
+    expect(say(a({ employees: 310 }), a({ employees: 200 }))).toEqual([""]);
+    expect(diffSnapshots(a({ m: "" }), a({ m: 2 }))[0]!.detail).toBe("m: — → 2");
+    expect(diffSnapshots(a({ m: "" }), a({}))).toEqual([]);
   });
 });

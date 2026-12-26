@@ -48,6 +48,8 @@ export function factsOf(a: Account): { fact: string; hook?: string }[] {
 
 /** The best true thing to open with, or "" when nothing is known yet. Open jobs have their own email, so they only count here for the other channels. */
 export function hookFor(a: Account, channel: OutreachChannel = "email"): string {
+  const said = a.fields._opener; // a change you picked on Changes
+  if (typeof said === "string" && said) return said;
   return factsOf(a).find((f) => f.hook && !(channel === "email" && f.fact.startsWith("Hiring:")))?.hook?.replace(/\{\{name\}\}/g, a.name) ?? "";
 }
 

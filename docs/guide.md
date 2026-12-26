@@ -53,6 +53,20 @@ It also has industry packs for telecom, manufacturing, healthcare, life sciences
 4. **Spots who's ready.** Pull free public signals (hiring, tech stack, launches) and see what changed since last time. See [Free data sources](#free-data-sources-find-info) and [Changes](#changes).
 5. **Drafts the first email.** Emails or 5-step sequences from templates, with anything that needs a human check highlighted. See [Drafts](#drafts).
 
+### Finding your way around
+
+The menu has five parts. The other pages are tabs at the top of the page they belong to.
+
+| Menu | Pages |
+|:---|:---|
+| **Dashboard** | Your pot, the numbers, and what to do next |
+| **Find** | Find, [Market](#market), [Similar](#similar) |
+| **Prospects** | Prospects, [Companies](#companies), [Changes](#changes) |
+| **Drafts** | Email, LinkedIn, Call |
+| **Settings** | Settings, [Playbook](#playbook), [Ranking](#ranking) |
+
+On a phone the five parts sit at the bottom of the screen. **Ctrl+K** (⌘K on a Mac) opens any page by name. Lucky the leprechaun at the foot of the menu changes tools with the page you are on. He is only there for company.
+
 ### What it doesn't do
 
 Potluck never emails your prospects or posts anything, and there is no account. Your data stays in your browser, encrypted. (The hosted site can send you a password reset code, if you turn that on.)
@@ -121,7 +135,9 @@ The setup wizard runs after you create a vault. You can run it again from the co
 | **AI** | **You** |
 | ![Setup: AI](img/setup-ai.png) | ![Setup: you](img/setup-you.png) |
 
-After setup, a short tour points at each screen:
+**Have a playbook?** Press **Have a playbook? Skip the questions**. Potluck reads who you sell to and picks the field for you; change it at the top if it guessed wrong. Then see [Playbook](#playbook).
+
+After setup, a short tour points at the five parts of the menu:
 
 ![Tour](img/tour.png)
 
@@ -459,7 +475,9 @@ Blanks show as tags, such as **First name** or **Company**. Delete a tag like a 
 
 ![Templates](img/drafts-templates.png)
 
-**Follow-ups:** turn it on for the whole series: five emails, or two LinkedIn messages.
+**Follow-ups:** turn it on for the whole series: your first email and up to four follow-ups, or two LinkedIn messages. A follow-up whose subject starts with "Re:" replies to your first email.
+
+**Blanks:** anything in brackets, like [first name], is highlighted and counted under **to check** until you fill it in.
 
 **With AI:** say what to change under a letter, such as "Shorter", and press **Rewrite**. **AI writes each** has the AI write every draft in the batch from the facts Potluck found. With the privacy shield on, emails, phone numbers, the company's name, the contact's name and your name are swapped for tokens before the text leaves, and put back in the answer. Facts about the company, such as headlines, jobs and tools, go as they are. **What the AI sees** shows the exact text. In copy-paste mode, Potluck shows the exact prompt to paste into any chat app, and you paste the answer back.
 
@@ -480,7 +498,7 @@ If the bar at the top says something is missing (your product, postal address, o
 - **I have a playbook:** paste it, or drop a file (text, Markdown, Word or PDF). Press **Read it**. With an AI connected, the AI sorts it. Without one, Potluck reads it by its headings (Buyer, Pain points, Cold email, Next steps and so on), and a chat app can do a better job. Files are opened in your browser.
 - **Make me one:** say what you sell and who buys. Your AI, or any chat app, writes a first playbook.
 
-You then see every part: product, buyer, who to find, ranking rules, email, LinkedIn message, call script, follow-ups, companies to leave alone, and to-dos. Switch off what you don't want and press **Use all**. Each part goes where it is used: Ranking, Find, Drafts, Settings and the log. **Undo** puts everything back.
+You then see every part: product, buyer, who to find, ranking rules, email, LinkedIn message, call script, follow-ups, companies to leave alone, and to-dos. What it says about good customers waits for you in the box on Ranking. Switch off what you don't want and press **Use all**. Each part goes where it is used: Ranking, Find, Drafts, Settings and the log. **Undo** puts everything back.
 
 - **Target:** your field and buyer. **Improve with AI** asks your AI to tighten the profile.
 - **Your pack's card:** channels, buyers, rules to follow, free data sources.

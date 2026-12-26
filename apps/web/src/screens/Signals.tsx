@@ -1,9 +1,11 @@
 import { motion } from "motion/react";
 import { useState } from "react";
 import { Camera, GitCompare, Radar, PenLine, TrendingUp, TrendingDown, Plus, Minus, Sparkles, Trash2 } from "lucide-react";
-import { diffSnapshots, type SignalEvent } from "@potluck/core";
+import { diffSnapshots, openerFor, sayName, type SignalEvent } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
+import { startDraft } from "@/lib/draft";
+import { sayChange } from "@/components/Fields";
 import { cn, localDay, today } from "@/lib/utils";
 import { Chip, Empty, SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
@@ -28,15 +30,17 @@ export function Signals() {
     if (!last) return;
     const ev = diffSnapshots(last.accounts, ws.accounts, today()).filter((e) => !e.field?.startsWith("_src_"));
     // Comparing twice against the same save used to list every change twice.
-    const seen = new Set(ws.events.map(keyOf));
+    const seen = new Set([...ws.events.map(keyOf), ...(last.cleared ?? [])]);
     const fresh = ev.filter((e) => !seen.has(keyOf(e)));
     update((w) => ({ ...w, events: [...fresh, ...w.events].slice(0, 1000) }));
     note(`Compared with snapshot from ${localDay(last.at)}: ${fresh.length} changes`);
     toast(fresh.length ? `${fresh.length} new changes` : "No new changes", fresh.length ? "ok" : "info");
   };
-  const clear = () => { update((w) => ({ ...w, events: [] })); toast("Cleared", "info"); };
+  const clear = () => { // Cleared changes stay away until the next save.
+    update((w) => ({ ...w, events: [], snapshots: w.snapshots.map((x, i) => (i === w.snapshots.length - 1 ? { ...x, cleared: [...(x.cleared ?? []), ...w.events.map(keyOf)] } : x)) })); toast("Cleared", "info"); };
 
   const drafted = new Set(ws.drafts.map((d) => d.accountId));
+  const byId = new Map(scored.map((s) => [s.account.id, s]));
   const tierOf = new Map(scored.map((s) => [s.account.id, s.tier]));
   const hot = ws.events.filter((e) => ["A", "B"].includes(tierOf.get(e.accountId) ?? "") && !drafted.has(e.accountId) && ["increased", "list_added", "changed"].includes(e.kind));
   const list = tab === "hot" ? hot : ws.events;
@@ -93,10 +97,10 @@ export function Signals() {
                 {e.kind !== "removed" && tierOf.has(e.accountId) ? <TierBadge tier={tierOf.get(e.accountId)!} /> : <span className="w-6 shrink-0" aria-hidden />}
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{e.accountName}</div>
-                  <div className="truncate text-sm text-zinc-400" title={e.detail}>{e.detail}</div>
+                  <div className="truncate text-sm text-zinc-400" title={sayChange(e)}>{sayChange(e)}</div>
                 </div>
                 <Chip className="hidden shrink-0 tabular-nums sm:inline-flex">{e.at}</Chip>
-                {tab === "hot" && <ShimmerButton size="sm" variant="ghost" onClick={() => go("drafts")} aria-label={`Draft for ${e.accountName}`}><PenLine size={14} /><span className="hidden sm:inline">Draft</span></ShimmerButton>}
+                {tab === "hot" && <ShimmerButton size="sm" variant="ghost" onClick={() => { const s = byId.get(e.accountId); if (s) startDraft(update, ws, s, "email", openerFor(e, sayName(e.accountName))); }} aria-label={`Draft for ${e.accountName}`}><PenLine size={14} /><span className="hidden sm:inline">Draft</span></ShimmerButton>}
               </motion.div>
             );
           })}

@@ -29,7 +29,10 @@ export interface Workspace {
   excludes: MatchEntry[];
   drafts: Draft[];
   log: LogEntry[];
-  snapshots: { at: string; accounts: Account[] }[];
+  /** The old made-up companies were taken out once. After that, a name on that list is yours. */
+  cleaned?: boolean;
+  /** `cleared`: changes since this save that you cleared, so comparing again leaves them out. */
+  snapshots: { at: string; accounts: Account[]; cleared?: string[] }[];
   events: SignalEvent[];
   ai: ProviderConfig;
   /** The user's own Apollo key. */

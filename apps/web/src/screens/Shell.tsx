@@ -222,6 +222,14 @@ export function Shell() {
     return () => { gone = true; clearTimeout(t); };
   }, []);
   useEffect(() => { main.current?.scrollTo({ top: 0 }); setMobile(false); }, [r]);
+  // When what you pressed is gone (a search result, a link on the old page), the keyboard carries on from the new page.
+  const was = useRef(r);
+  useEffect(() => {
+    if (was.current === r) return;
+    was.current = r;
+    const t = setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) main.current?.focus({ preventScroll: true }); }, 350);
+    return () => clearTimeout(t);
+  }, [r]);
   useEffect(followPointer, []);
   useEffect(() => { applyBrand(ws.brand.color); return () => applyBrand(""); }, [ws.brand.color]);
 
@@ -262,9 +270,10 @@ export function Shell() {
             <IconButton label="Lock" onClick={() => lockNow()}><Lock size={16} /></IconButton>
           </div>
         </header>
-        <main ref={main} className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+        <main ref={main} tabIndex={-1} className="relative outline-none min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
           <div className="overflow-x-clip px-4 pt-5 pb-16 md:px-8 md:pt-7">
-            <Broken key={r}><Suspense fallback={null}><div data-screen={r} className="mx-auto max-w-7xl">{r !== "onboarding" && <PageTabs active={r} />}{SCREENS[r]()}</div></Suspense></Broken>
+            {r !== "onboarding" && <div className="tabs-wrap mx-auto max-w-7xl"><PageTabs active={r} /></div>}
+            <Broken key={r}><Suspense fallback={null}><div data-screen={r} className="mx-auto max-w-7xl">{SCREENS[r]()}</div></Suspense></Broken>
           </div>
         </main>
         {!firstRun && <BottomBar active={r} />}

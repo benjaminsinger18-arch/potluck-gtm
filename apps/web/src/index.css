@@ -108,7 +108,7 @@
 .rainbow-top::before { content: ""; position: absolute; inset: -3px 0 auto; height: 3px; background: var(--rainbow); }
 /* Page tabs and the title under them are one band with one lamp. */
 .page-tabs::after { display: none; }
-.page-tabs + * .bleed:first-child::after, .page-tabs + .bleed::after { top: -4rem; }
+.tabs-wrap:has(.page-tabs) + * .bleed:first-child::after { top: -4rem; }
 /* Lucky winks and flips his coin when you point at him. */
 .lucky-wink { transform-origin: 108px 71px; transition: transform .15s; }
 .lucky:hover .lucky-wink { transform: scaleY(.12); }

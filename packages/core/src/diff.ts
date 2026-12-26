@@ -36,12 +36,12 @@ export function diffSnapshots(prev: Account[], next: Account[], at = localDate()
     for (const f of new Set([...Object.keys(p.fields), ...Object.keys(a.fields)])) {
       if (!keep(f)) continue;
       const x = p.fields[f], y = a.fields[f];
-      if (x === y || (x == null && y == null)) continue;
+      if (x === y || ((x == null || x === "") && (y == null || y === ""))) continue;
       const nx = asNumber(x), ny = asNumber(y);
       if (nx !== undefined && ny !== undefined) {
         if (nx === ny) continue;
         out.push({ at, accountId: a.id, accountName: a.name, kind: ny > nx ? "increased" : "decreased", field: f, detail: `${f}: ${nx} → ${ny}` });
-      } else out.push({ at, accountId: a.id, accountName: a.name, kind: "changed", field: f, detail: `${f}: ${x ?? "—"} → ${y ?? "—"}` });
+      } else out.push({ at, accountId: a.id, accountName: a.name, kind: "changed", field: f, detail: `${f}: ${x === "" ? "—" : x ?? "—"} → ${y === "" ? "—" : y ?? "—"}` });
     }
     for (const f of new Set([...Object.keys(p.lists ?? {}), ...Object.keys(a.lists ?? {})])) {
       if (!keep(f)) continue;
@@ -54,4 +54,14 @@ export function diffSnapshots(prev: Account[], next: Account[], at = localDate()
   }
   for (const p of prev) if (!after.has(p.id)) out.push({ at, accountId: p.id, accountName: p.name, kind: "removed", detail: "Removed" });
   return out.sort((a, b) => a.accountName.localeCompare(b.accountName) || a.kind.localeCompare(b.kind) || (a.field ?? "").localeCompare(b.field ?? ""));
+}
+
+/** A change as an opening line, when it can be said plainly. "" for the rest: a wrong or clumsy opener is worse than none. */
+export function openerFor(e: SignalEvent, name = e.accountName): string {
+  const [from = "", to = ""] = e.detail.slice(e.detail.indexOf(": ") + 2).split(" → "), n = (v: string) => Number(v).toLocaleString("en-US");
+  if (e.kind === "increased" && /^(employees|people|headcount)$/i.test(e.field ?? "") && Number(from) > 0) return `Saw ${name} grew from ${n(from)} to ${n(to)} people.`;
+  if (e.kind === "increased" && /^(offices|branches|locations)$/i.test(e.field ?? "") && Number(from) > 0) return `Saw ${name} went from ${n(from)} to ${n(to)} ${/^locations$/i.test(e.field!) ? "locations" : "branches"}.`;
+  if (e.kind === "list_added" && e.field === "jobs") { const job = e.detail.replace(/^New jobs: /, "").split(", ")[0]!.replace(/ \+\d+$/, ""); return job ? `Saw ${name} has a new opening: ${job}.` : ""; }
+  if (e.kind === "changed" && e.field === "acquired" && to && to !== "—") return `Saw ${name} merged with ${to}.`;
+  return "";
 }

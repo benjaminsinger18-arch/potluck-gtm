@@ -70,7 +70,7 @@ export function Scoring() {
   // Save shortly after the last change. Covers slider drags that end off the thumb, typing and touch.
   useEffect(() => {
     if (JSON.stringify(draft) === JSON.stringify(ws.config)) return;
-    const t = window.setTimeout(() => commit(draft), 600);
+    const t = window.setTimeout(() => commit(draft), 250);
     return () => window.clearTimeout(t);
   }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving the screen before the timer fires still saves the last change.

@@ -163,8 +163,10 @@ export function Drafts() {
   const [seq, setSeq] = useState(false);
   const [sel, setSel] = useState<string | null>(first.key ?? null);
   const [writing, setWriting] = useState<{ done: number; total: number } | null>(null);
-  const stop = useRef(false);
+  const stop = useRef(false), halt = useRef<() => void>(() => {});
   useEffect(() => () => { stop.current = true; }, []);
+  const live = useRef(ws.drafts);
+  live.current = ws.drafts;
   const mine = ws.drafts.filter((d) => channelOf(d) === channel), email = channel === "email", hasAi = ws.ai.kind !== "none" && ws.ai.kind !== "copy";
   const [each, setEach] = useState(true);
   // After a delete, stay where you were in the list instead of jumping to the top.
@@ -199,22 +201,28 @@ export function Drafts() {
     if (!hasAi || !each) { toast(`${plural(out.length, "draft")}. Nothing sent.`); return; }
     // The drafts are already there, filled from the template. AI then rewrites them one by one, so a stop or a busy AI loses nothing.
     stop.current = false;
-    let next = 0, done = 0, bad = "";
+    let next = 0, done = 0, kept = 0, bad = "";
+    // Stop means now: an answer still on its way is dropped.
+    const stopped = new Promise<null>((ok) => { halt.current = () => { stop.current = true; ok(null); }; });
     setWriting({ done, total: out.length });
     const worker = async () => {
       while (next < out.length && !stop.current && !bad) {
         const d = out[next++]!, { pack, ctx: hide } = personal(d, batch.find((s) => s.account.id === d.accountId), ask, ws.profile, ws.brand);
         try {
-          const patch = answered(d, await runPrompt(ws, pack, hide), ws.profile);
+          const said = await Promise.race([runPrompt(ws, pack, hide), stopped]);
+          if (said === null || stop.current) return;
+          const patch = answered(d, said, ws.profile);
           // Leaves it alone if you edited it meanwhile.
-          update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) && x.body === d.body && x.subject === d.subject ? { ...x, ...patch } : x)) }));
+          const same = (x: Draft) => keyOf(x) === keyOf(d) && x.body === d.body && x.subject === d.subject;
+          if (!live.current.some(same)) { kept++; continue; }
+          update((w) => ({ ...w, drafts: w.drafts.map((x) => (same(x) ? { ...x, ...patch } : x)) }));
           setWriting({ done: ++done, total: out.length });
         } catch (e) { bad = (e as Error).message; }
       }
     };
     await Promise.all([worker(), worker()]);
     setWriting(null);
-    toast(bad ? `AI wrote ${done}. The rest use your template. ${bad}` : `${plural(done, "draft")}. Nothing sent.`, bad ? "info" : "ok");
+    toast(bad || stop.current ? `AI wrote ${done}. The rest use your template.${bad ? ` ${bad}` : ""}` : `${plural(done, "draft")}. ${kept ? `${kept} kept your edit.` : "Nothing sent."}`, bad || stop.current ? "info" : "ok");
   };
   const exportCsv = () => download(`potluck-drafts-${today()}.csv`, "\uFEFF" + toCsv([["account", "step", "template", "subject", "body", "flags", "channel"], ...ws.drafts.map((d) => [d.accountName, d.step, d.templateId, d.subject, d.body, d.flags.join(" "), channelOf(d)])]), "text/csv");
 
@@ -260,7 +268,7 @@ export function Drafts() {
           {more > 0 && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={seq} onChange={setSeq} label={`${more}-step sequence`} /> Follow-ups</label>}
           {hasAi && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={each} onChange={setEach} label="AI writes each one" /> AI writes each</label>}
           {writing
-            ? <ShimmerButton size="lg" variant="ghost" onClick={() => { stop.current = true; }}>Writing {writing.done}/{writing.total}. Stop</ShimmerButton>
+            ? <ShimmerButton size="lg" variant="ghost" onClick={() => halt.current()}>Writing {writing.done}/{writing.total}. Stop</ShimmerButton>
             : <ShimmerButton size="lg" onClick={() => void make()} disabled={!batch.length}><PenLine size={18} /> Draft {batch.length || ""}</ShimmerButton>}
         </div>
         {missing.length > 0 && (
