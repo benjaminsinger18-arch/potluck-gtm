@@ -1,10 +1,10 @@
 import { useMemo, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
-import { groupOf, isProspect, sortByGroup, type ScoredAccount } from "@potluck/core";
+import { groupOf, isProspect, outbox, sortByGroup, type ScoredAccount } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
-import { cn } from "@/lib/utils";
+import { cn, today } from "@/lib/utils";
 import { openAccounts, openOnCompanies as openOn } from "@/lib/openOn";
 import { Breakdown } from "@/components/Breakdown";
 import { CoinPot } from "@/components/CoinPot";
@@ -50,6 +50,7 @@ export function Dashboard() {
   const top: ScoredAccount[] = sortByGroup(showing.filter((s) => ["A", "B", "C"].includes(groupOf(s)))).slice(0, 10);
   // Only non-customers get drafts.
   const ab = everyone.filter((s) => s.tier === "A" || s.tier === "B"), undrafted = ab.filter((s) => !drafted.has(s.account.id)).length;
+  const toSend = outbox(ws.drafts, today()).todo.filter((t) => t.state !== "later").length;
   const hot = ws.events.filter((e) => ["A", "B"].includes(tierOf.get(e.accountId) ?? "") && !drafted.has(e.accountId) && HOT_KINDS.includes(e.kind)).length;
 
   const steps: { done: boolean; label: string; run: () => void }[] = [
@@ -64,7 +65,7 @@ export function Dashboard() {
   const stats: { label: string; v: number; run: () => void }[] = [
     { label: "Prospects", v: prospects.length, run: () => openAccounts("all", undefined, "prospects") },
     { label: "To write", v: undrafted, run: () => go("drafts") },
-    { label: "Drafted", v: drafted.size, run: () => go("drafts") },
+    { label: "To send", v: toSend, run: () => go("drafts") },
     { label: "New changes", v: hot, run: () => go("signals") },
     { label: "Companies", v: scored.length, run: () => openAccounts("all") },
   ];

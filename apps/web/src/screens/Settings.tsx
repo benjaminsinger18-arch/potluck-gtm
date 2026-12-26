@@ -452,8 +452,8 @@ function DataSection() {
         <Row title="Saved lookups">
           <ShimmerButton size="sm" variant="ghost" onClick={async () => { await vault.sourceCache.clear(); toast("Lookups cleared"); }}>Clear</ShimmerButton>
         </Row>
-        <Row title="Drafts" hint={`${ws.drafts.length}`}>
-          <ConfirmButton size="sm" variant="ghost" disabled={!ws.drafts.length} onConfirm={() => { update((w) => ({ ...w, drafts: [] })); toast("Drafts cleared"); }}>Clear</ConfirmButton>
+        <Row title="Drafts" hint={`${ws.drafts.filter((d) => !d.sent).length}. What you sent stays`}>
+          <ConfirmButton size="sm" variant="ghost" disabled={!ws.drafts.some((d) => !d.sent)} onConfirm={() => { update((w) => ({ ...w, drafts: w.drafts.filter((d) => d.sent) })); toast("Drafts cleared"); }}>Clear</ConfirmButton>
         </Row>
         <Row title="Customers and excludes" hint={`${ws.customers.length} customers, ${ws.excludes.length} excludes`}>
           <ConfirmButton size="sm" variant="ghost" disabled={!ws.customers.length && !ws.excludes.length} onConfirm={() => { update((w) => ({ ...w, customers: [], excludes: [] })); toast("Lists cleared"); }}>Clear</ConfirmButton>

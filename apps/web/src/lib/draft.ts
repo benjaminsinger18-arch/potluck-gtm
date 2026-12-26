@@ -9,16 +9,18 @@ export const templatesFor = (ws: Workspace, c: OutreachChannel): Template[] => (
 
 const OPEN = "potluck:draft-open";
 /** Which draft to show when the Drafts screen opens. */
-export function takeOpen(): { channel?: OutreachChannel; key?: string } {
+export function takeOpen(): { channel?: OutreachChannel; key?: string; sent?: boolean } {
   try { const v = sessionStorage.getItem(OPEN); sessionStorage.removeItem(OPEN); return v ? JSON.parse(v) : {}; } catch { return {}; }
 }
 /** Opens this company's message, writing it first if there isn't one. `opener`: the news to start from. */
 export function startDraft(update: (fn: (w: Workspace) => Workspace) => void, ws: Workspace, s: ScoredAccount, channel: OutreachChannel, opener = "") {
-  const had = ws.drafts.find((d) => d.accountId === s.account.id && channelOf(d) === channel);
+  const all = ws.drafts.filter((d) => d.accountId === s.account.id && channelOf(d) === channel), open = all.find((d) => !d.sent);
+  // Already wrote to them, and now there is news: that is a new message, not the old one again.
+  const had = open ?? (opener ? undefined : all[0]), step = 1 + Math.max(0, ...all.map((d) => d.step));
   const own = ws.templates.filter((t) => t.body.includes("{{hook"));
   const from = opener ? { ...s, account: { ...s.account, fields: { ...s.account.fields, _opener: opener } } } : s;
-  const d = had ?? draftFor(from, channel !== "email" ? ws[channel].slice(0, 1) : opener ? [(own.find((t) => t.id === "mine") ?? own[0] ?? PERSONAL_EMAIL)] : ws.templates, ws.profile, 1, contextFrom(ws.icp), channel);
+  const d = had ?? draftFor(from, channel !== "email" ? ws[channel].slice(0, 1) : opener ? [(own.find((t) => t.id === "mine") ?? own[0] ?? PERSONAL_EMAIL)] : ws.templates, ws.profile, step, contextFrom(ws.icp), channel);
   if (!had) update((w) => ({ ...w, drafts: [d, ...w.drafts] }));
-  try { sessionStorage.setItem(OPEN, JSON.stringify({ channel, key: keyOf(d) })); } catch { /* storage off */ }
+  try { sessionStorage.setItem(OPEN, JSON.stringify({ channel, key: keyOf(d), ...(d.sent ? { sent: true } : {}) })); } catch { /* storage off */ }
   go("drafts");
 }

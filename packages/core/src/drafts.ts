@@ -21,6 +21,9 @@ export interface Draft {
   subject: string;
   body: string;
   flags: string[];
+  /** The day you marked it sent, and the day you marked a reply. Potluck itself sends nothing. */
+  sent?: string;
+  replied?: string;
 }
 
 export interface SenderProfile {

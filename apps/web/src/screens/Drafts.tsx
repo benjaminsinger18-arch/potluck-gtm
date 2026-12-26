@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Check, Copy, Download, ExternalLink, Eye, Mail, Pencil, PenLine, Phone, RotateCcw, Trash2 } from "lucide-react";
-import { CALL, CHANNELS, LINKEDIN, channelOf, contextFrom, draftFor, emailsFor, factsOf, followUpsOf, footer, nextBatch, sayName, sequenceFor, templateFrom, toCsv, toEml, toPlain, type Draft, type OutreachChannel, type ScoredAccount, type SenderProfile, voiceText, wordsToAvoid, type Brand } from "@potluck/core";
+import { AlertTriangle, Check, Copy, Download, ExternalLink, Eye, Mail, Pencil, PenLine, Phone, Reply, RotateCcw, Send, Trash2 } from "lucide-react";
+import { CALL, CHANNELS, LINKEDIN, channelOf, contextFrom, draftFor, emailsFor, factsOf, followUpsOf, footer, nextBatch, outbox, sayName, sequenceFor, templateFrom, toCsv, toEml, toPlain, type Draft, type OutreachChannel, type ScoredAccount, type SenderProfile, voiceText, wordsToAvoid, type Brand } from "@potluck/core";
 import { personalPrompt, templatePrompt, withVoice } from "@potluck/ai";
 import { useWs } from "@/lib/store";
 import { runPrompt, previewPrompt, splitSubject } from "@/lib/ai";
-import { download, today, cn } from "@/lib/utils";
+import { download, sayDay, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
 import { CHANNEL_ICON, keyOf, takeOpen, templatesFor } from "@/lib/draft";
 import { AskAi, copyText } from "@/components/AskAi";
@@ -65,8 +65,8 @@ function personal(d: Draft, s: ScoredAccount | undefined, ask: string, p: Sender
   };
 }
 
-function DraftLetter({ d }: { d: Draft }) {
-  const { ws, scored, update } = useWs();
+function DraftLetter({ d, onSent }: { d: Draft; onSent: () => void }) {
+  const { ws, scored, update, note } = useWs();
   const [live, setLive] = useState<string | null>(null);
   const [ask, setAsk] = useState("");
   const [preview, setPreview] = useState(false);
@@ -98,23 +98,26 @@ function DraftLetter({ d }: { d: Draft }) {
         <div className="flex items-center gap-0.5">
           {email && <button onClick={() => download(`${d.accountId}-step${d.step}.eml`, toEml(d, text(f.email)), "message/rfc822")} title="Download for your mail app" aria-label="Download email file" className={icon}><Mail size={16} /></button>}
           <button onClick={() => setPreview(true)} title="What the AI sees" aria-label="What the AI sees" className={icon}><Eye size={16} /></button>
-          <button onClick={() => { if (armDelete) update((w) => ({ ...w, drafts: w.drafts.filter((x) => keyOf(x) !== keyOf(d)) })); else setArmDelete(true); }}
+          {!d.sent && <button onClick={() => { if (armDelete) update((w) => ({ ...w, drafts: w.drafts.filter((x) => keyOf(x) !== keyOf(d)) })); else setArmDelete(true); }}
             title={armDelete ? "Press again to delete" : "Delete"} aria-label={armDelete ? "Confirm delete draft" : "Delete draft"}
             className={cn(icon, armDelete ? "w-auto bg-flesh/10 px-2.5 text-xs font-semibold text-flesh hover:bg-flesh/15 hover:text-flesh" : "hover:text-flesh")}>
             {armDelete ? "Delete?" : <Trash2 size={16} />}
-          </button>
+          </button>}
           {channel === "linkedin" && <a href={page} target="_blank" rel="noreferrer noopener" className={cn(icon, "w-auto gap-1.5 px-2.5 text-sm font-medium")}><ExternalLink size={14} /> LinkedIn</a>}
           {channel === "call" && phone && <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={cn(icon, "w-auto gap-1.5 px-2.5 text-sm font-medium")}><Phone size={14} /> {phone}</a>}
           <ShimmerButton size="sm" className="ml-1.5" onClick={() => copyText(email ? `Subject: ${d.subject}\n\n${d.body}` : d.body)}><Copy size={14} /> Copy</ShimmerButton>
+          {!d.sent && <ShimmerButton size="sm" variant="ghost" className="ml-1.5" title={channel === "call" ? "Potluck keeps the date" : "Potluck keeps the date and tells you when a follow-up is due"}
+            onClick={() => { set({ sent: today() }); note(`${channel === "call" ? "Called" : "Wrote to"} ${d.accountName}`, "decision"); onSent(); }}><Send size={14} /> {channel === "call" ? "Mark called" : "Mark sent"}</ShimmerButton>}
         </div>
       </header>
 
       <div className="px-5 py-6 md:px-10 md:py-8">
-        {email && <textarea rows={1} value={d.subject} onChange={(e) => set({ subject: e.target.value.replace(/\n/g, " ") })} aria-label="Subject"
+        {email && <textarea rows={1} readOnly={!!d.sent} value={d.subject} onChange={(e) => set({ subject: e.target.value.replace(/\n/g, " ") })} aria-label="Subject"
           className="field-sizing-content mb-5 w-full resize-none bg-transparent font-display text-xl leading-tight font-bold tracking-tight text-zinc-100 outline-none placeholder:text-zinc-500 md:text-2xl" placeholder="Subject" />}
         {live !== null ? <div aria-live="polite" className="min-h-40 max-w-[68ch] text-[15px] leading-7 whitespace-pre-wrap break-words text-zinc-200">{live}<span className="animate-pulse text-grape">▍</span></div>
           : editing ? <textarea autoFocus value={d.body} onChange={(e) => set({ body: e.target.value })} onBlur={() => setEditing(false)} onKeyDown={(e) => e.key === "Escape" && setEditing(false)} aria-label="Body"
               className="field-sizing-content -m-3 min-h-60 w-[calc(100%+1.5rem)] max-w-[calc(68ch+1.5rem)] resize-none rounded-lg bg-ink-3/60 p-3 text-[15px] leading-7 text-zinc-200 outline-none" />
+          : d.sent ? <div className="max-w-[68ch] text-[15px] leading-7 whitespace-pre-wrap break-words text-zinc-200">{channel === "call" ? script(d.body) : marked(d.body)}</div>
           : <div role="button" tabIndex={0} aria-label="Edit body" onClick={() => setEditing(true)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditing(true); } }}
               className="group relative -m-3 max-w-[calc(68ch+1.5rem)] cursor-text rounded-lg p-3 text-[15px] leading-7 whitespace-pre-wrap break-words text-zinc-200 transition hover:bg-ink-3/40 focus-visible:ring-2 focus-visible:ring-rind/40 focus-visible:outline-none">
               {channel === "call" ? script(d.body) : marked(d.body)}
@@ -122,7 +125,13 @@ function DraftLetter({ d }: { d: Draft }) {
             </div>}
       </div>
 
-      <footer className="space-y-3 border-t border-line px-5 py-4 text-sm md:px-10">
+      {d.sent ? (
+        <footer className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-5 py-4 text-sm md:px-10">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-rind"><Check size={15} /> {channel === "call" ? "Called" : "Sent"} {sayDay(d.sent)}{d.replied && `, replied ${sayDay(d.replied)}`}</span>
+          {!d.replied && <ShimmerButton size="sm" onClick={() => { set({ replied: today() }); note(`${d.accountName} replied`, "decision"); toast("Nice. No more follow-ups for them."); }}><Reply size={14} /> They replied</ShimmerButton>}
+          <button type="button" className="tap ml-auto text-xs font-semibold text-mute hover:text-fg" onClick={() => { if (d.replied) set({ replied: undefined }); else { set({ sent: undefined }); toast("Back in Drafts", "info"); } }}>{d.replied ? "Undo reply" : channel === "call" ? "Not called" : "Not sent"}</button>
+        </footer>
+      ) : <footer className="space-y-3 border-t border-line px-5 py-4 text-sm md:px-10">
         <AskAi value={ask} onChange={setAsk} label="Tell AI what to change" placeholder="Shorter. Mention their new branch." button="Rewrite" pack={pack} ctx={ctx} onLive={setLive}
           onAnswer={(t) => { set(answered(d, t, ws.profile)); setAsk(""); toast("Rewritten. Give it a quick read."); }} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -133,7 +142,7 @@ function DraftLetter({ d }: { d: Draft }) {
           {banned.length > 0 && <span className="inline-flex items-center gap-1.5 text-xs text-mute"><AlertTriangle size={13} className="shrink-0 text-peach" /> Words you avoid: {banned.slice(0, 4).join(", ")}</span>}
           {flags.map((x) => <span key={x} className="inline-flex items-center gap-1.5 text-xs text-mute"><AlertTriangle size={13} className="shrink-0 text-peach" /> {FLAG_TEXT[x.split(":")[0]!] ?? x}</span>)}
         </div>
-      </footer>
+      </footer>}
 
       <Modal open={preview} onClose={() => setPreview(false)} title="What the AI sees" wide>
         <p className="mb-3 text-sm text-mute">Privacy shield {ws.piiShield ? "on" : "off"}</p>
@@ -158,8 +167,8 @@ export function Drafts() {
   const { ws, scored, update, note } = useWs();
   const [first] = useState(takeOpen);
   const [channel, setChannelState] = useState<OutreachChannel>(() => { const c = first.channel ?? sessionStorage.getItem(TAB_KEY); return CHANNELS.find((x) => x.id === c)?.id ?? "email"; });
-  const setChannel = (c: string) => { setChannelState(c as OutreachChannel); setSel(null); try { sessionStorage.setItem(TAB_KEY, c); } catch { /* storage off */ } };
-  const [tab, setTab] = useState("drafts");
+  const setChannel = (c: string) => { setChannelState(c as OutreachChannel); setSel(null); setTab((t) => (t === "sent" ? "drafts" : t)); try { sessionStorage.setItem(TAB_KEY, c); } catch { /* storage off */ } };
+  const [tab, setTab] = useState(first.sent ? "sent" : "drafts");
   const [seq, setSeq] = useState(false);
   const [sel, setSel] = useState<string | null>(first.key ?? null);
   const [writing, setWriting] = useState<{ done: number; total: number } | null>(null);
@@ -170,13 +179,14 @@ export function Drafts() {
   const mine = ws.drafts.filter((d) => channelOf(d) === channel), email = channel === "email", hasAi = ws.ai.kind !== "none" && ws.ai.kind !== "copy";
   const [each, setEach] = useState(true);
   // After a delete, stay where you were in the list instead of jumping to the top.
-  const spot = useRef(0), found = mine.findIndex((d) => keyOf(d) === sel);
-  const current = mine[found >= 0 ? found : Math.min(sel ? spot.current : 0, Math.max(0, mine.length - 1))];
+  const spot = useRef(0), box = outbox(mine, today()), when = new Map(box.todo.map((t) => [keyOf(t.draft), t]));
+  const list = tab === "sent" ? box.sent : box.todo.map((t) => t.draft), found = list.findIndex((d) => keyOf(d) === sel), now = box.todo.filter((t) => t.state !== "later").length;
+  const current = list[found >= 0 ? found : Math.min(sel ? spot.current : 0, Math.max(0, list.length - 1))];
   if (found >= 0) spot.current = found;
   // Emails written before you added your name or address get them now.
   useEffect(() => {
     const p = ws.profile, addr = p.postalAddress?.trim(), who = [p.senderName, p.company].map((x) => x?.trim()).filter(Boolean).join(", ");
-    const late = (d: Draft) => channelOf(d) === "email" && ((!!addr && (d.body.includes("[verify: postal address]") || d.flags.includes("missing-postal-address"))) || (!!who && d.body.includes("[verify: your name]")));
+    const late = (d: Draft) => !d.sent && channelOf(d) === "email" && ((!!addr && (d.body.includes("[verify: postal address]") || d.flags.includes("missing-postal-address"))) || (!!who && d.body.includes("[verify: your name]")));
     if (!ws.drafts.some(late)) return;
     update((w) => ({ ...w, drafts: w.drafts.map((d) => (!late(d) ? d : {
       ...d, body: d.body.replace("[verify: postal address]", () => addr || "[verify: postal address]").replace("[verify: your name]", () => who || "[verify: your name]"),
@@ -185,7 +195,7 @@ export function Drafts() {
   }, [ws.drafts, ws.profile, update]);
   const batch = nextBatch(scored, new Set(mine.map((d) => d.accountId)), ws.batchCap);
   const missing = [!ws.profile.product?.trim() && "product", email ? !ws.profile.postalAddress?.trim() && "postal address" : !ws.profile.senderName?.trim() && channel === "call" && "your name"].filter(Boolean) as string[];
-  const toCheck = mine.filter((d) => countMarks(d) > 0).length;
+  const toCheck = list.filter((d) => countMarks(d) > 0).length;
   const ask = ws.ask[channel] ?? "", templates = templatesFor(ws, channel), more = email ? 1 + followUpsOf(ws.sequence).length : channel === "linkedin" ? 2 : 0;
   const sell = `${ws.profile.product} ${ws.profile.valueProp}`.trim();
 
@@ -224,7 +234,7 @@ export function Drafts() {
     setWriting(null);
     toast(bad || stop.current ? `AI wrote ${done}. The rest use your template.${bad ? ` ${bad}` : ""}` : `${plural(done, "draft")}. ${kept ? `${kept} kept your edit.` : "Nothing sent."}`, bad || stop.current ? "info" : "ok");
   };
-  const exportCsv = () => download(`potluck-drafts-${today()}.csv`, "\uFEFF" + toCsv([["account", "step", "template", "subject", "body", "flags", "channel"], ...ws.drafts.map((d) => [d.accountName, d.step, d.templateId, d.subject, d.body, d.flags.join(" "), channelOf(d)])]), "text/csv");
+  const exportCsv = () => download(`potluck-drafts-${today()}.csv`, "\uFEFF" + toCsv([["account", "step", "template", "subject", "body", "flags", "channel", "sent", "replied"], ...ws.drafts.map((d) => [d.accountName, d.step, d.templateId, d.subject, d.body, d.flags.join(" "), channelOf(d), d.sent ?? "", d.replied ?? ""])]), "text/csv");
 
   /** One template of your own, used for everyone until you remove it. */
   const useTemplate = (answer: string) => {
@@ -280,28 +290,31 @@ export function Drafts() {
       </Card>
 
       <FluidTabs active={tab} onChange={setTab} className="mb-4"
-        tabs={[{ id: "drafts", label: `Drafts ${mine.length}` }, { id: "templates", label: "Templates" }]} />
+        tabs={[{ id: "drafts", label: `Drafts ${box.todo.length}` }, ...(box.sent.length || tab === "sent" ? [{ id: "sent", label: `${channel === "call" ? "Called" : "Sent"} ${box.sent.length}` }] : []), { id: "templates", label: "Templates" }]} />
 
-      {tab === "drafts" ? (
-        mine.length === 0 ? <Empty title="No drafts yet" action={!batch.length && <ShimmerButton variant="ghost" onClick={() => go("scoring")}>Tune ranking</ShimmerButton>}>{batch.length ? "Press Draft above." : "Drafts go to Group A and B."}</Empty> : (
+      {tab !== "templates" ? (
+        list.length === 0 ? <Empty title={tab === "sent" ? "Nothing sent yet" : box.sent.length ? "All sent" : "No drafts yet"} action={!batch.length && <ShimmerButton variant="ghost" onClick={() => go("scoring")}>Tune ranking</ShimmerButton>}>{batch.length ? "Press Draft above." : "Drafts go to Group A and B."}</Empty> : (
           <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
             <div className="panel min-w-0 rounded-2xl p-1.5">
               <div className="flex items-center justify-between px-3 pt-1.5 pb-2 text-xs text-mute">
-                <span>{plural(mine.length, "draft")}</span>
-                <span>{toCheck ? <span className="mark">{toCheck} to check</span> : "All ready"}</span>
+                <span>{plural(list.length, tab === "sent" ? "message" : "draft")}</span>
+                <span>{tab === "sent" ? `${list.filter((d) => d.replied).length} replied` : toCheck ? <span className="mark">{toCheck} to check</span> : "All ready"}</span>
               </div>
               <ul className="max-h-[40vh] overflow-y-auto lg:max-h-[68vh]" aria-label="Drafts">
-                {mine.slice(0, showing).map((d) => {
+                {list.slice(0, showing).map((d) => {
                   const k = keyOf(d);
                   const on = current ? k === keyOf(current) : false;
-                  const n = countMarks(d);
+                  const n = d.sent ? 0 : countMarks(d), t = when.get(k);
                   return (
                     <li key={k}>
                       <button onClick={() => setSel(k)} aria-current={on ? "true" : undefined} className={cn("relative w-full rounded-xl px-3 py-2.5 text-left", on ? "text-seed" : "hover:bg-ink-3")}>
                         {on && <motion.span layoutId="draft-sel" className="absolute inset-0 rounded-xl bg-lime" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
                         <span className="relative flex items-center justify-between gap-2">
                           <span className="truncate font-semibold" title={d.accountName}>{sayName(d.accountName)}</span>
-                          {n ? <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] font-semibold tabular-nums", on ? "bg-seed/10" : "bg-peach/15 text-peach")}>{n}</span>
+                          {d.sent ? <span className={cn("shrink-0 text-xs font-semibold", on ? "" : d.replied ? "text-rind" : "text-mute")}>{d.replied ? "Replied" : sayDay(d.sent)}</span>
+                            : t?.state === "due" ? <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] font-semibold", on ? "bg-seed/10" : "bg-lime text-seed")}>Due</span>
+                            : t?.on ? <span className={cn("shrink-0 text-xs font-semibold", on ? "" : "text-mute")}>{sayDay(t.on)}</span>
+                            : n ? <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] font-semibold tabular-nums", on ? "bg-seed/10" : "bg-peach/15 text-peach")}>{n}</span>
                             : <Check size={14} className={cn("shrink-0", on ? "" : "text-rind")} aria-label="Ready" />}
                         </span>
                         <span className={cn("relative block truncate text-sm", on ? "opacity-80" : "text-mute")}>{d.step > 1 ? `${d.step}. ` : ""}{email ? d.subject : channel === "call" ? listLine(scored, d) : d.body.replace(/\s+/g, " ").slice(0, 80)}</span>
@@ -310,9 +323,9 @@ export function Drafts() {
                   );
                 })}
               </ul>
-              {mine.length > showing && <button type="button" onClick={() => setShowing(showing + LIST_MAX)} className="w-full px-3 py-2 text-left text-xs font-semibold text-rind hover:underline">Show {Math.min(LIST_MAX, mine.length - showing)} more</button>}
+              {list.length > showing && <button type="button" onClick={() => setShowing(showing + LIST_MAX)} className="w-full px-3 py-2 text-left text-xs font-semibold text-rind hover:underline">Show {Math.min(LIST_MAX, list.length - showing)} more</button>}
             </div>
-            <AnimatePresence mode="wait">{current && <DraftLetter key={keyOf(current)} d={current} />}</AnimatePresence>
+            <AnimatePresence mode="wait">{current && <DraftLetter key={keyOf(current)} d={current} onSent={() => { const next = Math.max(0, now - (when.get(keyOf(current))?.state === "later" ? 0 : 1)); toast(`${channel === "call" ? "Called" : "Marked sent"}. ${next ? `${next} to go` : "That's everyone for now"}.`); }} />}</AnimatePresence>
           </div>
         )
       ) : (

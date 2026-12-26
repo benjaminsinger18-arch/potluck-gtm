@@ -2,14 +2,14 @@ import { AnimatePresence } from "motion/react";
 import { useEffect, useMemo, useRef, useState, useDeferredValue } from "react";
 import { Image as ImageIcon, Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2, Pencil, ArrowUp, ArrowDown, Check, MapPin } from "lucide-react";
 import { CAN_APOLLO } from "@/lib/meta";
-import { CHANNELS, COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, groupOf, guessColumns, isProspect, parseCsv, sortByGroup, toCsv, typeOf, validDomain, type Account, type ScoredAccount } from "@potluck/core";
+import { CHANNELS, COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, channelOf, coerce, dedupe, groupOf, guessColumns, isProspect, parseCsv, sortByGroup, toCsv, typeOf, validDomain, type Account, type ScoredAccount } from "@potluck/core";
 import { SOURCES, type Source } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { bridgeAlive, bridgeToken } from "@/lib/bridge";
 import { canRun, findInfo, minutesFor } from "@/lib/find-info";
-import { CHANNEL_ICON, startDraft } from "@/lib/draft";
+import { CHANNEL_ICON, keyOf, startDraft } from "@/lib/draft";
 import { Mine } from "@/components/Mine";
-import { download, today, cn } from "@/lib/utils";
+import { download, sayDay, today, cn } from "@/lib/utils";
 import { SHEET_TYPES, readSheet } from "@/lib/sheet";
 import { go } from "@/lib/router";
 import { clearOpen, readOpen } from "@/lib/openOn";
@@ -289,6 +289,13 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
           {CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; return <ShimmerButton key={c.id} variant="ghost" onClick={() => startDraft(update, ws, s, c.id)}><Icon size={16} /> {c.label}</ShimmerButton>; })}
           <ShimmerButton onClick={() => void find()} disabled={!a.domain || !!looking}><Radar size={16} className={cn(looking && "animate-spin")} /> {looking || "Find info"}</ShimmerButton>
         </div>
+        {ws.drafts.some((d) => d.accountId === a.id && d.sent) && (
+          <div className="mb-5"><H3>So far</H3>
+            <ul className="space-y-1 text-sm">{ws.drafts.filter((d) => d.accountId === a.id && d.sent).sort((x, y) => x.sent!.localeCompare(y.sent!)).map((d) => (
+              <li key={keyOf(d)}>{channelOf(d) === "call" ? "Called" : channelOf(d) === "email" ? "Emailed" : "LinkedIn message"} {sayDay(d.sent!)}{d.replied && <b className="text-rind">, replied {sayDay(d.replied)}</b>}</li>
+            ))}</ul>
+          </div>
+        )}
         {s.lookalikePct !== undefined && <p className="mb-5 text-sm text-zinc-300">Closer to your customers than <b className="tabular-nums">{s.lookalikePct}%</b> of the companies that differ</p>}
         {editing ? (
           <form className="mb-5 space-y-3" onSubmit={(e) => { e.preventDefault(); saveEdit(); }}>

@@ -240,7 +240,7 @@ test("CSV export: header, UTF-8 names, formula cells neutralised, newlines quote
   expect(dl.suggestedFilename()).toMatch(/^potluck-drafts-\d{4}-\d{2}-\d{2}\.csv$/);
   const raw = readFileSync((await dl.path())!);
   const text = raw.toString("utf8").replace(/^\uFEFF/, "");
-  expect(text.split("\n")[0]).toBe("account,step,template,subject,body,flags,channel");
+  expect(text.split("\n")[0]).toBe("account,step,template,subject,body,flags,channel,sent,replied");
   expect(text).toContain("株式会社テスト");
   expect(text).not.toMatch(/(^|,)"?=HYPERLINK/m);
   expect(text).toContain("'=HYPERLINK");

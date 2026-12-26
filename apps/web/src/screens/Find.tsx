@@ -65,6 +65,7 @@ function LocalFind() {
   const [where, setWhere] = useState(kept?.where ?? "");
   const [miles, setMiles] = useState(kept?.miles ?? 25);
   const [close, setClose] = useState<Category[] | null>(null);
+  const [state, setState] = useState(""); // you came from a state on Market: ask for a town in it
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [askOn, setAskOn] = useState(false);
@@ -86,7 +87,7 @@ function LocalFind() {
     const p = session.prefill;
     if (!p) return;
     session.prefill = null;
-    setWhat(p.what); setWhere(p.where); setResult(null); setClose(null);
+    setWhat(p.what); setWhere(p.where); setState(p.state ?? ""); setResult(null); setClose(null);
     setTimeout(() => document.getElementById(p.where ? "find-go" : "find-where")?.focus(), 50);
   }, []);
 
@@ -239,7 +240,7 @@ function LocalFind() {
             <datalist id="find-types">{CATEGORIES.map((c) => <option key={c.id} value={c.label} />)}</datalist></>}</Field>
           <div className="min-w-0">
             <label htmlFor="find-where" className="mb-1.5 block text-sm font-semibold text-zinc-200">Near</label>
-            <Input id="find-where" autoComplete="off" placeholder="Town or ZIP" value={where} onChange={(e) => setWhere(e.target.value)} />
+            <Input id="find-where" autoComplete="off" placeholder={state ? `Town in ${state}` : "Town or ZIP"} value={where} onChange={(e) => setWhere(e.target.value)} />
           </div>
           <div className="min-w-0">
             <span className="mb-1.5 block text-sm font-semibold text-zinc-200">Miles</span>
