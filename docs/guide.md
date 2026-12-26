@@ -468,6 +468,7 @@ Under each letter you see how many are left to check.
 - Drafted without follow-ups? **Add follow-ups** writes them for everyone who has only a first message.
 - Press **They replied** and that company's follow-ups go away.
 - Pressed one by mistake? **Not sent** and **Undo reply** take it back.
+- Companies and Prospects show **Contacted** with the date, or **Replied**, next to the name. A menu there shows only who you have not contacted, who has not replied, or who did.
 - **To send** on the Dashboard counts what is ready or due today. The CSV export has both dates.
 
 **Templates:**

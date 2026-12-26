@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { groupOf, sayName, typeOf, type ScoredAccount } from "@potluck/core";
 import { CAN_APOLLO } from "@/lib/meta";
-import { cn } from "@/lib/utils";
+import { cn, sayDay } from "@/lib/utils";
 import { CompanyIcon, TierBadge } from "@/components/ui";
 
 const METAL: Record<string, string> = { A: "metal-A", B: "metal-B", C: "metal-C" };
@@ -11,7 +11,9 @@ const cell = "px-3 py-2.5 align-middle";
 const at = { md: "hidden @2xl:table-cell", lg: "hidden @3xl:table-cell", xl: "hidden @4xl:table-cell", "2xl": "hidden @5xl:table-cell", "3xl": "hidden @7xl:table-cell" };
 
 /** Companies as rows: group, name, type, place, contact, score. A row opens on click; the tick box and the website don't. */
-export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open, head }: {
+export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open, head, touched }: {
+  /** Who you already contacted, shown next to the name. */
+  touched?: Map<string, { last: string; replied?: string }>;
   rows: ScoredAccount[]; icons: boolean; onOpen: (id: string) => void; open?: string | null;
   picked?: Set<string>; onPick?: (id: string) => void; onAll?: () => void;
   /** Sortable headings for group, company and score, when the screen has them. */
@@ -43,7 +45,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
       </thead>
       <tbody>
         {rows.map((s) => {
-          const a = s.account, f = a.fields, type = typeOf(a), place = placeText(s);
+          const a = s.account, f = a.fields, type = typeOf(a), place = placeText(s), t = touched?.get(a.id);
           return (
             <tr key={a.id} tabIndex={0} aria-label={`${a.name}, group ${groupOf(s)}${s.grade ? `, ${s.tier.toLowerCase()}` : ""}, score ${s.fit}`}
               onClick={(e) => { if (!(e.target as Element).closest("input, a")) onOpen(a.id); }}
@@ -55,7 +57,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
                 <div className="flex items-center gap-3">
                   <CompanyIcon name={a.name} domain={a.domain} on={CAN_APOLLO && icons} className="hidden h-8 w-8 sm:grid" />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2"><span className="line-clamp-2 font-medium text-zinc-100" title={a.name}>{sayName(a.name)}</span>{s.grade && <TierBadge static tier={s.tier} />}</div>
+                    <div className="flex items-center gap-2"><span className="line-clamp-2 font-medium text-zinc-100" title={a.name}>{sayName(a.name)}</span>{s.grade && <TierBadge static tier={s.tier} />}{t && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap", t.replied ? "bg-lime text-seed" : "bg-ink-3 text-mute")}>{t.replied ? "Replied" : <><span className="sr-only @2xl:not-sr-only">Contacted </span>{sayDay(t.last)}</>}</span>}</div>
                     {a.domain && <div className="truncate text-xs text-mute"><a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" className="hover:text-rind hover:underline">{a.domain}</a></div>}
                     {(type || place) && <div className={cn("truncate text-xs text-mute", type ? under : "@2xl:hidden")}>{type}{place && <span className="@2xl:hidden">{type ? ", " : ""}{place}</span>}</div>}
                   </div>

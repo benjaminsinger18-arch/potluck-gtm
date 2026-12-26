@@ -38,6 +38,7 @@ test("mark sent, follow-up comes due, reply ends it, and it all survives a lock"
   await expect(page.getByLabel("Edit body")).toHaveCount(0);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/sent1.png` });
   await page.goto("/#/dashboard");
+  await expect(page.getByRole("row", { name: /Lakeside Bank/ })).toContainText("Contacted Dec 26");
   await expect(page.getByRole("button", { name: /To send/ })).toContainText("1");
 
   // Three days later, after a lock.
@@ -58,6 +59,15 @@ test("mark sent, follow-up comes due, reply ends it, and it all survives a lock"
   await page.getByRole("tab", { name: /^Drafts \d/ }).click();
   await expect(list.filter({ hasText: "Lakeside Bank" })).toHaveCount(0);
   await page.goto("/#/accounts");
+  await expect(page.getByRole("row", { name: /Lakeside Bank/ })).toContainText("Replied");
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/touched.png` });
+  const rows = page.locator("tbody tr");
+  await page.getByLabel("Contacted").selectOption("new");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Harbor Trust");
+  await page.getByLabel("Contacted").selectOption("waiting");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(rows).toHaveCount(2);
   await page.getByRole("row", { name: /Lakeside Bank/ }).click();
   await expect(page.getByRole("dialog").getByText("Emailed Dec 26, replied Dec 29")).toBeVisible();
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, outbox, type Draft } from "../../packages/core/src";
+import { addDays, outbox, touches, type Draft } from "../../packages/core/src";
 
 const d = (accountId: string, step: number, x: Partial<Draft> = {}): Draft => ({ accountId, accountName: accountId, templateId: "t", step, subject: "", body: "", flags: [], ...x });
 const show = (drafts: Draft[], today: string) => outbox(drafts, today).todo.map((t) => `${t.draft.accountId}${t.draft.step} ${t.state}${t.on ? ` ${t.on}` : ""}`);
@@ -19,6 +19,9 @@ describe("outbox", () => {
   });
   it("channels don't wait for each other, and a follow-up on its own can go any time", () => {
     expect(show([d("a", 1), d("a", 1, { channel: "call" }), d("b", 3)], "2026-12-26")).toEqual(["a1 ready", "a1 ready", "b3 ready"]);
+  });
+  it("knows when each company was last contacted, on any channel", () => {
+    expect([...touches([d("a", 1, { sent: "2026-12-03" }), d("a", 1, { channel: "call", sent: "2026-12-01", replied: "2026-12-05" }), d("b", 1)])]).toEqual([["a", { last: "2026-12-03", replied: "2026-12-05" }]]);
   });
   it("adds days across months and years", () => { expect(addDays("2026-12-30", 3)).toBe("2027-01-02"); expect(addDays("2028-02-28", 1)).toBe("2028-02-29"); });
 });

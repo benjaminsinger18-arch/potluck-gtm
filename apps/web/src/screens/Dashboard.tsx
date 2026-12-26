@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
-import { groupOf, isProspect, outbox, sortByGroup, type ScoredAccount } from "@potluck/core";
+import { groupOf, isProspect, outbox, touches, sortByGroup, type ScoredAccount } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { cn, today } from "@/lib/utils";
@@ -111,7 +111,7 @@ export function Dashboard() {
       </section>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <Panel flush title={list === "prospects" ? "Top prospects" : "Top companies"} to={ws.accounts.length ? () => openAccounts("all", undefined, list) : undefined}>
-          {top.length ? <CompanyTable rows={top} icons={!!ws.icons} onOpen={(id) => openAccounts("all", id, list)} />
+          {top.length ? <CompanyTable rows={top} icons={!!ws.icons} touched={touches(ws.drafts)} onOpen={(id) => openAccounts("all", id, list)} />
             : <div className="flex flex-col items-center gap-3 px-4 py-12 text-sm text-mute">None yet.{!ws.accounts.length && <ShimmerButton variant="ghost" onClick={() => openOn("potluck:import")}>Add companies</ShimmerButton>}</div>}
         </Panel>
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-1">

@@ -2,7 +2,7 @@ import { AnimatePresence } from "motion/react";
 import { useEffect, useMemo, useRef, useState, useDeferredValue } from "react";
 import { Image as ImageIcon, Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2, Pencil, ArrowUp, ArrowDown, Check, MapPin } from "lucide-react";
 import { CAN_APOLLO } from "@/lib/meta";
-import { CHANNELS, COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, channelOf, coerce, dedupe, groupOf, guessColumns, isProspect, parseCsv, sortByGroup, toCsv, typeOf, validDomain, type Account, type ScoredAccount } from "@potluck/core";
+import { CHANNELS, COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, channelOf, coerce, dedupe, groupOf, guessColumns, isProspect, parseCsv, sortByGroup, toCsv, touches, typeOf, validDomain, type Account, type ScoredAccount } from "@potluck/core";
 import { SOURCES, type Source } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { bridgeAlive, bridgeToken } from "@/lib/bridge";
@@ -356,8 +356,10 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
     return () => { window.removeEventListener("potluck:import", i); window.removeEventListener("potluck:enrich", e); };
   }, []);
 
+  const touched = useMemo(() => touches(ws.drafts), [ws.drafts]), reached = mine.some((a) => touched.has(a.id));
+  const [stage, setStage] = useState(""), at = reached ? stage : "";
   // Reset paging when the filter changes.
-  useEffect(() => { setLimit(PAGE); }, [tab, q, kind]);
+  useEffect(() => { setLimit(PAGE); }, [tab, q, kind, stage]);
   useEffect(() => { if (!confirmClear) return; const t = setTimeout(() => setConfirmClear(false), 4000); return () => clearTimeout(t); }, [confirmClear]);
 
   const counts = useMemo(() => {
@@ -370,7 +372,8 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
   const rows = useMemo(() => sortByGroup(scored).filter((s) =>
     (tab === "all" || groupOf(s) === tab || (tab === "other" && !["A", "B", "C"].includes(groupOf(s))))
     && (!kind || typeOf(s.account) === kind)
-    && (!needle || `${s.account.name} ${s.account.domain ?? ""} ${s.account.fields.contact ?? ""} ${s.account.fields.city ?? ""}`.toLowerCase().includes(needle))), [scored, tab, needle, kind]);
+    && (!at || (at === "new" ? !touched.has(s.account.id) : at === "replied" ? !!touched.get(s.account.id)?.replied : touched.has(s.account.id) && !touched.get(s.account.id)!.replied))
+    && (!needle || `${s.account.name} ${s.account.domain ?? ""} ${s.account.fields.contact ?? ""} ${s.account.fields.city ?? ""}`.toLowerCase().includes(needle))), [scored, tab, needle, kind, at, touched]);
   const kinds = useMemo(() => { const m = new Map<string, number>(); for (const s of scored) { const t = typeOf(s.account); if (t) m.set(t, (m.get(t) ?? 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]).slice(0, 40); }, [scored]);
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -389,9 +392,9 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
     // Same shape the importer reads: fields as columns, lists joined with "; ", computed columns prefixed so import skips them.
     const keys = [...new Set(mine.flatMap((a) => Object.keys(a.fields)).filter((k) => !k.startsWith("_src_") && !["name", "domain"].includes(k.toLowerCase())))].sort();
     const listKeys = [...new Set(mine.flatMap((a) => Object.keys(a.lists ?? {})))].filter((k) => !keys.includes(k)).sort();
-    const computed = ["tier", "score", "points", "blend", "why"].map((k) => COMPUTED_PREFIX + k);
+    const computed = ["tier", "score", "points", "blend", "why", "contacted", "replied"].map((k) => COMPUTED_PREFIX + k);
     // Export what's on screen: the open tab, search and sort.
-    const out = [["name", "domain", ...keys, ...listKeys, ...computed], ...sorted.map((s) => [s.account.name, s.account.domain ?? "", ...keys.map((k) => s.account.fields[k] ?? ""), ...listKeys.map((k) => (s.account.lists?.[k] ?? []).join("; ")), s.tier, s.fit, s.score, s.blend ?? "", s.why.join("; ")])];
+    const out = [["name", "domain", ...keys, ...listKeys, ...computed], ...sorted.map((s) => [s.account.name, s.account.domain ?? "", ...keys.map((k) => s.account.fields[k] ?? ""), ...listKeys.map((k) => (s.account.lists?.[k] ?? []).join("; ")), s.tier, s.fit, s.score, s.blend ?? "", s.why.join("; "), touched.get(s.account.id)?.last ?? "", touched.get(s.account.id)?.replied ?? ""])];
     download(`potluck-${prospects ? "prospects" : "companies"}-${today()}.csv`, toCsv(out), "text/csv");
     toast(`Exported ${sorted.length}`);
   };
@@ -441,19 +444,20 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
                 { id: "other", label: `Other ${scored.length - n("A") - n("B") - n("C")}` },
               ]} />}
             </div>
-            {kinds.length > 1 && <Select aria-label="Type" className="w-full sm:ml-auto sm:w-44" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option>{kinds.map(([t, c]) => <option key={t} value={t}>{t} ({c})</option>)}</Select>}
-            <div className={cn("relative w-full sm:max-w-56", kinds.length < 2 && "sm:ml-auto")}>
+            {reached && <Select aria-label="Contacted" className={cn("w-full sm:w-40", !prospects && "sm:ml-auto")} value={at} onChange={(e) => setStage(e.target.value)}><option value="">Everyone</option><option value="new">Not contacted</option><option value="waiting">No reply yet</option><option value="replied">Replied</option></Select>}
+            {kinds.length > 1 && <Select aria-label="Type" className={cn("w-full sm:w-44", !reached && "sm:ml-auto")} value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option>{kinds.map(([t, c]) => <option key={t} value={t}>{t} ({c})</option>)}</Select>}
+            <div className={cn("relative w-full sm:max-w-56", kinds.length < 2 && !reached && "sm:ml-auto")}>
               <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-mute" aria-hidden />
               <Input type="search" aria-label={prospects ? "Search prospects" : "Search companies"} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} placeholder="Search" className="py-2 pr-9 pl-9" />
               {q && <button onClick={() => setQ("")} aria-label="Clear search" className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-mute hover:text-zinc-100"><X size={14} /></button>}
             </div>
           </div>
           <div className="overflow-x-auto">
-            <CompanyTable rows={sorted.slice(0, limit)} icons={!!ws.icons} open={sel} onOpen={open}
+            <CompanyTable rows={sorted.slice(0, limit)} icons={!!ws.icons} open={sel} onOpen={open} touched={touched}
               head={{ sorted: sort, group: <SortBy k="group" label="Group" sort={sort} onSort={toggleSort} />, name: <SortBy k="name" label="Company" sort={sort} onSort={toggleSort} />, score: <SortBy k="score" label="Score" sort={sort} onSort={toggleSort} /> }} />
             {rows.length === 0 && (
               <div className="px-4 py-10 text-center text-sm text-mute">
-                No matches. {(q || kind || tab !== "all") && <button className="text-rind underline" onClick={() => { setQ(""); setTab("all"); setKind(""); }}>Clear filters</button>}
+                No matches. {(q || kind || at || tab !== "all") && <button className="text-rind underline" onClick={() => { setQ(""); setTab("all"); setKind(""); setStage(""); }}>Clear filters</button>}
               </div>
             )}
             {rows.length > limit && <div className="p-4 text-center"><ShimmerButton variant="ghost" size="sm" onClick={() => setLimit((l) => l + 200)}>Show more ({(rows.length - limit).toLocaleString()})</ShimmerButton></div>}
