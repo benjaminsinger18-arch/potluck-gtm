@@ -1,4 +1,4 @@
-import { test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { addSample, TEST_PASSPHRASE } from "../e2e/fixtures";
 import { groq, world, type Firms } from "../e2e/world";
 
@@ -11,6 +11,15 @@ const FIRMS: Firms = {
   "fernvideo.example": { name: "Fern Video", need: "medium", city: "Carson City" },
 };
 
+const PROSPECTS = `name,domain,employees,industry,city,state,jobs
+Juniper Vale Freight,junipervale.example,310,logistics,Reno,NV,"Data Engineer; RevOps Manager; Dispatcher"
+Marlowe Robotics,marlowe.example,240,manufacturing,Columbus,OH,"Robotics Engineer; Buyer; Plant Lead"
+Quillfield Software,quillfield.example,180,software,Austin,TX,"Platform Engineer; SRE; Account Executive"
+Sable Ridge Capital,sableridge.example,95,fintech,Denver,CO,"Compliance Analyst; Data Engineer"
+Thornbury Labs,thornbury.example,60,software,Madison,WI,Product Designer
+Umber Coast Retail,umbercoast.example,1400,retail,Tampa,FL,
+Verity Paper Co,verity.example,3200,manufacturing,Dayton,OH,
+Wickham Studio,wickham.example,9,media,Portland,OR,`;
 const OUT = "docs/img";
 const ROUTES = ["dashboard", "accounts", "scoring", "lookalike", "signals", "playbook", "settings"] as const;
 
@@ -18,7 +27,10 @@ async function settle(page: Page, ms = 1200) {
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(ms);
 }
-const shot = (page: Page, name: string, fullPage = false) => page.screenshot({ path: `${OUT}/${name}.png`, fullPage });
+const shot = async (page: Page, name: string, fullPage = false) => {
+  await expect(page.locator('div[role="status"].fixed > *')).toHaveCount(0, { timeout: 15_000 }); // no old pop-ups in the picture
+  await page.screenshot({ path: `${OUT}/${name}.png`, fullPage });
+};
 
 async function settings(page: Page, tab: string) {
   await page.goto("/#/settings");
@@ -27,7 +39,7 @@ async function settings(page: Page, tab: string) {
 }
 
 test("capture screens", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
 
   // Landing and setup, one shot per step.
@@ -64,7 +76,7 @@ test("capture screens", async ({ page }) => {
   // Find and Market use live free sources.
   await page.goto("/#/market");
   await page.getByLabel("Customers and place").fill("Pet owners in New England");
-  await page.getByRole("button", { name: "Size it" }).click();
+  await page.getByRole("button", { name: "Count them" }).click();
   await page.getByRole("button", { name: "Turn on" }).click();
   await page.getByTestId("market-size").waitFor();
   await settle(page);
@@ -87,6 +99,15 @@ test("capture screens", async ({ page }) => {
     await shot(page, r);
   }
 
+  // Prospects: a dozen more made-up companies.
+  await page.goto("/#/prospects");
+  await page.getByRole("button", { name: "Add prospects" }).click();
+  await page.getByLabel("CSV text").fill(PROSPECTS);
+  await page.getByRole("button", { name: /^Add \d+/ }).click();
+  await page.getByRole("row", { name: /^Juniper Vale/ }).waitFor();
+  await settle(page);
+  await shot(page, "prospects");
+
   // One company opened.
   await page.goto("/#/accounts");
   await settle(page);
@@ -105,7 +126,7 @@ test("capture screens", async ({ page }) => {
   await shot(page, "lookalike-results", true);
 
   // Settings tabs, and AI with a provider picked.
-  for (const tab of ["AI", "Data sources", "Privacy", "Backup & data"]) {
+  for (const tab of ["Your style", "AI", "Data sources", "Privacy", "Backup & data"]) {
     await settings(page, tab);
     await shot(page, `settings-${tab.toLowerCase().replace(/[^a-z]+/g, "-")}`, true);
   }

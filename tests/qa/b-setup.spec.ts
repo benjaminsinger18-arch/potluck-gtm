@@ -110,7 +110,7 @@ test.describe("setup wizard", () => {
     await page.getByLabel("Buys now when").fill(XSS);
     await next(page); await next(page);
     await page.getByLabel("Your name").fill(ODD.senderName);
-    await expect(page.getByLabel("Postal address")).toHaveCount(0); // only in Settings
+    await expect(page.getByLabel("Postal address")).toBeVisible();
     expect(await noHorizontalOverflow(page)).toBe(true);
     await page.getByRole("button", { name: /^Start/ }).click();
     await page.getByRole("button", { name: "Close tour" }).click();
@@ -240,14 +240,14 @@ test.describe("packs", () => {
     await route(page, "settings");
     await page.getByRole("button", { name: "Data sources" }).click();
     await shot(page, "default-pack-sources");
-    await expect(page.getByText(/^\d+ on$/)).not.toHaveText("0 on", { timeout: 3000 });
+    await expect(page.getByText(/^\d+ of \d+ on$/)).not.toHaveText(/^0 of/, { timeout: 3000 });
   });
 
   test("hand-picked data sources survive a pack switch", async ({ page }) => {
     await freshVault(page);
     await route(page, "settings");
     await page.getByRole("button", { name: "Data sources" }).click();
-    const hn = page.getByRole("switch", { name: "Hacker News mentions" });
+    const hn = page.getByRole("switch", { name: "Hacker News" });
     if ((await hn.getAttribute("aria-checked")) !== "true") await hn.click();
     await settle(page);
     await route(page, "onboarding");
@@ -255,7 +255,7 @@ test.describe("packs", () => {
     await settle(page);
     await route(page, "settings");
     await page.getByRole("button", { name: "Data sources" }).click();
-    await expect(page.getByRole("switch", { name: "Hacker News mentions" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("switch", { name: "Hacker News" })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByRole("switch", { name: /PeeringDB/i })).toHaveAttribute("aria-checked", "false");
   });
 

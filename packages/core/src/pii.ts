@@ -1,4 +1,6 @@
-/** PII shield: swap emails, phones, URLs with tokens before text leaves for an AI provider, restore after. */
+import { sayName } from "./drafts";
+
+/** PII shield: swap emails, phones, bank and card numbers and the names given with tokens before text leaves for an AI provider, restore after. */
 export interface Shielded { text: string; map: Record<string, string>; counts: Record<string, number> }
 
 const PATTERNS: [string, RegExp][] = [
@@ -40,7 +42,8 @@ export function shield(input: string, opts: { names?: string[]; companies?: stri
   };
   for (const [kind, re] of PATTERNS) text = text.replace(re, (m) => tok(kind, m));
   literal("PERSON", opts.names);
-  literal("COMPANY", opts.companies);
+  // Drafts say "Harbor" for "Harbor, Inc.", so both are hidden.
+  literal("COMPANY", opts.companies?.flatMap((c) => [c, sayName(c ?? "")]));
   return { text, map, counts };
 }
 

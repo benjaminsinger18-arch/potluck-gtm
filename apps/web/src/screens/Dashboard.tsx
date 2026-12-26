@@ -1,17 +1,19 @@
-import type { ReactNode } from "react";
-import { ArrowRight, Check, Circle } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { motion } from "motion/react";
+import { ArrowRight } from "lucide-react";
 import { groupOf, isProspect, sortByGroup, type ScoredAccount } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { openOnCompanies as openOn } from "@/lib/openOn";
+import { openAccounts, openOnCompanies as openOn } from "@/lib/openOn";
 import { Breakdown } from "@/components/Breakdown";
+import { CoinPot } from "@/components/CoinPot";
 import { CompanyTable } from "@/components/CompanyTable";
-import { SectionTitle } from "@/components/ui";
+import { SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
-import { openAccounts } from "./Accounts";
+import { PotOfGold } from "./PotOfGold";
 
-const TIER_COLORS: Record<string, string> = { A: "var(--rind)", B: "#d9a520", C: "#9fb2a5", CUSTOMER: "#3b82d6", CHECK: "#e08a3a", ENTERPRISE: "#7c5cd6", OFFSHORE: "#748a7c", EXCLUDED: "#4c6255" };
+const TIER_COLORS: Record<string, string> = { A: "#f0b429", B: "#a9bab5", C: "#cb8250", CUSTOMER: "#3b82d6", CHECK: "#e08a3a", ENTERPRISE: "#7c5cd6", OFFSHORE: "#748a7c", EXCLUDED: "#4c6255" };
 const TIER_NAMES: Record<string, string> = { A: "Group A", B: "Group B", C: "Group C", ENTERPRISE: "Enterprise", CHECK: "To check", CUSTOMER: "Customers", OFFSHORE: "Offshore", EXCLUDED: "Excluded" };
 const HOT_KINDS = ["increased", "list_added", "changed"];
 
@@ -24,6 +26,15 @@ function Panel({ title, to, label = "All", children, flush }: { title: ReactNode
       </div>
       <div className={cn(!flush && "p-4")}>{children}</div>
     </section>
+  );
+}
+
+/** A box whose check draws itself in. After Spell UI's "animated-checkbox" (MIT). */
+function Tick({ done }: { done: boolean }) {
+  return (
+    <span className={cn("grid size-4.5 shrink-0 place-items-center rounded-[6px] border-[1.5px]", done ? "border-rind bg-rind text-on-rind" : "border-zinc-600")} aria-hidden>
+      <svg viewBox="0 0 20 20" className="size-full"><motion.path d="M5 10.5 L8.2 14 L15 6" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }} transition={{ duration: 0.35, ease: "easeOut", delay: 0.3 }} /></svg>
+    </span>
   );
 }
 
@@ -51,23 +62,51 @@ export function Dashboard() {
 
   const stats: { label: string; v: number; run: () => void }[] = [
     { label: "Prospects", v: prospects.length, run: () => openAccounts("all", undefined, "prospects") },
-    { label: "Group A and B, no draft", v: undrafted, run: () => go("drafts") },
+    { label: "To write", v: undrafted, run: () => go("drafts") },
     { label: "Drafted", v: drafted.size, run: () => go("drafts") },
     { label: "New changes", v: hot, run: () => go("signals") },
     { label: "Companies", v: scored.length, run: () => openAccounts("all") },
   ];
 
+  const byId = useMemo(() => new Map(showing.map((s) => [s.account.id, s])), [everyone]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Best first, so the best coins land on top. Customers, excluded and the rest aren't up for grabs: no coin.
+  const coins = useMemo(() => sortByGroup(showing.filter((s) => ["A", "B", "C"].includes(groupOf(s)))).map((s) => ({ id: s.account.id, metal: ({ A: "gold", B: "silver" } as const)[groupOf(s) as "A" | "B"] ?? ("copper" as const) })), [everyone]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inPot = (counts.get("A") ?? 0) + (counts.get("B") ?? 0);
+
   return (
     <div>
       <SectionTitle title="Dashboard" doc="about" right={<ShimmerButton onClick={() => go("find")}>Find prospects</ShimmerButton>} />
-      <div className="panel mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-5" style={{ background: "var(--line)" }}>
-        {stats.map((s) => (
-          <button key={s.label} type="button" onClick={s.run} className="bg-ink-2 px-4 py-3 text-left -outline-offset-2 transition-colors last:col-span-2 hover:bg-ink-3 sm:last:col-span-1">
-            <span className="block truncate text-xs text-mute" title={s.label}>{s.label}</span>
-            <span className="mt-0.5 block text-2xl font-semibold tabular-nums">{s.v.toLocaleString()}</span>
-          </button>
-        ))}
-      </div>
+      <section className="band bleed lamp -mt-6 mb-6" aria-label="Your pot">
+        <span className="glow" aria-hidden />
+        <div className="grid items-center gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+          <div className="pb-4 lg:pb-8">
+            <p className="max-w-[14ch] font-display text-5xl leading-[0.98] font-extrabold tracking-[-0.03em] text-balance md:text-6xl">
+              {coins.length ? <>{inPot.toLocaleString()} {inPot === 1 ? "company" : "companies"} worth a call.</> : "Your pot is empty."}
+            </p>
+            {coins.length ? (
+              <ul className="mt-6 max-w-sm" aria-label="Groups in the pot">
+                {([["A", "Contact first"], ["B", "Contact next"], ["C", "Not a fit yet"]] as const).map(([t, what]) => (
+                  <li key={t}>
+                    <button type="button" onClick={() => openAccounts(t, undefined, list)} className="-mx-2 flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-ink-2">
+                      <TierBadge static tier={t} /><span className="flex-1">{what}</span><span className="font-display text-xl font-bold tabular-nums">{(counts.get(t) ?? 0).toLocaleString()}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mt-4 max-w-xs text-mute">Every company you add becomes a coin. The best ones land on top.</p>}
+          </div>
+          <CoinPot className="-mx-4 h-72 md:h-80 lg:mx-0 lg:h-[25rem]" coins={coins} fallback={<PotOfGold className="h-48 w-auto md:h-60" />} onPick={(id) => openAccounts("all", id, list)}
+            label={(id) => { const s = byId.get(id); return s && <span className="flex items-center gap-2.5"><TierBadge static tier={groupOf(s)} /><span className="min-w-0"><span className="line-clamp-2 font-semibold">{s.account.name}</span><span className="text-mute">Score {s.fit}</span></span></span>; }} />
+        </div>
+        <div className="grid grid-cols-2 border-t border-line sm:grid-cols-5">
+          {stats.map((s) => (
+            <button key={s.label} type="button" onClick={s.run} className="py-3.5 pr-3 text-left last:col-span-2 hover:text-rind sm:last:col-span-1">
+              <span className="block font-display text-2xl font-bold tabular-nums">{s.v.toLocaleString()}</span>
+              <span className="block truncate text-sm text-mute" title={s.label}>{s.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <Panel flush title={list === "prospects" ? "Top prospects" : "Top companies"} to={ws.accounts.length ? () => openAccounts("all", undefined, list) : undefined}>
           {top.length ? <CompanyTable rows={top} icons={!!ws.icons} onOpen={(id) => openAccounts("all", id, list)} />
@@ -79,18 +118,18 @@ export function Dashboard() {
               <ul className="-mx-2 -my-1">
                 {steps.map((s) => (
                   <li key={s.label}><button type="button" onClick={s.run} className={cn("flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm hover:bg-ink-3", s.done && "text-mute")}>
-                    {s.done ? <Check size={15} className="text-rind" aria-hidden /> : <Circle size={15} className="text-zinc-600" aria-hidden />}{s.label}<span className="sr-only">{s.done ? "(done)" : "(to do)"}</span>
+                    <Tick done={s.done} />{s.label}<span className="sr-only">{s.done ? "(done)" : "(to do)"}</span>
                   </button></li>
                 ))}
               </ul>
             </Panel>
           )}
-          <Panel title="Groups">
-            {!counts.size ? <p className="text-sm text-mute">Nothing ranked yet.</p> : (
+          {[...counts.keys()].some((t) => t.length > 1) && (
+            <Panel title="Groups">
               <Breakdown unit={list === "prospects" ? "prospects" : "companies"} onPick={(t) => openAccounts(t === "A" || t === "B" || t === "C" ? t : "other", undefined, list)}
                 parts={Object.keys(TIER_NAMES).filter((t) => counts.get(t) || t.length === 1).map((t) => ({ id: t, label: TIER_NAMES[t]!, value: counts.get(t) ?? 0, color: TIER_COLORS[t]! }))} />
-            )}
-          </Panel>
+            </Panel>
+          )}
           {ws.events.length > 0 && (
             <Panel title="Latest changes" to={() => go("signals")}>
               <ul className="space-y-1.5 text-sm">{ws.events.slice(0, 6).map((e, i) => <li key={`${e.accountId}-${i}`} className="truncate"><span className="font-medium">{e.accountName}</span> <span className="text-mute">{e.detail}</span></li>)}</ul>

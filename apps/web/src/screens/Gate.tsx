@@ -9,6 +9,8 @@ import { Input, Modal } from "@/components/ui";
 import { toast } from "@/components/watermelon/toast";
 import { cn } from "@/lib/utils";
 import { PotOfGold } from "./PotOfGold";
+import { CoinPot } from "@/components/CoinPot";
+import type { PotCoin } from "@/components/CoinPotScene";
 import { CAN_RESET, REPO_URL, docUrl } from "@/lib/meta";
 
 const USES = [
@@ -21,6 +23,7 @@ const FACTS = [
   { icon: ShieldCheck, text: "Stays on your device" },
   { icon: Cpu, text: "Any AI, or none" },
 ];
+const SHOW: PotCoin[] = Array.from({ length: 78 }, (_, i) => ({ id: String(i), metal: i < 56 ? "gold" : i < 70 ? "silver" : "copper" }));
 const STRENGTH = ["bg-flesh", "bg-[#f5933a]", "bg-[#f6c443]", "bg-rind"];
 
 export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locked"; onOpen: () => Promise<void> | void; onNuked: () => void; onExists?: () => void }) {
@@ -62,7 +65,7 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
       else { fail("Wrong password"); setPass(""); }
     } catch (e) {
       if (e instanceof vault.VaultExists) { setPass(""); setPass2(""); onExists?.(); return; }
-      fail("Couldn't open. Try again.");
+      fail(/dynamically imported|module script|import/i.test((e as Error)?.message ?? "") ? "Potluck was updated. Reload the page." : "Couldn't open. Try again.");
     } finally { setBusy(false); }
   };
 
@@ -74,10 +77,10 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
   };
 
   return (
-    <div className="relative min-h-full overflow-x-hidden">
-      <div className="mx-auto grid min-h-full max-w-5xl items-center gap-10 px-5 py-10 md:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+    <div className="band relative min-h-full overflow-x-hidden">
+      <div className="mx-auto grid min-h-full max-w-6xl items-center gap-10 px-5 py-10 md:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
         <div className="text-center lg:text-left">
-          <h1 className="font-brand text-5xl leading-[0.95] font-extrabold tracking-[-0.035em] md:text-7xl">
+          <h1 className="font-brand text-6xl leading-[0.92] font-extrabold tracking-[-0.035em] md:text-8xl">
             Find your pot of gold.
           </h1>
           <ul className="mt-7 flex flex-col items-center gap-2.5 text-lg font-semibold lg:items-start" aria-label="What it does">
@@ -94,7 +97,7 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
         </div>
 
         <div className="mx-auto w-full max-w-sm">
-          <PotOfGold rainbow className="relative z-10 mx-auto -mb-3 h-auto w-56 md:w-64" />
+          <CoinPot rainbow coins={SHOW} className="-mx-4 mb-2 h-60 md:h-72" fallback={<PotOfGold rainbow className="h-auto w-56 md:w-64" />} />
           <motion.div key={shake} animate={shake ? { x: [0, -8, 8, -5, 5, 0] } : {}} transition={{ duration: 0.35 }}
             className="panel relative rounded-3xl p-6">
             <h2 className="font-display text-2xl font-bold">{isNew ? "Set a password" : "Welcome back"}</h2>

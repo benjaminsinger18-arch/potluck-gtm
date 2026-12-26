@@ -40,7 +40,7 @@ function carryValue(r: Rule, op: Op): string {
 /** Slider step: 5 for round weights, 1 for whole numbers, any for decimals, so imported values never snap. */
 const stepFor = (v: number) => (!Number.isInteger(v) ? "any" : v % 5 === 0 ? 5 : 1);
 
-const tierColor = (t: string) => (t === "A" ? "text-rind" : t === "B" ? "text-peach" : "text-mute");
+const tierColor = (t: string) => (t === "A" || t === "B" ? "text-fg" : "text-mute");
 
 export function Scoring() {
   const { ws, setConfig } = useWs();
@@ -122,7 +122,7 @@ export function Scoring() {
       <AiRules config={draft} onRules={(c) => { setDraft(c); commit(c); setEditing(null); }} />
 
       {/* Live tier counts. The small number is the change since you opened this screen. */}
-      <div className="sticky top-16 z-20 mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="sticky top-3 z-20 mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(["A", "B", "C", "other"] as const).map((t) => {
           const n = tally(preview, t), d = n - tally(baseline, t);
           return (
@@ -142,7 +142,7 @@ export function Scoring() {
 
       <Card className="mb-6">
         <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="font-display font-bold">Score spread</h2>
+          <h2 className="font-display font-bold">How they score</h2>
           <span className="flex items-center gap-3 text-xs text-mute">{preview.length} companies
             {cuts && <ShimmerButton size="sm" variant="ghost" aria-label="Auto cutoffs" disabled={cuts.A === draft.tiers.A && cuts.B === draft.tiers.B} onClick={() => setDraft((d) => ({ ...d, tiers: cuts }))}>Auto</ShimmerButton>}
           </span>
@@ -152,7 +152,7 @@ export function Scoring() {
             {bins.map((b, i) => {
               const mid = b.from + span / 2;
               return (
-                <motion.div key={i} className={cn("flex-1 rounded-t-sm", mid >= draft.tiers.A ? "bg-rind" : mid >= draft.tiers.B ? "bg-lime" : "bg-ink-3")}
+                <motion.div key={i} className={cn("flex-1 rounded-t-sm", mid >= draft.tiers.A ? "bg-[#f0b429]" : mid >= draft.tiers.B ? "bg-[#a9bab5]" : "bg-[#cb8250]/45")}
                   animate={{ height: b.n ? `${Math.max(6, (b.n / peak) * 100)}%` : "2px" }} transition={{ type: "spring", stiffness: 220, damping: 26 }} />
               );
             })}

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { applyLookalike, diffConfig, scoreAll, sortScored, type ScoredAccount, type ScoringConfig } from "@potluck/core";
 import { presetFor } from "@potluck/ai";
 import { DISCOVERERS, MARKET_HOSTS, NETWORK_HOSTS, NEWS_HOSTS, PLACE_HOSTS, SELLER_HOSTS, SOURCES } from "@potluck/sources";
-import { freshWorkspace, type Workspace } from "./workspace";
+import { openWorkspace, type Workspace } from "./workspace";
 import * as vault from "./vault";
 import { setAllowedHosts } from "./egress";
 import { tabs } from "./tabs";
@@ -48,7 +48,7 @@ export function allowedHosts(ws: Workspace): string[] {
 }
 
 export function WorkspaceProvider({ initial, children, onLock, onElsewhere }: { initial: Workspace; children: ReactNode; onLock: () => void; onElsewhere?: () => void }) {
-  const [ws, setWs] = useState<Workspace>(() => ({ ...freshWorkspace(), ...initial }));
+  const [ws, setWs] = useState<Workspace>(() => openWorkspace(initial));
   const [saving, setSaving] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const latest = useRef(ws);

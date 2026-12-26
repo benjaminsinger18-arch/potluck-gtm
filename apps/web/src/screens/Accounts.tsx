@@ -1,17 +1,18 @@
 import { AnimatePresence } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useDeferredValue } from "react";
 import { Image as ImageIcon, Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2, Pencil, ArrowUp, ArrowDown, Check, MapPin } from "lucide-react";
 import { CAN_APOLLO } from "@/lib/meta";
-import { COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, groupOf, guessColumns, isProspect, parseCsv, sortByGroup, toCsv, typeOf, validDomain, type Account, type ScoredAccount } from "@potluck/core";
-import { enrich, SOURCES, type Source } from "@potluck/sources";
+import { CHANNELS, COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, coerce, dedupe, groupOf, guessColumns, isProspect, parseCsv, sortByGroup, toCsv, typeOf, validDomain, type Account, type ScoredAccount } from "@potluck/core";
+import { SOURCES, type Source } from "@potluck/sources";
 import { useWs } from "@/lib/store";
-import { sourceCache } from "@/lib/vault";
-import { withFeature } from "@/lib/egress";
-import { bridgeAlive, bridgeFetch, bridgeToken } from "@/lib/bridge";
-import { siteFetch } from "@/lib/site";
+import { bridgeAlive, bridgeToken } from "@/lib/bridge";
+import { canRun, findInfo, minutesFor } from "@/lib/find-info";
+import { CHANNEL_ICON, startDraft } from "@/lib/draft";
+import { Mine } from "@/components/Mine";
 import { download, today, cn } from "@/lib/utils";
 import { SHEET_TYPES, readSheet } from "@/lib/sheet";
 import { go } from "@/lib/router";
+import { clearOpen, readOpen } from "@/lib/openOn";
 import { Card, Chip, Empty, Field, Input, Modal, SectionTitle, Select, Switch, Textarea, HelperCommand } from "@/components/ui";
 import { FieldList, NAMES, fieldsOf } from "@/components/Fields";
 import { CompanyTable } from "@/components/CompanyTable";
@@ -21,17 +22,7 @@ import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { LabeledProgress } from "@/components/watermelon/progress";
 import { toast } from "@/components/watermelon/toast";
 
-const OPEN_KEY = "potluck:acct-open";
 const PAGE = 100;
-
-/** Jump to Companies or Prospects on a group tab, optionally with one company open. */
-export function openAccounts(tab: "all" | "A" | "B" | "C" | "other" = "all", id?: string, list: "accounts" | "prospects" = "accounts") {
-  try { sessionStorage.setItem(OPEN_KEY, JSON.stringify({ tab, id })); } catch { /* storage off */ }
-  go(list);
-}
-function readOpen(): { tab?: string; id?: string } {
-  try { const v = sessionStorage.getItem(OPEN_KEY); return v ? JSON.parse(v) : {}; } catch { return {}; }
-}
 
 function ImportModal({ open, onClose, prospects }: { open: boolean; onClose: () => void; prospects: boolean }) {
   const { ws, update, note } = useWs();
@@ -53,22 +44,28 @@ function ImportModal({ open, onClose, prospects }: { open: boolean; onClose: () 
     finally { if (n === reading.current) setBusy(false); }
   };
 
+  // Typing stays quick: a long list is read a moment behind.
+  const typed = useDeferredValue(text);
   const preview = useMemo(() => {
+    const text = typed;
     if (!text.trim()) return null;
     try { return mode === "csv" ? accountsFromCsv(text, col >= 0 ? { name: col } : undefined).accounts : accountsFromDomains(text); }
     catch (e) { const m = (e as Error).message; return /company name or domain/i.test(m) ? "Need a company or domain column." : m; }
-  }, [text, mode, col]);
+  }, [typed, mode, col]);
   const header = useMemo(() => (mode === "csv" ? (parseCsv(text.slice(0, 20_000))[0] ?? []).map((h) => h.trim()) : []), [text, mode]);
   const nameCol = col >= 0 ? col : guessColumns(header).name;
   // An order export lists one customer many times.
   const same = useMemo(() => Array.isArray(preview) && preview.length > 1 && dedupe([], preview).length === 1, [preview]);
   // How many are actually new after merging duplicates with what's already here.
-  const fresh = Array.isArray(preview) ? Math.max(0, dedupe(ws.accounts, preview).length - dedupe(ws.accounts).length) : 0;
+  const had = useMemo(() => dedupe(ws.accounts).length, [ws.accounts]);
+  const fresh = useMemo(() => (Array.isArray(preview) ? Math.max(0, dedupe(ws.accounts, preview).length - had) : 0), [preview, ws.accounts, had]);
 
   const close = () => { reading.current++; setBusy(false); setBad(""); setText(""); setFile(""); setCol(-1); if (fileRef.current) fileRef.current.value = ""; onClose(); };
 
+  const typedIn = (t: string) => { reading.current++; setBusy(false); setBad(""); setText(t); setFile(""); setCol(-1); };
+
   const doImport = () => {
-    if (!Array.isArray(preview) || !preview.length) return;
+    if (typed !== text || !Array.isArray(preview) || !preview.length) return;
     update((w) => ({ ...w, accounts: dedupe(w.accounts, preview.map((a) => ({ ...a, prospect: prospects }))) }));
     note(`Imported ${preview.length} rows, ${fresh} new (${mode === "csv" ? "CSV" : "domain list"})`);
     toast(fresh ? `${fresh} added${preview.length > fresh ? `, ${preview.length - fresh} merged` : ""}` : `${preview.length} merged, none new`);
@@ -87,7 +84,13 @@ function ImportModal({ open, onClose, prospects }: { open: boolean; onClose: () 
             <input ref={fileRef} type="file" accept={SHEET_TYPES} hidden onChange={(e) => void load(e.target.files?.[0])} />
           </div>
         )}
-        <Textarea aria-label={mode === "csv" ? "CSV text" : "Domains"} value={text} onChange={(e) => { reading.current++; setBusy(false); setBad(""); setText(e.target.value); setFile(""); setCol(-1); }} className="min-h-40 font-mono text-xs"
+        <Textarea aria-label={mode === "csv" ? "CSV text" : "Domains"} value={text} onChange={(e) => typedIn(e.target.value)}
+          onPaste={(e) => {
+            // Browsers take many seconds to insert thousands of lines by hand. Set them at once instead.
+            const t = e.clipboardData.getData("text/plain"), el = e.currentTarget;
+            if (t.length < 20_000) return;
+            e.preventDefault(); typedIn(text.slice(0, el.selectionStart) + t.replace(/\r\n?/g, "\n") + text.slice(el.selectionEnd));
+          }} className="min-h-40 font-mono text-xs"
           placeholder={mode === "csv" ? "company,domain,employees,industry,country\nAcme,acme.com,250,software,us" : "acme.com\nhttps://www.beta.io\ngamma.co.uk"} />
         {header.length > 1 && (
           <Field label="Company column">{(id) => (
@@ -99,7 +102,7 @@ function ImportModal({ open, onClose, prospects }: { open: boolean; onClose: () 
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="min-w-0 text-sm text-mute" aria-live="polite">
-            {busy ? "Reading" : bad ? <span className="text-flesh">{bad}</span> : typeof preview === "string" ? <span className="text-flesh">{preview}</span>
+            {busy || typed !== text ? "Reading" : bad ? <span className="text-flesh">{bad}</span> : typeof preview === "string" ? <span className="text-flesh">{preview}</span>
               : Array.isArray(preview) ? (preview.length
                 ? <><b className="text-zinc-100 tabular-nums">{preview.length}</b> found, <b className="text-zinc-100 tabular-nums">{fresh}</b> new{preview[0] ? <span className="hidden sm:inline">. {same ? "All rows are" : "First:"} {preview[0].name}</span> : null}</>
                 : <span className="text-flesh">{mode === "csv" ? "No rows." : "No domains."}</span>)
@@ -107,7 +110,7 @@ function ImportModal({ open, onClose, prospects }: { open: boolean; onClose: () 
           </p>
           <div className="ml-auto flex gap-2">
             <ShimmerButton variant="ghost" onClick={close}>Cancel</ShimmerButton>
-            <ShimmerButton onClick={doImport} disabled={!Array.isArray(preview) || !preview.length}>{!Array.isArray(preview) || !preview.length ? "Add" : fresh > 0 ? `Add ${fresh}` : `Update ${preview.length}`}</ShimmerButton>
+            <ShimmerButton onClick={doImport} disabled={typed !== text || !Array.isArray(preview) || !preview.length}>{!Array.isArray(preview) || !preview.length ? "Add" : fresh > 0 ? `Add ${fresh}` : `Update ${preview.length}`}</ShimmerButton>
           </div>
         </div>
       </div>
@@ -115,11 +118,15 @@ function ImportModal({ open, onClose, prospects }: { open: boolean; onClose: () 
   );
 }
 
+/** The places most people want. The rest are one press away. */
+const MAIN = new Set(["website", "fdic", "jobs", "dns", "wikidata"]);
+
 function EnrichModal({ open, onClose, targets: all }: { open: boolean; onClose: () => void; targets: Account[] }) {
   const { ws, update, note } = useWs();
   const [running, setRunning] = useState(false);
   const [prog, setProg] = useState({ done: 0, total: 0, label: "" });
   const [bridge, setBridge] = useState(false);
+  const [more, setMore] = useState(false);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -127,9 +134,7 @@ function EnrichModal({ open, onClose, targets: all }: { open: boolean; onClose: 
     bridgeAlive(bridgeToken()).then((b) => { if (live) setBridge(b); }).catch(() => live && setBridge(false));
     return () => { live = false; };
   }, [open]);
-  /** Company websites can also be read by Potluck's server. */
-  const viaServer = (s: Source) => s.id === "website" && CAN_APOLLO;
-  const can = (s: Source) => s.browser || bridge || viaServer(s);
+  const can = (s: Source) => canRun(s, bridge);
   const runnable = SOURCES.filter((s) => ws.sources.includes(s.id) && can(s));
   const targets = all.filter((a) => a.domain);
   const toggle = (s: Source, on: boolean) => {
@@ -137,36 +142,18 @@ function EnrichModal({ open, onClose, targets: all }: { open: boolean; onClose: 
     note(`Data source ${s.label} turned ${on ? "on" : "off"}`, "decision");
   };
 
+  const allOn = SOURCES.every((s) => ws.sources.includes(s.id)), mins = minutesFor(targets.length, runnable);
+  const setAll = (on: boolean) => { update((w) => ({ ...w, sources: on ? SOURCES.map((s) => s.id) : [] })); note(`All data sources turned ${on ? "on" : "off"}`, "decision"); setMore(true); };
+
   const run = async () => {
     const ctl = new AbortController();
     abort.current = ctl;
     setRunning(true);
     setProg({ done: 0, total: targets.length, label: "Starting…" });
-    const groups: { sources: Source[]; fetch: typeof fetch; at: number }[] = [
-      { sources: runnable.filter((s) => s.browser && s.id !== "crtsh"), fetch: window.fetch.bind(window), at: 6 },
-      { sources: runnable.filter((s) => !s.browser && viaServer(s)), fetch: siteFetch, at: 6 },
-      { sources: runnable.filter((s) => !s.browser && !viaServer(s)), fetch: bridgeFetch(bridgeToken() ?? ""), at: 6 },
-      // crt.sh takes seconds a company, one at a time. Last, so a stop keeps everything else.
-      { sources: runnable.filter((s) => s.id === "crtsh"), fetch: window.fetch.bind(window), at: 1 },
-    ].filter((g) => g.sources.length);
-    let accounts = targets;
-    const errors: { source: string; error: string }[] = [];
-    let failed = false;
-    try {
-      await withFeature("enrich", async () => {
-        for (const [i, g] of groups.entries()) {
-          if (ctl.signal.aborted) break;
-          const r = await enrich(accounts, g.sources, { fetch: g.fetch, cache: sourceCache, signal: ctl.signal }, (d, t, a) => setProg({ done: Math.floor((i * t + d) / groups.length), total: t, label: a.name }), g.at);
-          accounts = r.accounts; errors.push(...r.errors);
-        }
-      });
-    } catch (e) {
-      failed = true;
-      toast(`Stopped: ${(e as Error).message}`, "info");
-    } finally {
-      setRunning(false);
-      abort.current = null;
-    }
+    const { accounts, errors, failed } = await findInfo(targets, runnable, ctl.signal, (done, total, label) => setProg({ done, total, label }));
+    setRunning(false);
+    abort.current = null;
+    if (failed) toast(`Stopped: ${failed}`, "info");
     // Keep whatever came back, even after a stop.
     const byId = new Map(accounts.map((a) => [a.id, a]));
     update((w) => ({ ...w, accounts: w.accounts.map((a) => byId.get(a.id) ?? a) }));
@@ -192,22 +179,24 @@ function EnrichModal({ open, onClose, targets: all }: { open: boolean; onClose: 
           </div>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between"><span className="text-sm text-mute tabular-nums">{SOURCES.filter((s) => ws.sources.includes(s.id)).length} of {SOURCES.length} on</span><ShimmerButton size="sm" variant="ghost" onClick={() => setAll(!allOn)}>{allOn ? "Turn all off" : "Turn all on"}</ShimmerButton></div>
           <ul className="divide-y divide-line rounded-xl border border-line px-3">
-            {SOURCES.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 py-2.5">
+            {SOURCES.filter((s) => more || ws.sources.includes(s.id) || MAIN.has(s.id)).map((s) => (
+              <li key={s.id} className="flex items-center gap-3 py-2.5" title={s.blurb}>
                 <span className="min-w-0 flex-1 text-sm font-semibold">{s.label}</span>
                 {!can(s) && <Chip className="border-peach/40 text-peach">Needs helper</Chip>}
                 <Switch on={ws.sources.includes(s.id)} label={s.label} onChange={(on) => toggle(s, on)} />
               </li>
             ))}
+            {!more && <li><button type="button" className="w-full py-2.5 text-left text-sm font-medium text-rind hover:underline" onClick={() => setMore(true)}>More places to look</button></li>}
           </ul>
-          {SOURCES.some((s) => ws.sources.includes(s.id) && !can(s)) && <HelperCommand className="max-w-full overflow-x-auto" />}
+          {SOURCES.some((s) => ws.sources.includes(s.id) && !can(s)) && <div className="space-y-1.5 text-xs text-mute"><p>Some need the helper. Run this on your computer:</p><HelperCommand className="max-w-full overflow-x-auto" /></div>}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-mute tabular-nums">{targets.length ? `${targets.length} with a domain` : "No domains to look up."}</p>
+            <p className="text-xs text-mute tabular-nums">{targets.length ? `${targets.length} ${targets.length === 1 ? "company" : "companies"}${mins ? `, about ${mins} min. Stop any time, it keeps what it found.` : ""}` : "Add a website to a company first."}</p>
             <div className="ml-auto flex gap-2">
               <ShimmerButton variant="ghost" onClick={onClose}>Cancel</ShimmerButton>
-              <ShimmerButton variant="rind" onClick={run} disabled={!runnable.length || !targets.length}><Radar size={16} /> Run {runnable.length}</ShimmerButton>
+              <ShimmerButton variant="rind" onClick={run} disabled={!runnable.length || !targets.length}><Radar size={16} /> Find info</ShimmerButton>
             </div>
           </div>
         </div>
@@ -244,7 +233,8 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
     const domain = validDomain(draft.domain) || undefined;
     update((w) => ({ ...w, accounts: w.accounts.map((x) => x.id !== a.id ? x : {
       ...x, name, domain, updatedAt: new Date().toISOString(),
-      fields: { ...x.fields, ...Object.fromEntries(draft.fields.map(([k, v]) => [k, coerce(v)])) },
+      // What you typed is yours now: Find info won't write over it.
+      fields: { ...x.fields, ...Object.fromEntries(draft.fields.flatMap(([k, v]) => { const n = coerce(v); return n === x.fields[k] ? [] : [[k, n], [`_src_${k}`, ""]]; })) },
     }) }));
     note(`Edited ${name}`);
     setEditing(false);
@@ -266,6 +256,20 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
     onClose();
   };
   const prospect = isProspect(s);
+  const [looking, setLooking] = useState("");
+  const look = useRef<AbortController | null>(null);
+  useEffect(() => () => look.current?.abort(), []);
+  const find = async () => {
+    const bridge = await bridgeAlive(bridgeToken()).catch(() => false), use = SOURCES.filter((x) => ws.sources.includes(x.id) && canRun(x, bridge));
+    if (!use.length) { toast("Pick where to look first: press Find info above the list.", "info"); return; }
+    const ctl = look.current = new AbortController();
+    setLooking("Looking");
+    const { accounts: [got], errors, failed } = await findInfo([a], use, ctl.signal);
+    if (ctl.signal.aborted) return;
+    setLooking("");
+    if (got && got !== a) update((w) => ({ ...w, accounts: w.accounts.map((x) => (x.id === a.id ? got : x)) }));
+    toast(got && got !== a ? "New info added" : failed ?? (errors.length ? `Nothing new. ${errors[0]!.error}.` : "Nothing new"), got && got !== a ? "ok" : "info");
+  };
   const won = () => {
     update((w) => ({ ...w, accounts: w.accounts.map((x) => (x.id === a.id ? { ...x, prospect: false } : x)), customers: buildMatcher(w.customers)(a.name, a.domain)?.kind === "exact" ? w.customers : [...w.customers, { name: a.name, domain: a.domain }] }));
     note(`${a.name} is a customer now`, "decision");
@@ -281,7 +285,11 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
 
   return (
     <CompanyPanel s={s} onClose={onClose}>
-        {s.lookalikePct !== undefined && <p className="mb-5 text-sm text-zinc-300">Like your customers: <b className="tabular-nums">{s.lookalikePct}th</b> pct</p>}
+        <div className="mb-6 grid grid-cols-2 gap-2">
+          {CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; return <ShimmerButton key={c.id} variant="ghost" onClick={() => startDraft(update, ws, s, c.id)}><Icon size={16} /> {c.label}</ShimmerButton>; })}
+          <ShimmerButton onClick={() => void find()} disabled={!a.domain || !!looking}><Radar size={16} className={cn(looking && "animate-spin")} /> {looking || "Find info"}</ShimmerButton>
+        </div>
+        {s.lookalikePct !== undefined && <p className="mb-5 text-sm text-zinc-300">Closer to your customers than <b className="tabular-nums">{s.lookalikePct}%</b> of the companies that differ</p>}
         {editing ? (
           <form className="mb-5 space-y-3" onSubmit={(e) => { e.preventDefault(); saveEdit(); }}>
             <label className="block text-xs text-mute">Name<Input className="mt-1" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} aria-invalid={!draft.name.trim()} /></label>
@@ -296,7 +304,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
             </div>
           </form>
         ) : fields.length > 0 && <>
-          <H3>Fields</H3>
+          <H3>What we know</H3>
           <FieldList a={a} />
         </>}
         {Object.entries(a.lists ?? {}).filter(([, l]) => l.length).map(([k, l]) => (
@@ -323,7 +331,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
   const scored = useMemo(() => everyone.filter((s) => isProspect(s) === prospects), [everyone, prospects]);
   const mine = useMemo(() => scored.map((s) => s.account), [scored]);
   const [initial] = useState(readOpen);
-  useEffect(() => { try { sessionStorage.removeItem(OPEN_KEY); } catch { /* storage off */ } }, []);
+  useEffect(() => { try { clearOpen(); } catch { /* storage off */ } }, []);
   const [tab, setTab] = useState(initial.tab ?? "all");
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("");
@@ -396,13 +404,14 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
 
   return (
     <div>
-      <SectionTitle title={prospects ? "Prospects" : "Companies"} doc={prospects ? "prospects" : "companies"} sub={has ? `${mine.length.toLocaleString()} total, ${n("A")} in A` : undefined}
+      <SectionTitle title={prospects ? "Prospects" : "Companies"} doc={prospects ? "prospects" : "companies"} sub={has ? `${mine.length.toLocaleString()} total, ${n("A")} to contact first` : undefined}
         right={has && <div className="flex flex-wrap gap-2">
           <ShimmerButton variant="ghost" onClick={() => setImp(true)}><Upload size={16} /> Add</ShimmerButton>
           <ShimmerButton variant="ghost" onClick={exportCsv} disabled={!sorted.length} aria-label={filtered ? `Export ${sorted.length} shown as CSV` : "Export CSV"} title={filtered ? `Export the ${sorted.length} shown` : "Export CSV"}><Download size={16} /><span className="hidden sm:inline">{filtered ? `Export ${sorted.length}` : "Export"}</span></ShimmerButton>
           {CAN_APOLLO && !ws.icons && mine.some((a) => a.domain) && <ShimmerButton variant="ghost" onClick={() => { update((w) => ({ ...w, icons: true })); note("Company icons turned on", "decision"); }}><ImageIcon size={16} /> Icons</ShimmerButton>}
           <ShimmerButton variant="rind" onClick={() => setEnr(true)}><Radar size={16} /> Find info</ShimmerButton>
         </div>} />
+      {prospects && has && <Mine counts={{ A: n("A"), B: n("B"), C: n("C"), other: scored.length - n("A") - n("B") - n("C") }} tab={tab} onTab={setTab} />}
       {!has ? (
         prospects ? (
           <Empty title="No prospects yet">
@@ -419,11 +428,11 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
       ) : (
         <Card className="overflow-hidden p-0">
           <div className="flex flex-col gap-3 border-b border-line p-3 sm:flex-row sm:items-center sm:p-4">
-            <div className="min-w-0">
-              <FluidTabs active={tab} onChange={setTab} tabs={[
+            <div className={cn("min-w-0", prospects && "sm:flex-1")}>
+              {prospects ? <p className="px-1 text-sm font-semibold">{tab === "all" ? `All ${scored.length}` : <>{tab === "other" ? "Unsorted" : `Group ${tab}`} <button className="ml-2 font-medium text-rind hover:underline" onClick={() => setTab("all")}>Show all</button></>}</p> : <FluidTabs active={tab} onChange={setTab} tabs={[
                 { id: "all", label: `All ${scored.length}` }, { id: "A", label: `A ${n("A")}` }, { id: "B", label: `B ${n("B")}` }, { id: "C", label: `C ${n("C")}` },
                 { id: "other", label: `Other ${scored.length - n("A") - n("B") - n("C")}` },
-              ]} />
+              ]} />}
             </div>
             {kinds.length > 1 && <Select aria-label="Type" className="w-full sm:ml-auto sm:w-44" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option>{kinds.map(([t, c]) => <option key={t} value={t}>{t} ({c})</option>)}</Select>}
             <div className={cn("relative w-full sm:max-w-56", kinds.length < 2 && "sm:ml-auto")}>

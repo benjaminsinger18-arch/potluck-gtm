@@ -294,21 +294,22 @@ test("Similar: 1 company, button disabled with count", async ({ page }) => {
 const identical = ["company,domain,industry,country", ...Array.from({ length: 8 }, (_, i) => `Twin ${i},twin${i}.example,software,us`)].join("\n");
 
 // Was a bug (fixed, now a regression check): when every company is identical, all get 0% and lose 20 points (blend) instead of a neutral 50%.
-test("Similar: identical companies get a neutral 50%", async ({ page }) => {
+test("Similar: identical companies share nothing special", async ({ page }) => {
   await setup(page, identical);
   await nav(page, "lookalike");
   await page.getByLabel("Customer domains").fill("twin0.example\ntwin1.example\ntwin2.example");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  for (const trait of ["industry", "country"]) {
+  for (const trait of ["Industry", "Country"]) {
     const b = page.getByRole("button", { name: trait, exact: true });
     if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
   }
   await page.getByRole("button", { name: /Find similar/ }).click();
   await page.waitForTimeout(800);
   await page.screenshot({ path: OUT + "similar-identical.png", fullPage: true });
-  const pcts = await page.locator("ol li span.font-mono").allInnerTexts();
-  expect(pcts.length).toBeGreaterThan(0);
-  for (const p of pcts) expect(p).toBe("50%");
+  // Nobody stands out, so no row claims a shared trait. (The neutral 50% itself is checked in tests/unit/ranking.test.ts.)
+  const rows = await page.locator("ol li").allInnerTexts();
+  expect(rows.length).toBeGreaterThan(0);
+  for (const r of rows) expect(r).toContain("0 shared");
 });
 
 const similarData = basic.trim() + "\n" + [
@@ -328,16 +329,17 @@ async function runSimilar(page: Page) {
   await page.waitForTimeout(800);
 }
 
-test("Similar: percentages 0-100 and ranked desc, customers kept out of matches", async ({ page, baseURL }) => {
+test("Similar: each match says what it shares, customers kept out of matches", async ({ page, baseURL }) => {
   const g = guard(page, new URL(baseURL!).origin);
   await runSimilar(page);
   await page.screenshot({ path: OUT + "similar-results.png", fullPage: true });
-  const names = await page.locator("ol li span.truncate").allInnerTexts();
+  const names = await page.locator("ol li div.truncate.font-semibold").allInnerTexts();
+  expect(names.length).toBeGreaterThan(0);
   expect(names).not.toContain("Acme Widgets");
-  const pcts = (await page.locator("ol li span.font-mono").allInnerTexts()).map((x) => Number(x.replace("%", "")));
-  expect(pcts.length).toBeGreaterThan(0);
-  for (const p of pcts) { expect(p).toBeGreaterThanOrEqual(0); expect(p).toBeLessThanOrEqual(100); }
-  expect([...pcts].sort((a, b) => b - a)).toEqual(pcts);
+  const shared = await page.locator("ol li span.tabular-nums.text-rind").allInnerTexts();
+  expect(shared.length).toBe(names.length);
+  for (const x of shared) expect(x).toMatch(/^\d+ shared$/);
+  expect(Number(shared[0]!.split(" ")[0])).toBeGreaterThan(0);
   expect(g.errors).toEqual([]);
   expect(g.outside).toEqual([]);
 });
@@ -393,7 +395,7 @@ async function sizeLookalike(page: Page, withText: boolean) {
   await nav(page, "lookalike");
   await page.getByLabel("Customer domains").fill("cust0.example\ncust1.example\ncust2.example\ncust3.example");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  const chip = page.getByRole("button", { name: "employees", exact: true });
+  const chip = page.getByRole("button", { name: "Employees", exact: true });
   // re-pick the trait so the screen's own auto-grouping is used (pack defaults use fixed buckets)
   if ((await chip.getAttribute("aria-pressed")) === "true") await chip.click();
   await chip.click();
@@ -404,7 +406,7 @@ async function sizeLookalike(page: Page, withText: boolean) {
 
 test("Similar: numeric trait is grouped into ranges (control, all numbers)", async ({ page }) => {
   await sizeLookalike(page, false);
-  await expect(page.getByText(/^employees \d/).first()).toBeVisible();
+  await expect(page.getByText(/^Employees: \d/).first()).toBeVisible();
 });
 
 // Was a bug (fixed, now a regression check): one text cell ("about 200") in a number column turns off range grouping for the whole column,
@@ -412,7 +414,7 @@ test("Similar: numeric trait is grouped into ranges (control, all numbers)", asy
 test("Similar: one text cell does not stop numeric grouping", async ({ page }) => {
   await sizeLookalike(page, true);
   await page.screenshot({ path: OUT + "similar-text-breaks-buckets.png", fullPage: true });
-  await expect(page.getByText(/^employees \d/).first()).toBeVisible();
+  await expect(page.getByText(/^Employees: \d/).first()).toBeVisible();
 });
 
 // Was a bug (fixed, now a regression check): the points slider is -50..50 in steps of 5, so imported weights like 37 or 200 are shown wrong

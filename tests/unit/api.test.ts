@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { POST as apollo } from "../../api/apollo";
 import { POST as icon, iconLinks, imageType, isPublic } from "../../api/icon";
 import { POST as site, slim } from "../../api/site";
+import { peopleFrom } from "@potluck/sources";
 import { POST as reset } from "../../api/reset";
 
 const call = (f: (r: Request) => Promise<Response>, body: unknown, h: Record<string, string> = {}) =>
@@ -91,7 +92,12 @@ describe("website reader", () => {
     expect((await call(site, { domain: "a.example" }, { origin: "https://evil.example" })).status).toBe(403);
   });
   it("drops scripts and styles, keeps links and page details", () => {
-    expect(slim(`<div class=x><script>evil()</script><script type="application/ld+json">{"telephone":"1"}</script><style>a{}</style><a href="/about">Ab<b>out</b></a><!-- c --></div>`).trim()).toBe(`<script type="application/ld+json">{"telephone":"1"}</script> <a href="/about">Ab out </a>`);
+    expect(slim(`<div class=x><script>evil()</script><script type="application/ld+json">{"telephone":"1"}</script><style>a{}</style><a href="/about">Ab<b>out</b></a><!-- c --></div>`).trim()).toBe(`<p><script type="application/ld+json">{"telephone":"1"}</script> <a href="/about">Ab out </a> <p>`);
+  });
+  it("keeps enough shape to tell a name from the job title under it", () => {
+    const page = `<nav><a>Meet Our Team</a></nav><section><div class="card"><h3 class="n">Dana <b>Fields</b></h3><span class="t">President &amp; CEO</span></div><div class="card"><h3>Lee Park</h3><p>Chief Lending Officer</p></div></section>`;
+    expect(peopleFrom(slim(page))).toEqual(peopleFrom(page));
+    expect(peopleFrom(slim(page))).toEqual([{ name: "Dana Fields", title: "President & CEO" }, { name: "Lee Park", title: "Chief Lending Officer" }]);
   });
 });
 

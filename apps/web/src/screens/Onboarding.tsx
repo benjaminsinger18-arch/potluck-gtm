@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, FileText } from "lucide-react";
 import { PACKS, getPack } from "@potluck/core";
 import { PRESETS } from "@potluck/ai";
 import { useWs } from "@/lib/store";
@@ -9,6 +9,7 @@ import { cn, today } from "@/lib/utils";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { Field, InfoLink, Input, Switch, Textarea, onRadioKeys, radioTabIndex } from "@/components/ui";
 import { hintsFor } from "@/lib/hints";
+import { PlanBox } from "@/components/PlanBox";
 
 const STEPS = [
   { id: "pack", label: "Field", title: "Pick your field" },
@@ -65,6 +66,9 @@ export function Onboarding() {
   const reduce = useReducedMotion();
   const [step, setStep] = useState(savedStep);
   const [dir, setDir] = useState(1);
+  const [planning, setPlanning] = useState(false);
+  const planTop = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (planning) planTop.current?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" }); }, [planning, reduce]);
   const top = useRef<HTMLDivElement>(null);
   const last = step === STEPS.length - 1;
   const jump = (to: number) => { const n = Math.max(0, Math.min(STEPS.length - 1, to)); setDir(n >= step ? 1 : -1); setStep(n); };
@@ -80,6 +84,13 @@ export function Onboarding() {
     update((w) => ({ ...w, packId: id, config: structuredClone(p.scoring), templates: structuredClone(p.templates), sequence: structuredClone(p.sequence), lookalike: { ...w.lookalike, defs: structuredClone(p.lookalike) },
       // Follow the pack, unless the user changed the old pack's sources by hand.
       sources: !w.sources.length || sameSet(w.sources, packSources(w.packId)) ? packSources(id) : w.sources }));
+  };
+
+  // A playbook answers the questions, so the rest of the setup is skipped.
+  const planned = () => {
+    try { sessionStorage.removeItem(STEP_KEY); } catch { /* storage off */ }
+    update((w) => ({ ...w, sources: w.sources.length ? w.sources : packSources(w.packId) }));
+    go("dashboard");
   };
 
   const finish = () => {
@@ -152,6 +163,7 @@ export function Onboarding() {
     you: (
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Your name">{(id) => <Input id={id} value={ws.profile.senderName} onChange={(e) => setProfile("senderName", e.target.value)} placeholder="Sam Rivera" autoComplete="name" />}</Field>
+        <Field label="Postal address" hint="US law wants one in every sales email.">{(id) => <Input id={id} value={ws.profile.postalAddress} onChange={(e) => setProfile("postalAddress", e.target.value)} placeholder="1 Main St, Springfield, IL 62701" autoComplete="street-address" />}</Field>
         <More>
           <Field label="Opt-out line" className="md:col-span-2">{(id) => <Input id={id} value={ws.profile.optOutLine} onChange={(e) => setProfile("optOutLine", e.target.value)} placeholder="Not relevant? Reply 'no' and I won't follow up." />}</Field>
           <label className="flex items-center justify-between gap-4 rounded-xl bg-ink-3/60 px-4 py-3 md:col-span-2">
@@ -167,6 +179,7 @@ export function Onboarding() {
 
   return (
     <div ref={top} className="mx-auto max-w-3xl scroll-mt-20">
+      <div className="band bleed lamp -mt-5 mb-7 pt-6 pb-7 md:-mt-7 md:pt-8">
       <ol className="mb-8 flex gap-1.5" aria-label="Setup steps">
         {STEPS.map((x, i) => (
           <li key={x.id} className="flex-1">
@@ -180,17 +193,20 @@ export function Onboarding() {
         ))}
       </ol>
 
-      <h1 className="mb-6 flex items-center gap-1.5 font-display text-3xl font-bold tracking-tight md:text-4xl">{s.title}<InfoLink doc="setup" label="Setup" className="mt-1" /></h1>
+      <h1 className="flex items-center gap-1.5 font-display text-4xl font-extrabold tracking-tight md:text-5xl">{s.title}<InfoLink doc="setup" label="Setup" className="mt-1" /></h1>
+      {step === 0 && <button type="button" onClick={() => setPlanning(!planning)} aria-expanded={planning} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-rind hover:underline"><FileText size={15} /> {planning ? "Answer questions instead" : "Have a playbook? Skip the questions"}</button>}
+      </div>
 
       <div className="min-h-[260px]">
         <AnimatePresence mode="wait" custom={dir} initial={false}>
           <motion.div key={s.id} initial={{ opacity: 0, x: dir * 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -24 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}>
             {body[s.id]}
+            {step === 0 && planning && <div ref={planTop} className="mt-6 scroll-mt-20"><PlanBox start="have" onUsed={planned} /></div>}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      <div className="mt-8 flex items-center justify-between gap-3 border-t border-line pt-5">
+      <div className={cn("mt-8 flex items-center justify-between gap-3 border-t border-line pt-5", step === 0 && planning && "hidden")}>
         {step > 0
           ? <button type="button" onClick={() => jump(step - 1)} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-mute hover:text-zinc-100"><ArrowLeft size={16} /> Back</button>
           : <span />}

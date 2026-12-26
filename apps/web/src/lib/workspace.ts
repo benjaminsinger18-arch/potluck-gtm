@@ -1,5 +1,5 @@
 import {
-  getPack, type Account, type Draft, type FeatureDef, type Lift, type LogEntry, type MatchEntry,
+  CALL, LINKEDIN, NO_BRAND, getPack, withPersonal, type Account, type Brand, type Draft, type FeatureDef, type Lift, type LogEntry, type MatchEntry, type OutreachChannel,
   type ScoringConfig, type SenderProfile, type SignalEvent, type Template,
 } from "@potluck/core";
 import type { ProviderConfig } from "@potluck/ai";
@@ -17,6 +17,12 @@ export interface Workspace {
   config: ScoringConfig;
   templates: Template[];
   sequence: Template[];
+  linkedin: Template[];
+  call: Template[];
+  /** How each kind of message should sound, in your own words. */
+  ask: Partial<Record<OutreachChannel, string>>;
+  /** Your voice and look, used in messages and in the app. */
+  brand: Brand;
   lookalike: { defs: FeatureDef[]; lifts: Lift[]; weight: number };
   accounts: Account[];
   customers: MatchEntry[];
@@ -53,6 +59,10 @@ export function freshWorkspace(packId = "generic-b2b"): Workspace {
     config: structuredClone(p.scoring),
     templates: structuredClone(p.templates),
     sequence: structuredClone(p.sequence),
+    linkedin: structuredClone(LINKEDIN),
+    call: structuredClone(CALL),
+    ask: {},
+    brand: { ...NO_BRAND },
     lookalike: { defs: structuredClone(p.lookalike), lifts: [], weight: 0.4 },
     accounts: [],
     customers: [],
@@ -71,4 +81,10 @@ export function freshWorkspace(packId = "generic-b2b"): Workspace {
     autoLockMin: 15,
     batchCap: 25,
   };
+}
+
+/** A saved workspace, with anything newer than it filled in. */
+export function openWorkspace(saved: Partial<Workspace>): Workspace {
+  const w = { ...freshWorkspace(), ...saved };
+  return { ...w, brand: { ...NO_BRAND, ...w.brand }, templates: withPersonal(w.templates) };
 }

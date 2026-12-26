@@ -118,7 +118,7 @@ export function Market() {
       <Card className="mb-6">
         <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row">
           <Input aria-label="Customers and place" placeholder="Pet owners in New England" value={text} onChange={(e) => setText(e.target.value)} className="text-base" />
-          <ShimmerButton type="submit" disabled={busy}>{busy ? <RefreshCw size={16} className="animate-spin" /> : <PieChart size={16} />} Size it</ShimmerButton>
+          <ShimmerButton type="submit" disabled={busy}>{busy ? <RefreshCw size={16} className="animate-spin" /> : <PieChart size={16} />} Count them</ShimmerButton>
         </form>
         {error && <p role="alert" className="mt-3 text-sm font-medium text-flesh">{error}</p>}
       </Card>

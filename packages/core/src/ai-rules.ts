@@ -6,7 +6,7 @@ import type { Account, Op, Rule, ScoringConfig } from "./types";
 export interface RuleField { field: string; list: boolean; facts: string }
 
 /** Columns about people, contact details, accounts or money never go to an AI. */
-const PRIVATE = /^(news|source)$|mail|phone|fax|address|street|contact|admin|manager|owner|partner|person(?!al$)|gender|\bvat\b|\btax\b|(^|[\s_])id$|name|comment|note|url|link|zip|postcode|place|balance|credit|payment/i;
+const PRIVATE = /^(news|source)$|mail|phone|fax|address|street|contact|people|_cert$|admin|manager|owner|partner|person(?!al$)|gender|\bvat\b|\btax\b|(^|[\s_])id$|name|comment|note|url|link|zip|postcode|place|balance|credit|payment/i;
 /** What Potluck's own fields mean, so the AI doesn't guess. */
 const MEANS: Record<string, string> = {
   net_type: "kind of network; NSP is a carrier, Content is hosting or streaming", footprint: "how many exchanges and data centers it is in", new_ports: "exchange ports added in the last 6 months",
@@ -87,6 +87,8 @@ export function readRules(answer: unknown, fields: RuleField[], now: Rule[] = []
     else if (op === "listHas") op = "in";
     else if (op === "eq" && Array.isArray(x.value) && items.length > 1) op = "in";
     if (f.list ? !["listHas", "listCount", "exists", "missing"].includes(op) : op === "listCount") continue;
+    // "missing: Ohio" means "isn't in Ohio", but it would match every company with that field empty.
+    if (op === "missing" && items.some((v) => !/^(?:true|0|1|null)$/i.test(v))) continue;
     // "Minus points for not X" hits nearly everyone and is almost always a slip. Kept only when it's already in use.
     if (op === "neq" && points < 0 && !now.some((r) => r.op === "neq" && r.field === f.field && text(r.value).toLowerCase() === items.join(",").toLowerCase())) continue;
     let value: Rule["value"];

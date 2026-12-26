@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Gate } from "./screens/Gate";
-import { Shell } from "./screens/Shell";
-import { WorkspaceProvider } from "./lib/store";
-import { dropOldDemo } from "./lib/old-demo";
-import { freshWorkspace, type Workspace } from "./lib/workspace";
+import type { Workspace } from "./lib/workspace";
 import * as vault from "./lib/vault";
 import { tabs } from "./lib/tabs";
+import { MotionConfig } from "motion/react";
 import { Toaster } from "./components/watermelon/toast";
 import { ShimmerButton } from "./components/watermelon/shimmer-button";
+
+const loadInside = () => import("./screens/Inside");
+const Inside = lazy(() => loadInside().then((m) => ({ default: m.Inside })));
 
 type State = "boot" | "new" | "locked" | "open" | "elsewhere" | "error";
 
@@ -20,6 +21,8 @@ export default function App() {
 
   const letGo = () => { release.current?.(); release.current = null; };
 
+  // While you type your password, the app loads.
+  useEffect(() => { loadInside().catch(() => {}); }, []);
   useEffect(() => {
     vault.hasVault().then((h) => setState(h ? "locked" : "new"), () => setState("error"));
   }, []);
@@ -39,7 +42,7 @@ export default function App() {
     try {
       release.current = await tabs.claim();
       const saved = await vault.load<Workspace>("workspace");
-      setWs(saved ? dropOldDemo({ ...freshWorkspace(), ...saved }) : freshWorkspace());
+      setWs((await loadInside()).readSaved(saved));
       setState("open");
     } catch (e) {
       letGo();
@@ -52,11 +55,9 @@ export default function App() {
   const onElsewhere = useCallback(() => { letGo(); setWs(null); setState("elsewhere"); }, []);
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       {state === "open" && ws ? (
-        <WorkspaceProvider initial={ws} onLock={onLock} onElsewhere={onElsewhere}>
-          <Shell />
-        </WorkspaceProvider>
+        <Suspense fallback={null}><Inside initial={ws} onLock={onLock} onElsewhere={onElsewhere} /></Suspense>
       ) : state === "elsewhere" ? (
         <Center title="Open in another tab"><ShimmerButton size="lg" onClick={() => setState("locked")}>Use here</ShimmerButton></Center>
       ) : state === "error" ? (
@@ -65,7 +66,7 @@ export default function App() {
         <Gate mode={state === "new" ? "new" : "locked"} onOpen={opened} onNuked={() => setState("new")} onExists={() => setState("locked")} />
       ) : null}
       <Toaster />
-    </>
+    </MotionConfig>
   );
 }
 

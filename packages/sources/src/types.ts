@@ -23,11 +23,13 @@ export interface Source {
   hosts: string[];
   /** False: the browser can't call it (CORS). It runs through the local CLI bridge. */
   browser: boolean;
+  /** Seconds one company takes, for sources that must be asked slowly. They run after the rest, so a stop keeps everything else. */
+  late?: number;
   run(a: Account, ctx: SourceContext): Promise<SourceResult>;
 }
 
 export async function cachedJson(ctx: SourceContext, url: string, init?: RequestInit): Promise<unknown> {
-  const key = `src:${url}`;
+  const key = `src:${url}${typeof init?.body === "string" ? init.body : ""}`;
   const hit = await ctx.cache?.get(key);
   if (hit !== undefined) return hit;
   // One slow server must not hold up the rest. PeeringDB's big lists set their own, longer limit.
@@ -36,6 +38,8 @@ export async function cachedJson(ctx: SourceContext, url: string, init?: Request
   if (res.status === 404) { await ctx.cache?.set(key, null); return null; }
   if (!res.ok) throw new Error(`${new URL(url).host} returned ${res.status}`);
   const j = await res.json();
+  // A name server that failed (DNS status 2) says so with a 200. That is no answer, so don't keep it.
+  if ((j as { Status?: unknown } | null)?.Status === 2) throw new Error(`${new URL(url).host} had no answer`);
   await ctx.cache?.set(key, j);
   return j;
 }

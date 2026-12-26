@@ -18,6 +18,7 @@ Everything Potluck does and how it works. For a two-minute overview, open the ap
 - [Playbook](#playbook)
 - [AI providers](#ai-providers)
 - [Settings](#settings)
+- [Your style](#your-style)
 - [Command line](#command-line)
 - [A weekly routine](#a-weekly-routine)
 - [Troubleshooting](#troubleshooting)
@@ -64,14 +65,14 @@ You have three ways to run Potluck. All three are the same app.
 |:---|:---|:---|
 | **Website** | Quickest. | Open https://potluck-gtm.vercel.app |
 | **As an app** | You want it in your dock or on your phone's home screen. | Open the website, then "Install" in the address bar (Chrome/Edge) or Share → "Add to Home Screen" (Safari). Same vault as the website. |
-| **On your computer** | You want the sources that need the local bridge (website scan, SEC EDGAR), or you want to work offline. | `npx potluck-gtm serve` (needs Node.js 20+) |
+| **On your computer** | You want the sources that need the helper app (such as SEC, for US public companies), or you want to work offline. | `npx potluck-gtm serve` (needs Node.js 20+) |
 | **Command line only** | You live in the terminal, or you want to script it. | `npx potluck-gtm --help` (see [Command line](#command-line)) |
 
 ▶ **From password to dashboard in under 20 seconds:**
 
 ![Video: getting started](img/video-getting-started.gif)
 
-After setup you land on the dashboard: your best companies, what changed, and the next step.
+After setup you land on the dashboard: your best companies, what changed, the next step, and a pot with a coin for each company, by group.
 
 ![Dashboard](img/dashboard.png)
 
@@ -97,7 +98,7 @@ The first screen asks you to set a password. It creates an encrypted vault in th
 - **Saving:** every change is encrypted and saved within a moment, and again when you close or hide the tab. There is no save button.
 
 What leaves your device:
-- **Nothing,** until you turn on a data source or pick a cloud AI provider.
+- **Nothing,** until you turn on a data source or pick a cloud AI provider. Setup turns on the sources that fit your field. They send only when you press **Find info** or **Find**.
 - Every outbound request is listed in the **activity log** (the "sent" counter in the top bar, also under Settings → Privacy). Requests to hosts you haven't turned on are blocked, and shown as blocked.
 
 ## Setup wizard and packs
@@ -135,7 +136,7 @@ Switching packs later replaces the scoring rules and templates; your accounts st
 
 ![Market](img/market.png)
 
-Type customers and a place in your own words, then press **Size it**. Examples: `guitar players in houston tx`, `moms with toddlers in brooklyn`, `wedding photographers london uk`, `tesla owners bay area`, `dentists in Ohio`. With no place, it sizes the whole US.
+Type customers and a place in your own words, then press **Count them**. Examples: `guitar players in houston tx`, `moms with toddlers in brooklyn`, `wedding photographers london uk`, `tesla owners bay area`, `dentists in Ohio`. With no place, it sizes the whole US.
 
 **Connect a free AI** to size any group. Press **Get a free Groq key** (no card), paste it, press **Connect**. Any other provider from [AI](#ai-providers) works too, but only Groq searches the web here. Without an AI, Market still counts the place, and sizes the groups it has published surveys for (pet owners, renters, runners and so on).
 
@@ -171,15 +172,15 @@ Groq's free plan covers roughly 5 to 10 web checks a day. They have their own al
 
 Find looks for companies that would buy from you, checks each one, and ranks them with your own [rules](#ranking).
 
-1. Pick **who to look for**. Potluck starts with the kinds of customer your rules and companies point to. Type more, or press **Suggest** to have your AI name some.
-2. Set the place: the United States, a state, or anywhere else by name.
+1. Pick **Who to find**. Potluck starts with the kinds of customer your rules and companies point to. Type more, or press **Suggest** to have your AI name some.
+2. Type the place in **Where**: the United States, a state, or anywhere else by name.
 3. Press **Find prospects**. The first time, it shows the sites it will ask and waits for your **Turn on**.
 
 What happens then:
 
 - **Web search** has your AI search for each kind of company, state by state. Potluck takes the websites from the real search results, never from the AI's memory. A new press tries other states and other search words. This needs Groq, whose free plan includes web search.
 - **News** looks for recent headlines about such companies growing or building. The headline, its date and its link become **Why now**. The free news service is often busy; the other sources don't wait for it.
-- **Networks** and **Resellers** add the best matches from public records, when you sell to networks (the *Networks and data centers* pack).
+- **Networks** and **Resellers** add the best matches from public records, when you sell to networks (the *Telecom, ISPs & data centers* pack).
 - **Every company found is checked on its own website.** Ones that don't exist, are for sale, are about someone else, or show no need for what you sell are dropped. Potluck reads the homepage and the team, about and contact pages, respects robots.txt, and keeps the phone, LinkedIn page and place.
 - **Contact** is filled in only when the name and job title stand together on that website. Potluck never guesses an email address.
 
@@ -187,7 +188,7 @@ Companies you already have, your customers and excluded ones never show up. Clic
 
 **Proof, 0 to 4** counts what held up: the website was read, it shows a clear need, there is a dated reason, and a person is named. Use the field `strength` in a ranking rule to reward it.
 
-**No AI connected?** Press a chat app, let it search, and paste its answer. Those companies go through the same website check.
+**No AI connected?** Press **Search with a chat app**, let it search, and paste its answer. Those companies go through the same website check.
 
 Groq's free plan allows about 100 requests a day per model. One search uses about 4 per kind of customer. Websites are read by Potluck's own server on the live site, or by the helper app if you run Potluck yourself. Without either, companies are listed but not checked.
 
@@ -246,7 +247,11 @@ Federal contractors, Health providers and Nonprofits search the town only, whate
 
 ## Prospects
 
+![Prospects](img/prospects.png)
+
 Companies you want to win: everything you save from [Find](#find), plus lists you add here with **Add**. They are scored and drafted like the rest, but stay out of [Companies](#companies).
+
+The four carts are your groups: **Gold** (A), **Silver** (B), **Copper** (C) and **Unsorted** (the rest). Press a cart to see only that group. Press it again, or **Show all**, to go back.
 
 Won one? Open it and press **Customer**. It moves to Companies and gets no more drafts. A company on your customer list is never shown as a prospect.
 
@@ -258,36 +263,51 @@ Your own companies.
 
 **Add** (Companies → **Add**, or ⌘K → Add companies):
 - **CSV, Excel (.xlsx, or .xml from Excel) or PDF** from any CRM or spreadsheet, read on your device. Excel uses the first sheet with data; save an old `.xls` as `.xlsx` first. A PDF needs a table or list with real text (not a scan), so check the rows before you add them. Potluck looks for a name column (`name`, `company`, `account`...) and a domain column (`domain`, `website`, `url`...). Wrong column? Change **Company column**. Every other column becomes a field you can score on. Rows with the same company become one company, so an order export with 27 orders from one customer adds 1.
-- **A list of domains**, one per line.
+- **A list of domains**, one per line, on the **Domains** tab.
 - Duplicates are merged by domain, or by name when one copy has no domain. Importing a company again updates it with the newer values.
 
 **Special columns.** These are read as lists, split on `;` or `|`: `jobs`, `tech`, `mentions`, `repos`, `subdomains`, `notes`. Example: `tech` = `HubSpot;Slack;AWS`.
 
 **Icons** (hosted site) shows each company's own icon, read from its website through Potluck's server. Companies without a website, or whose site gives none, keep their letters. Turn it off in Settings → Data sources.
 
-**The table** shows each account's tier and score. Click a website to open it in a new tab. Click **Group**, **Company** or **Score** to sort; click again to reverse, a third time to go back to the default order. Click a row to see every rule that matched, with its points, and the lookalike percentile if you've used [Similar](#similar).
+**The table** shows each account's tier and score. Click a website to open it in a new tab. Click **Group**, **Company** or **Score** to sort; click again to reverse, a third time to go back to the default order. Click a row to see every rule that matched, with its points, and how close it is to your customers if you've used [Similar](#similar).
 
 **Edit or delete one company:** open it, then **Edit** (name, domain and fields; Save) or **Delete** (click twice). **Exclude** keeps it but never drafts it.
 
 ![One company opened](img/company.png)
 
-**Export** gives you a CSV with tier, score and reasons for the companies on screen: the open group tab, search and sort. Clear them to export everything. Cells that start with `=`, `+`, `-` or `@` are escaped so spreadsheets can't run them as formulas.
+**Export** gives you a CSV with tier, score and reasons for the companies on screen: the open group, type, search and sort. Clear them to export everything. Cells that start with `=`, `+`, `-` or `@` are escaped so spreadsheets can't run them as formulas.
 
 ## Free data sources (Find info)
 
-Press **Find info** on Companies or Prospects (or ⌘K → Find info), switch on the sources you want, and press **Run**. It looks up the companies on that screen only. The message at the end says how many got something new, and why a source failed. The table below says exactly what each one sends, and to whom. Results are cached, encrypted, for 24 hours.
+Press **Find info** on Companies or Prospects (or ⌘K → Find info), switch on the sources you want, or **Turn all on**, and press **Find info** again. **More places to look** shows the rest. It looks up the companies on that screen only. To look up one company, open it and press **Find info** there. The message at the end says how many got something new, and why a source failed. What you typed yourself is never changed.
+
+The table says exactly what each source sends, and to whom. Results are cached, encrypted, for 24 hours.
 
 | Source | What you get | What it sends, and where | Runs in |
 |:---|:---|:---|:---|
-| DNS tech stack | Email provider and SaaS tools, from public DNS records | The company domain, to Cloudflare's public DNS-over-HTTPS resolver | Browser |
-| Open roles | Open jobs from public job boards | A guessed company slug (like `acme`), to the public Greenhouse, Lever and Ashby APIs | Browser |
-| GitHub activity | Public repos, languages, recent activity | A guessed org name, to the public GitHub API (60 lookups an hour) | Browser |
-| Hacker News mentions | Launches and mentions | The company domain, to the public HN Algolia search API | Browser |
-| Wikidata company facts | Industry, HQ, size, parent company | The company domain, to the public Wikidata SPARQL endpoint | Browser |
-| PeeringDB network footprint | Network type, exchanges, data centers, fast ports, and each new port with its place and month | Only a request for PeeringDB's public lists; your companies are matched in your browser | Browser |
-| New subdomains (certificates) | New subdomains, often a sign of a launch | The company domain, to crt.sh (slow: one company at a time, asked last) | Browser |
-| Website scan | What they do, phone, LinkedIn page, careers page, news and shared inboxes, from the company's own site unless its `robots.txt` says no | The company's web address, to Potluck's server, which reads the pages and keeps nothing. With `npx potluck-gtm serve`, your computer reads them instead | Browser, or helper app |
-| SEC EDGAR | Facts on US public companies | One request to data.sec.gov, after matching the name locally against SEC's ticker list | Helper app |
+| Their website | What they do, phone, LinkedIn page, careers page, news, shared inboxes, and the people named on their team page, unless its `robots.txt` says no | The company's web address, to Potluck's server, which reads the pages and keeps nothing. With `npx potluck-gtm serve`, your computer reads them instead | Browser, or helper app |
+| US bank facts (FDIC) | Assets, deposits, profit, late loans, business loans, staff, growth, branches opened and closed, and banks they bought, for US banks | Up to four words of the name, to api.fdic.gov. Only for companies that look like banks | Browser |
+| Open jobs | Open jobs from public job boards | A guessed company slug (like `acme`), to the public Greenhouse, Lever and Ashby APIs | Browser |
+| Tools they use | Email provider and SaaS tools, from public DNS records | The company domain, to Cloudflare's public DNS-over-HTTPS resolver | Browser |
+| Size and industry | Industry, HQ, size, parent company | The company domain, to the public Wikidata SPARQL endpoint | Browser |
+| Legal name and parent | Registered name, head office, parent company | The company name, to GLEIF, the public register of legal entities | Browser |
+| News headlines | Recent headlines that name the company | The company name, to the free GDELT news search (slow: one question every 8 seconds, asked last) | Browser |
+| iPhone app | Rating, number of ratings, last update | The company name, to Apple's public App Store search. Only an app that names the company's own website counts | Browser |
+| Government contracts | US federal contracts of the last two years, and which agencies | The company name, to api.usaspending.gov | Browser |
+| Website age | The year the web address was registered | The company domain, to the public registry for .com, .net and .org | Browser |
+| FDA recalls | Drug, device and food recalls of the last three years | The company name, to api.fda.gov. Only for health and food companies | Browser |
+| Clinical trials | Trials running now | The company name, to ClinicalTrials.gov. Only for health companies | Browser |
+| Nonprofit money | Yearly income and assets of US nonprofits | The name, to ProPublica's nonprofit search. Others are skipped | Helper app |
+| GitHub | Public repos, languages, recent activity | A guessed org name, to the public GitHub API (60 lookups an hour) | Browser |
+| Hacker News | Launches and mentions | The company domain, to the public HN Algolia search API | Browser |
+| Networks (PeeringDB) | Network type, exchanges, data centers, fast ports, and each new port with its place and month | Only a request for PeeringDB's public lists; your companies are matched in your browser | Browser |
+| New web pages | New subdomains, often a sign of a launch | The company domain, to crt.sh (slow: one company at a time, asked last) | Browser |
+| US public companies (SEC) | Facts on US public companies | One request to data.sec.gov, after matching the name locally against SEC's ticker list | Helper app |
+
+Sources that search by name skip names too common to trust, like "First State Bank", and count a match only when the name is the same. When you know the state, it has to agree too.
+
+**People:** the top person on the team page becomes **Contact**, with their title and a link to the page. The rest are kept under **People**. Pages can be out of date, so check before you write.
 
 ![Settings: Data sources](img/settings-data-sources.png)
 
@@ -325,11 +345,11 @@ Say what a good customer looks like and let an AI write the rules. Leave the box
 2. If an AI is connected in [Settings](#settings), press **Make rules**. If not, pick ChatGPT, Claude, Copilot, Perplexity, Grok or Le Chat: it opens with the request filled in, and a copy is on your clipboard in case it opens empty.
 3. Paste the answer back. The rules and cutoffs change at once. **Undo** puts the old ones back.
 
-With 20 or more companies, the cutoffs fit your list: about the top 10% go in A and the next 30% in B. **Auto**, next to Score spread, does the same after you change rules or companies yourself.
+With 20 or more companies, the cutoffs fit your list: about the top 10% go in A and the next 30% in B. **Auto**, next to How they score, does the same after you change rules or companies yourself.
 
 To adjust, ask again: "count new ports more". The other rules stay.
 
-**What the AI sees:** the text you type, your setup answers, your current rules, and totals for each column, such as "country: US (40), DE (12)". It never sees company names, contacts or rows. Columns about people, contact details, tax ids or money are left out, and a value shows only when at least two companies share it. With a chat app, this text goes to that app under its own terms.
+**What the AI sees:** the text you type, your setup answers, your current rules, and totals for each column, such as "country: US (40), DE (12)". It never sees company names, contacts or rows. Columns about people, contact details, tax ids, balances or payments are left out, and a value shows only when at least two companies share it. With a chat app, this text goes to that app under its own terms.
 
 If you picked **Telecom, ISPs & data centers** in setup, [Find](#find) ranks networks with these rules too.
 
@@ -378,10 +398,12 @@ Negative points push an account down.
 
 Learn which traits your existing customers share.
 
-1. Paste your customers' domains (one per line), or a CSV with company and domain columns. They must also be in your account list.
-2. Pick the traits to compare (fields and lists). Numbers are grouped into ranges automatically.
-3. Press **Find similar**. It needs at least 2 customers. Potluck computes the lift of each trait: how much more common it is among customers than among everyone else. Traits with fewer than 3 customers are ignored.
+1. Paste your customers' domains (one per line), or a CSV with company and domain columns. New ones are added to Companies too.
+2. Under **Match on**, pick the traits to compare (fields and lists). Numbers are grouped into ranges automatically.
+3. Press **Find similar**. It needs at least 2 customers. Potluck computes the lift of each trait: how much more common it is among customers than among everyone else. Traits that fewer than 3 companies have are ignored.
 4. **Weight in ranking** sets how much this counts. Each account gets a **lookalike percentile**, and a **blend** score: `points + (percentile − 50) × weight`. The 0 to 99 score moves too, but stays in its group's range.
+
+**Most similar** lists the ten closest companies and what each one shares with your customers.
 
 ![Similar with results](img/lookalike-results.png)
 
@@ -409,7 +431,11 @@ The **Act now** tab lists new triggers on tier A and B accounts that don't have 
 
 ![Drafts](img/drafts-letter.png)
 
-Press **Draft** (or ⌘K → Write drafts). Potluck picks the next batch: tier A first, then B, one per domain, skipping customers, exclusions and anything already drafted, up to your emails-per-batch limit (Settings → Backup & data).
+Three tabs, one for each way to reach out: **Email**, **LinkedIn** and **Call**. Each has its own drafts and templates.
+
+Press **Draft** (or ⌘K → Write drafts). Potluck picks the next batch: tier A first, then B, one per domain, skipping customers, exclusions and anything already drafted on that tab, up to **Drafts at a time** (Settings → Backup & data). You can also open one company and press **Email**, **LinkedIn** or **Call**.
+
+**How should it sound?** Say it in plain words, such as "Short and friendly. Ask one question." and press **Make template**. Your AI writes one template for everyone, with blanks that Potluck fills in for each company. With no AI connected, copy the request into any chat app and paste the answer back. **Use the standard one** on the Templates tab brings the original back.
 
 ▶ **Draft a batch, open one, see what the AI would see, then the templates:**
 
@@ -418,15 +444,13 @@ Press **Draft** (or ⌘K → Write drafts). Potluck picks the next batch: tier A
 **Each draft** is a letter you can edit in place (click the text). Highlighted bits need a human:
 - `[verify: ...]` marks a fact Potluck couldn't confirm, like a missing field or your postal address.
 - `[hypothesis: ...]` marks a guess the AI made.
-The count at the top tells you how many are left to check.
+Under each letter you see how many are left to check.
 
-**Templates and merge fields:**
-A template shows its merge fields as tags, such as **First name** or **Company**. Delete a tag like a letter. To add one, type its code; it turns into a tag when you click away.
-- `{{name}}`: the account name. Any field works: `{{industry}}`, `{{city}}`.
-- `{{list:jobs}}`: the first items of a list.
-- `{{field | fallback}}`: use the fallback if the field is empty.
-- A missing field with no fallback becomes `[verify: field]`, never a blank.
+**Templates:**
+Blanks show as tags, such as **First name** or **Company**. Delete a tag like a letter. To add one, type it in square brackets, like `[first name]` or `[city]`; it turns into a tag when you click away. Any field works. **Something real about them** picks the best fact Potluck found.
+- A missing field becomes `[verify: field]`, never a blank.
 - The first template whose conditions match the account is used.
+- The longer codes still work: `{{name}}`, `{{list:jobs}}` for the first items of a list, and `{{field | fallback}}` to use the fallback if the field is empty.
 
 **Columns drafts understand** (when you add a spreadsheet):
 - `contact`: the person. Their first name goes in the greeting.
@@ -435,25 +459,32 @@ A template shows its merge fields as tags, such as **First name** or **Company**
 
 ![Templates](img/drafts-templates.png)
 
-**Sequences:** turn on **5 steps** for an opener and four follow-ups.
+**Follow-ups:** turn it on for the whole series: five emails, or two LinkedIn messages.
 
-**With AI:** press the wand button to have your AI provider improve a draft. With the privacy shield on, emails, phone numbers, the company name and your name are swapped for tokens before the text leaves, and put back in the answer. In copy-paste mode, Potluck shows the exact prompt to paste into any chat app, and you paste the answer back.
+**With AI:** say what to change under a letter, such as "Shorter", and press **Rewrite**. **AI writes each** has the AI write every draft in the batch from the facts Potluck found. With the privacy shield on, emails, phone numbers, the company's name, the contact's name and your name are swapped for tokens before the text leaves, and put back in the answer. Facts about the company, such as headlines, jobs and tools, go as they are. **What the AI sees** shows the exact text. In copy-paste mode, Potluck shows the exact prompt to paste into any chat app, and you paste the answer back.
 
 ![What the AI sees](img/drafts-ai-preview.png)
 
 **Export:** CSV, `.eml` files (open in any mail app as unsent drafts), or copy to clipboard. Potluck never sends anything.
 
-If the yellow bar says something is missing (like your product or postal address), press **Add** to fill it in.
+If the bar at the top says something is missing (your product, postal address, or your name for calls), press **Add** to fill it in.
 
-**Compliance built in:** every draft ends with your name, company, postal address and opt-out line (CAN-SPAM). With the EU/UK option on, each draft carries a lawful-basis check.
+**Compliance built in:** every email ends with your name, company, postal address and opt-out line (CAN-SPAM). With the EU/UK option on, each draft carries a lawful-basis check.
 
 ## Playbook
 
 ![Playbook](img/playbook.png)
 
-- **Target:** your field and buyer. **Sharpen** asks your AI to tighten the profile.
+**Your playbook, in the app.** At the top of the screen:
+
+- **I have a playbook:** paste it, or drop a file (text, Markdown, Word or PDF). Press **Read it**. With an AI connected, the AI sorts it. Without one, Potluck reads it by its headings (Buyer, Pain points, Cold email, Next steps and so on), and a chat app can do a better job. Files are opened in your browser.
+- **Make me one:** say what you sell and who buys. Your AI, or any chat app, writes a first playbook.
+
+You then see every part: product, buyer, who to find, ranking rules, email, LinkedIn message, call script, follow-ups, companies to leave alone, and to-dos. Switch off what you don't want and press **Use all**. Each part goes where it is used: Ranking, Find, Drafts, Settings and the log. **Undo** puts everything back.
+
+- **Target:** your field and buyer. **Improve with AI** asks your AI to tighten the profile.
 - **Your pack's card:** channels, buyers, rules to follow, free data sources.
-- **Log:** a dated record of decisions, weight changes and notes. Add your own as a Decision, Open item or Note.
+- **Log:** a dated record of decisions, weight changes and notes. Add your own as a decision, a to-do or a note.
 - **Export** the playbook and log as Markdown (it drops straight into Obsidian or any notes app).
 
 ## AI providers
@@ -499,7 +530,7 @@ On the command line, keys go in your OS keychain instead: see [`key`](#key).
 - **AI:** provider, key, model. See [AI providers](#ai-providers).
 - **Data sources:** turn each source on or off, and see if the helper app is running. See [Free data sources](#free-data-sources-find-info).
 - **Privacy:**
-  - **Privacy shield** swaps emails, phone numbers, company names and your name for placeholders before text goes to a cloud AI, then puts them back in the answer.
+  - **Privacy shield** swaps emails, phone numbers, and bank or card numbers for placeholders before text goes to a cloud AI. In drafts it also swaps the company's name, the contact's name and your name. All are put back in the answer. **Find** does not swap names: the AI that checks a company sees the public text of its website, people included.
   - **Auto-lock** locks the vault after the chosen idle minutes.
   - **Allowed to reach** lists the hosts Potluck may contact. Everything else is blocked.
   - **Activity log** lists every request, allowed or blocked.
@@ -514,10 +545,19 @@ On the command line, keys go in your OS keychain instead: see [`key`](#key).
 - **Backup & data:**
   - **Backup:** export the whole workspace as one encrypted file. The backup password needs 8+ characters and you need it to restore. To share with a teammate, send the file and tell them the password another way.
   - **Restore:** press Restore, then **Replace all data**, and pick the file. It replaces everything in this vault. The file is checked first: a wrong password, or a file that isn't a complete Potluck backup, changes nothing.
-  - **Emails per batch**, and buttons to clear saved lookups, drafts, or customers and excludes.
+  - **Drafts at a time**, and buttons to clear saved lookups, drafts, or customers and excludes.
 ![Settings: Backup & data](img/settings-backup-data.png)
 
 - **Danger zone:** **Start over** deletes everything on this device. Type `delete` to confirm. Export a backup first if you need one.
+
+## Your style
+
+![Settings: Your style](img/settings-your-style.png)
+
+Settings → **Your style**. Everything is optional and stays in your encrypted vault.
+
+- **Your voice:** paste emails or posts you wrote, or your company's style guide. Add how it should sound, words to never use, and true things you may say, like "SOC 2 certified". Every message AI writes for you gets these, with the privacy shield on. Potluck also shows the habits it sees in your writing, measured on your device. A draft that uses one of your never-use words is marked, with or without AI.
+- **Your look:** type your website to get its logo and main color, or pick them yourself. Potluck's menu, buttons and links take your color, in light and dark. The website lookup goes through Potluck's server, which keeps nothing.
 
 **Keyboard:** ⌘K / Ctrl+K opens the command palette (jump to any screen, import, find info, draft, lock). Esc closes dialogs.
 
@@ -631,8 +671,9 @@ From the command line, `potluck weekly accounts.csv` does steps 1 to 3 in one go
 
 | Problem | Fix |
 |:---|:---|
+| "Reload to go on" | Potluck was updated while the page was open. Press **Reload**. Your data is saved. |
 | Forgot the password | It can't be recovered. "Start over" deletes the vault; import a backup if you exported one. |
-| A source says it needs the CLI | Run `npx potluck-gtm serve` and use the app it opens. |
+| A source says **Needs helper** | Run `npx potluck-gtm serve` and use the app it opens. |
 | "Local bridge not running" | The bridge token is in the link `serve` opens. Open the app from that link, not from a bookmark. |
 | AI key fails | Check the error shown in Settings → AI. Gemini keys come from aistudio.google.com/apikey. |
 | Find says **busy** | That free server is overloaded or limiting requests. Wait a few minutes and search again. Colleges allow about 30 requests an hour. |
@@ -642,11 +683,12 @@ From the command line, `potluck weekly accounts.csv` does steps 1 to 3 in one go
 
 ## Security model
 
-- **Almost no backend.** The website is static files, with no account, database or analytics. The hosted site has three small server functions, used only if you use the feature:
+- **Almost no backend.** The website is static files, with no account, database or analytics. The hosted site has four small server functions, used only if you use the feature:
   - *Reset emails:* seals your email address and reset code into a token kept in your browser, and sends the code when you ask. It stores nothing.
   - *Apollo:* passes a lookup on with your own key. It stores and logs nothing.
+  - *Website reader:* reads a company's home, about, team, contact and careers pages for Find info and Find. It stores and logs nothing.
   - *Company icons:* reads an icon from a company's own website. No logo service is asked. It stores and logs nothing.
-- **Content-Security-Policy** allows connections only to the hosts of the sources and AI provider you turned on. No third-party scripts or fonts; everything is bundled.
+- **Content-Security-Policy** allows connections only to a fixed list of hosts, and the app blocks the ones you haven't turned on. No third-party scripts or fonts; everything is bundled.
 - **Activity log** records every attempt to reach the network, allowed or blocked.
 - **Privacy shield** pseudonymizes personal data before it reaches a cloud AI.
 - **CSV exports** are protected against formula injection.

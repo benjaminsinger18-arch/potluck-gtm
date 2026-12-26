@@ -82,7 +82,7 @@ export function Tour({ ready }: { ready: boolean }) {
             </motion.div>
           </AnimatePresence>
           <div className="mt-4 flex items-center gap-3">
-            <span className="text-xs text-zinc-500 tabular-nums">{step + 1}/{STEPS.length}</span>
+            <span className="text-xs text-mute tabular-nums">{step + 1}/{STEPS.length}</span>
             <a href={GUIDE_URL} target="_blank" rel="noreferrer noopener" className="text-xs text-mute hover:text-rind">Guide</a>
             <div className="ml-auto flex gap-2">
               {step > 0 && <ShimmerButton variant="ghost" size="sm" onClick={() => setStep(step - 1)}>Back</ShimmerButton>}

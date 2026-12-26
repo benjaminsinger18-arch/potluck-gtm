@@ -23,23 +23,22 @@ export function InfoLink({ doc, label, className }: { doc: DocId; label?: string
 
 export function SectionTitle({ title, sub, right, doc }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; doc?: DocId }) {
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+    <div className="band bleed lamp -mt-5 mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-6 pb-5 md:-mt-7 md:pt-8 md:pb-6">
       <div className="min-w-0">
-        <h1 className="flex items-center gap-1.5 text-xl font-semibold tracking-tight text-balance md:text-2xl">{title}{doc && <InfoLink doc={doc} label={typeof title === "string" ? title : undefined} className="mt-1" />}</h1>
+        <h1 className="flex items-center gap-1.5 font-display text-2xl font-bold tracking-tight text-balance md:text-[2rem] md:leading-tight">{title}{doc && <InfoLink doc={doc} label={typeof title === "string" ? title : undefined} className="mt-1" />}</h1>
         {sub && <p className="mt-1 max-w-2xl text-sm text-mute">{sub}</p>}
       </div>
       {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
+      <span className="glow" aria-hidden />
     </div>
   );
 }
 
 const TIER: Record<string, string> = {
-  A: "bg-rind/12 text-rind border-rind/30",
-  B: "bg-peach/12 text-peach border-peach/30",
-  C: "bg-ink-3 text-mute border-transparent",
+  A: "coin coin-A", B: "coin coin-B", C: "coin coin-C",
   CUSTOMER: "bg-sky/12 text-sky border-sky/30",
   CHECK: "bg-peach/12 text-peach border-peach/30",
-  EXCLUDED: "bg-ink-3 text-zinc-500 border-transparent line-through",
+  EXCLUDED: "bg-ink-3 text-mute border-transparent line-through",
   ENTERPRISE: "bg-grape/12 text-grape border-grape/30",
   OFFSHORE: "bg-ink-3 text-zinc-300 border-transparent",
 };
@@ -50,7 +49,7 @@ export function TierBadge({ tier, static: still }: { tier: string; static?: bool
   const animateIn = !still && tier !== first.current;
   return (
     <motion.span key={tier} initial={animateIn ? { scale: 0.7, opacity: 0 } : false} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 500, damping: 26 }}
-      className={cn("inline-flex min-w-7 max-w-full shrink-0 items-center justify-center truncate rounded-md border px-1.5 py-0.5 font-bold", tier.length > 2 ? "text-[10px]" : "text-[11px] tracking-wide", TIER[tier] ?? TIER.C)}>
+      className={cn("inline-flex max-w-full shrink-0 items-center justify-center truncate font-bold", tier.length > 2 ? "min-w-7 rounded-md border px-1.5 py-0.5 text-[10px]" : "h-7 w-7 font-display text-[13px]", TIER[tier] ?? TIER.C)}>
       {tier}
     </motion.span>
   );
@@ -71,7 +70,7 @@ export function ScoreBar({ score, max = 100, groups }: { score: number; max?: nu
   );
 }
 
-const field = "w-full min-w-0 rounded-xl border border-line bg-ink-2 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 transition focus:border-rind/60 focus:outline-none focus:ring-2 focus:ring-rind/20 disabled:opacity-50";
+const field = "w-full min-w-0 rounded-xl border border-line bg-ink-2 px-3 py-2 text-sm text-zinc-100 placeholder:text-mute transition focus:border-rind/60 focus:outline-none focus:ring-2 focus:ring-rind/20 disabled:opacity-50";
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input className={cn(field, className)} {...p} />;
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cn(field, "min-h-24 text-sm leading-relaxed", className)} {...p} />;
 export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cn(field, "select-chevron appearance-none pr-9", className)} {...p} />;

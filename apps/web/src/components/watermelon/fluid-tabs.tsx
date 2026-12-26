@@ -1,10 +1,12 @@
-// Behaviour adapted from Watermelon UI "fluid-tabs" (MIT); drawn as plain underlined tabs, after shadcn/ui's line tabs (MIT).
-import type { KeyboardEvent, ReactNode } from "react";
+// Behaviour adapted from Watermelon UI "fluid-tabs" (MIT); drawn as underlined tabs whose line slides, after shadcn/ui's line tabs (MIT).
+import { useId, type KeyboardEvent, type ReactNode } from "react";
+import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 
 export interface TabItem { id: string; label: string; icon?: ReactNode; badge?: ReactNode }
 
 export function FluidTabs({ tabs, active, onChange, className }: { tabs: TabItem[]; active: string; onChange: (id: string) => void; className?: string }) {
+  const id = useId();
   // Arrow keys move between tabs (WAI-ARIA tabs pattern).
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -22,8 +24,9 @@ export function FluidTabs({ tabs, active, onChange, className }: { tabs: TabItem
           const on = t.id === active;
           return (
             <button key={t.id} type="button" role="tab" data-tab={t.id} aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => onChange(t.id)}
-              className={cn("inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap -outline-offset-2 transition-colors", on ? "border-rind text-zinc-100" : "border-transparent text-mute hover:text-zinc-200")}>
+              className={cn("relative inline-flex shrink-0 items-center gap-2 px-3 py-2 text-sm font-medium whitespace-nowrap -outline-offset-2 transition-colors", on ? "text-zinc-100" : "text-mute hover:text-zinc-200")}>
               {t.icon}{t.label}{t.badge}
+              {on && <motion.span layoutId={id} className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-rind" transition={{ type: "spring", stiffness: 520, damping: 40 }} aria-hidden />}
             </button>
           );
         })}

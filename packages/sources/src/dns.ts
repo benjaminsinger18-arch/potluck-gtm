@@ -79,7 +79,7 @@ export function detectTech(txt: string[], mx: string[]): string[] {
 
 export const dnsSource: Source = {
   id: "dns",
-  label: "DNS tech stack",
+  label: "Tools they use",
   emoji: "🧬",
   blurb: "Reads public DNS records to detect email provider and SaaS tools (HubSpot, Atlassian, Salesforce…).",
   sends: "The company domain, to Cloudflare's public DNS-over-HTTPS resolver.",

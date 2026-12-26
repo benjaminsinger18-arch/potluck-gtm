@@ -29,7 +29,7 @@ export function Breakdown({ parts, unit, onPick }: { parts: Part[]; unit: string
               className={cn("flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-[opacity,background-color] hover:bg-rind/6", dim(p.id))}>
               <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: p.color }} aria-hidden />
               <span className="min-w-0 flex-1 truncate font-medium">{p.label}</span>
-              <span className="text-mute tabular-nums">{Math.round((p.value / total) * 100)}%</span>
+              <span className="text-mute tabular-nums">{Math.round((p.value / (total || 1)) * 100)}%</span>
               <span className="w-10 text-right font-semibold tabular-nums">{p.value.toLocaleString()}</span>
             </button>
           </li>

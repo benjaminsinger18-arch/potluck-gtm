@@ -7,7 +7,7 @@ import * as vault from "./vault";
  * Company icons, read from each company's own website through Potluck's server.
  * Kept encrypted in the vault as small PNGs. A site without one is asked again after a week.
  */
-const WEEK = 7 * 864e5, AT_ONCE = 6, SIZE = 64;
+const WEEK = 7 * 864e5, AT_ONCE = 6;
 interface Icon { i: string | null; at: number }
 let all: Record<string, Icon> = {}, loaded: Promise<void> | null = null, running = 0, gen = 0, pause = 0;
 let queue: string[] = [];
@@ -23,7 +23,7 @@ const ready = () => (loaded ??= vault.load<Record<string, Icon>>("icons").then((
 const keep = () => { window.clearTimeout(timer); timer = window.setTimeout(() => void vault.save("icons", all).catch(() => undefined), 1500); };
 
 /** Redrawn small: one format, a few KB, and nothing left of the original file. */
-async function shrink(src: string): Promise<string | null> {
+export async function shrink(src: string, SIZE = 64): Promise<string | null> {
   const img = new Image();
   img.src = src;
   try { await img.decode(); } catch { return null; }

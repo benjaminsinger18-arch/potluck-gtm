@@ -118,7 +118,7 @@ test("market: size, edit the share, copy, hand over to Find", async ({ page }) =
     return r.abort();
   });
   await page.getByLabel("Customers and place").fill("pet owners in new england area");
-  await page.getByRole("button", { name: "Size it" }).click();
+  await page.getByRole("button", { name: "Count them" }).click();
   await page.getByRole("button", { name: "Turn on" }).click();
   const size = page.getByTestId("market-size");
   await expect(size).toContainText("–", { timeout: 15_000 });
@@ -164,7 +164,7 @@ test("market: any wording with a free AI, web search upgrades the first answer",
     return json(r, chat({ who: "guitar players", of: "people", extra: "play guitar", where: { type: "counties", label: "Houston", counties: ["Harris, TX"], city: "Houston, TX" }, share: [6, 8], ways: [{ name: "Guitar teachers", why: "Trusted", first: "Offer their students a deal" }] }));
   });
   await page.getByLabel("Customers and place").fill("houston folks who shred guitar");
-  await page.getByRole("button", { name: "Size it" }).click();
+  await page.getByRole("button", { name: "Count them" }).click();
   await page.getByRole("button", { name: "Turn on" }).click();
   await page.getByLabel("Groq key").fill("gsk_test_only");
   await page.getByRole("button", { name: "Connect" }).click();
@@ -179,7 +179,7 @@ test("market: any wording with a free AI, web search upgrades the first answer",
   await expect(page.getByText("Checking the web")).toBeHidden({ timeout: 15_000 }); // the map lookup retries first
   await expect(size).toHaveText(/60,000 – 80,000/);
   await page.getByLabel("Customers and place").fill("asdfghjkl");
-  await page.getByRole("button", { name: "Size it" }).click();
+  await page.getByRole("button", { name: "Count them" }).click();
   await expect(page.getByRole("alert")).toContainText("Who are they?");
 });
 
@@ -193,7 +193,7 @@ test("market: used-up free AI says how long to wait, and the count still shows",
     return r.fulfill({ status: 429, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ error: { message: "Rate limit reached on tokens per day (TPD). Please try again in 6m49.5s." } }) });
   });
   await page.getByLabel("Customers and place").fill("piano players in Texas");
-  await page.getByRole("button", { name: "Size it" }).click();
+  await page.getByRole("button", { name: "Count them" }).click();
   await page.getByRole("button", { name: "Turn on" }).click();
   await page.getByLabel("Groq key").fill("gsk_test_only");
   await page.getByRole("button", { name: "Connect" }).click();

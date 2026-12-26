@@ -9,7 +9,7 @@ type GhRepo = { stargazers_count: number; language: string | null; pushed_at: st
 
 export const githubSource: Source = {
   id: "github",
-  label: "GitHub activity",
+  label: "GitHub",
   emoji: "🐙",
   blurb: "Public repos, stars and languages. Great signal when you sell to engineers.",
   sends: "A guessed org name (like 'acme') to the public GitHub API. Unauthenticated: 60 lookups/hour.",
@@ -35,7 +35,7 @@ type Hn = { hits: { title: string; created_at: string; points: number; url?: str
 
 export const hnSource: Source = {
   id: "hn",
-  label: "Hacker News mentions",
+  label: "Hacker News",
   emoji: "📰",
   blurb: "Launches, funding and press that hit Hacker News in the last 180 days.",
   sends: "The company domain, to the public HN Algolia search API.",
@@ -54,7 +54,7 @@ type Sparql = { results: { bindings: Record<string, { value: string } | undefine
 
 export const wikidataSource: Source = {
   id: "wikidata",
-  label: "Wikidata company facts",
+  label: "Size and industry",
   emoji: "📚",
   blurb: "Industry, HQ country, headcount, founding year, parent company, and whether it was dissolved or acquired.",
   sends: "The company domain, to the public Wikidata SPARQL endpoint.",
@@ -65,7 +65,7 @@ export const wikidataSource: Source = {
     // Exact addresses: searching inside every website on Wikidata takes about a minute.
     const d = a.domain.toLowerCase().replace(/[^a-z0-9.-]/g, "").replace(/^www\./, "");
     const sites = ["https://", "http://"].flatMap((p) => ["www.", ""].flatMap((w) => ["/", ""].map((e) => `<${p}${w}${d}${e}>`))).join(" ");
-    const q = `SELECT ?item ?employees ?industryLabel ?countryLabel ?inception ?parentLabel ?dissolved WHERE {
+    const q = `SELECT ?item ?employees ?industryLabel ?countryLabel ?inception ?parentLabel ?dissolved ?ticker WHERE {
   VALUES ?site { ${sites} }
   ?item wdt:P856 ?site .
   OPTIONAL { ?item wdt:P1128 ?employees }
@@ -74,6 +74,7 @@ export const wikidataSource: Source = {
   OPTIONAL { ?item wdt:P571 ?inception }
   OPTIONAL { ?item wdt:P749 ?parent }
   OPTIONAL { ?item wdt:P576 ?dissolved }
+  OPTIONAL { ?item p:P414/pq:P249 ?ticker }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
 } LIMIT 5`;
     const j = (await cachedJson(ctx, `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { headers: { accept: "application/sparql-results+json" } })) as Sparql | null;
@@ -93,6 +94,7 @@ export const wikidataSource: Source = {
         ...(first("inception") ? { founded: Number(first("inception")!.slice(0, 4)) } : {}),
         ...(first("parentLabel") ? { parent: first("parentLabel")! } : {}),
         ...(first("dissolved") ? { stale: true } : {}),
+        ...(first("ticker") ? { ticker: first("ticker")! } : {}),
       },
       notes,
     };
@@ -103,7 +105,7 @@ const footprints = new WeakMap<SourceContext, Promise<Footprint>>();
 
 export const peeringdbSource: Source = {
   id: "peeringdb",
-  label: "PeeringDB network footprint",
+  label: "Networks (PeeringDB)",
   emoji: "🛰️",
   blurb: "Network type, exchange/facility footprint, port speeds and new ports. For selling to ISPs, carriers, hosting and content networks.",
   sends: "Only a request for PeeringDB's public lists. Your companies are matched in your browser.",
@@ -141,7 +143,8 @@ function askCrt(ctx: SourceContext, url: string): Promise<Crt | null> {
 
 export const crtSource: Source = {
   id: "crtsh",
-  label: "New subdomains (certificates)",
+  late: 4,
+  label: "New web pages",
   emoji: "🔐",
   blurb: "Certificate-transparency logs show new subdomains, a hint of launches, new regions or new products.",
   sends: "The company domain, to crt.sh (public certificate-transparency search). It can be slow.",

@@ -307,18 +307,18 @@ test("Data sources: helper source without the helper running says so, nothing se
   await settings(page, "Data sources");
   await expect(page.getByText("Not running")).toBeVisible();
   await expect(page.getByRole("button", { name: /npx potluck-gtm serve/ })).toBeVisible();
-  const ws = page.getByRole("switch", { name: "SEC EDGAR (US public cos)" });
+  const ws = page.getByRole("switch", { name: "US public companies (SEC)" });
   if ((await ws.getAttribute("aria-checked")) !== "true") await ws.click();
   for (const s of await page.getByRole("switch").all()) {
     const n = await s.getAttribute("aria-label");
-    if (n !== "SEC EDGAR (US public cos)" && (await s.getAttribute("aria-checked")) === "true") await s.click();
+    if (n !== "US public companies (SEC)" && (await s.getAttribute("aria-checked")) === "true") await s.click();
   }
   await page.locator('[data-nav="accounts"]').first().click();
   await page.getByRole("main").getByRole("button", { name: /Find info/ }).first().click();
   const dlg = page.getByRole("dialog", { name: "Find info" });
   await expect(dlg).toBeVisible();
   await expect(dlg.getByText("Needs helper").first()).toBeVisible();
-  await expect(dlg.getByRole("button", { name: /Run/ })).toBeDisabled();
+  await expect(dlg.getByRole("button", { name: "Find info" })).toBeDisabled();
   await page.screenshot({ path: `${SHOT}/find-info-needs-helper.png` });
   await page.keyboard.press("Escape");
   await expect(dlg).toHaveCount(0);
@@ -329,14 +329,14 @@ test("Data sources: helper source without the helper running says so, nothing se
 test("Data sources: turning a source on adds its hosts to Allowed to reach, and logs it", async ({ page }) => {
   await freshVault(page);
   await settings(page, "Data sources");
-  const s = page.getByRole("switch", { name: "Hacker News mentions" });
+  const s = page.getByRole("switch", { name: "Hacker News" });
   const on = (await s.getAttribute("aria-checked")) === "true";
   if (on) await s.click();
   await s.click();
   await settings(page, "Privacy");
   await expect(page.getByText("hn.algolia.com", { exact: true })).toBeVisible();
   await page.locator('[data-nav="playbook"]').first().click();
-  await expect(page.getByText("Data source Hacker News mentions turned on").first()).toBeVisible();
+  await expect(page.getByText("Data source Hacker News turned on").first()).toBeVisible();
 });
 
 /* ---------------- Shell ---------------- */
@@ -497,7 +497,7 @@ test("Info links: every ⓘ points at a heading that exists in docs/guide.md", a
     for (const h of await page.locator('a[href*="docs/guide.md"]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))) seen.set(h, where);
   };
   for (const r of ROUTES) { await page.locator(`[data-nav="${r}"]`).first().click(); await page.waitForTimeout(250); await collect(r); }
-  for (const s of ["Profile", "AI", "Data sources", "Privacy", "Appearance", "Backup & data", "Danger zone"]) { await settings(page, s); await collect(`settings/${s}`); }
+  for (const s of ["Profile", "Your style", "AI", "Data sources", "Privacy", "Appearance", "Backup & data", "Danger zone"]) { await settings(page, s); await collect(`settings/${s}`); }
   await page.evaluate(() => { location.hash = "/onboarding"; }); await page.waitForTimeout(300); await collect("onboarding");
   const bad: string[] = [];
   for (const [h, where] of seen) {
@@ -538,7 +538,7 @@ test.describe("Phone 390x844", () => {
       await expect(page.getByRole("dialog", { name: "Menu" })).toHaveCount(0);
     };
     for (const r of ROUTES) { await nav(r); await page.screenshot({ path: `${SHOT}/phone-${r}.png`, fullPage: true }); await check(r); }
-    for (const s of ["Profile", "AI", "Data sources", "Privacy", "Appearance", "Backup & data", "Danger zone"]) {
+    for (const s of ["Profile", "Your style", "AI", "Data sources", "Privacy", "Appearance", "Backup & data", "Danger zone"]) {
       await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: s, exact: true }).click();
       await check(`settings-${s}`);
     }
@@ -692,7 +692,7 @@ test("Playbook: long entry, to-do, mark done, filters, sharpen without AI, expor
   await expect(page.getByText("Nothing open")).toBeVisible();
   await page.getByText(/^Decisions$/).click();
   await expect(page.getByText(/^Done: QQQ/)).toBeVisible();
-  await page.getByRole("button", { name: /Sharpen/ }).click();
+  await page.getByRole("button", { name: /Improve with AI/ }).click();
   await expect(page.getByText("Turn on AI in Settings")).toBeVisible();
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Export/ }).click()]);
   expect(dl.suggestedFilename()).toMatch(/^potluck-playbook-\d{4}-\d{2}-\d{2}\.md$/);

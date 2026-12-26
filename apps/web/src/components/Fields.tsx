@@ -7,21 +7,28 @@ export const NAMES: Record<string, string> = {
   contact: "Contact", contact_title: "Title", contact_source: "Contact from", email: "Email", phone: "Phone", linkedin: "LinkedIn", about: "About", trigger: "Why now", trigger_date: "When", source: "Source", careers_page: "Careers", site_hiring: "Hiring", employees: "Employees", industry: "Industry", segment: "Type", need: "Need",
   net_type: "Network type", city: "City", state: "State", country: "Country", asn: "ASN", ix_count: "Exchanges", fac_count: "Data centers", data_centers: "Own data centers", footprint: "Sites", max_port_g: "Fastest port (G)", total_port_g: "All fast ports (G)", new_ports: "New ports", traffic: "Traffic",
   school_buyers: "School buyers", optics_sold: "Transceivers sold", third_party_optics: "Third-party ones", third_party_buyers: "Third-party buyers", units_sold: "Units sold", sells_in: "Sells in", strength: "Proof, 0 to 4", found_in: "Found in",
+  people: "People", total_assets_usd: "Assets", deposits_usd: "Deposits", offices: "Branches", loan_growth_pct: "Loan growth, 1 year %", deposit_growth_pct: "Deposit growth, 1 year %", cost_to_income_pct: "Cost to income %", roa_pct: "Return on assets %", business_loans_usd: "Business loans", business_loan_share_pct: "Business share of loans %", months_since_merger: "Months since merger", focus: "Focus", charter_type: "Charter", bank_facts_date: "Bank facts as of", fdic_cert: "FDIC number",
+  website_since: "Website since", legal_name: "Legal name", parent: "Parent company", founded: "Founded", ticker: "Stock", app_name: "iPhone app", app_rating: "App rating", app_ratings: "App ratings", app_updated: "App updated", fed_contracts_usd: "Federal contracts, 2 years", agencies: "Agencies", headlines: "Headlines",
+  recalls_3y: "Recalls, 3 years", last_recall: "Last recall", recalls: "Recalls", trials_active: "Trials running", trials: "Trials", yearly_income_usd: "Yearly income", filing_year: "Tax year", net_income_usd: "Profit this year", bad_loans_pct: "Late loans %", branches_opened_1y: "Branches opened, 1 year", branches_closed_1y: "Branches closed, 1 year", new_branches: "New branches", acquired: "Bought",
+  github_org: "GitHub", github_repos: "Public projects", github_stars: "GitHub stars", github_active_30d: "Active projects, 30 days", languages: "Languages", hn_mentions: "Hacker News stories", mentions: "Hacker News", new_subdomains_90d: "New web pages, 90 days", subdomains: "New pages",
   email_provider: "Email provider", open_roles: "Open jobs", job_board: "Job board", tech: "Tools", news: "News", role_emails: "Shared inboxes", jobs: "Jobs", notes: "Notes", keyword_hits: "Keywords found",
 };
 const FIRST = ["trigger", "trigger_date", "source", "contact", "contact_title", "email", "phone", "contact_source", "segment", "about", "need", "linkedin", "careers_page", "site_hiring"];
 const rank = (k: string) => { const i = FIRST.indexOf(k); return i < 0 ? FIRST.length : i; };
 /** Kept with the company, but not worth a line: an id, a tick, and the email text, which has its own place in Drafts. */
-const HIDDEN = new Set(["place_id", "email_subject", "email_body", "site_checked"]);
+const HIDDEN = new Set(["place_id", "email_subject", "email_body", "site_checked", "fdic_cert"]);
 const link = (v: unknown) => (typeof v === "string" && /^https?:\/\/\S+$/.test(v) ? v : null);
 
+/** The FDIC's letters for who watches over a bank. */
+export const CHARTER: Record<string, string> = { N: "National bank", NM: "State bank", SM: "State bank, in the Federal Reserve", SI: "State savings bank", SB: "Federal savings bank", SL: "State savings and loan", OI: "Foreign bank branch" };
+const show = (k: string, v: unknown) => (k === "charter_type" && CHARTER[String(v)] ? CHARTER[String(v)] : v === true ? "Yes" : v === false ? "No" : typeof v === "number" && /_usd$/.test(k) ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(v) : String(v));
 export const fieldsOf = (a: Account) => Object.entries(a.fields).filter(([k, v]) => !k.startsWith("_src_") && !HIDDEN.has(k) && v !== "" && v != null).sort(([x], [y]) => rank(x) - rank(y));
 
 export function FieldList({ a }: { a: Account }) {
   return (
     <dl className="mb-5 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
       {fieldsOf(a).map(([k, v]) => <Fragment key={k}><dt className="truncate text-mute">{NAMES[k] ?? k}</dt><dd className="min-w-0 break-words" title={a.fields[`_src_${k}`] ? `From ${SOURCES.find((x) => x.id === a.fields[`_src_${k}`])?.label ?? a.fields[`_src_${k}`]}` : undefined}>
-        {link(v) ? <a href={link(v)!} target="_blank" rel="noreferrer noopener" className="text-rind hover:underline">{link(v)!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a> : v === true ? "Yes" : v === false ? "No" : String(v)}</dd></Fragment>)}
+        {link(v) ? <a href={link(v)!} target="_blank" rel="noreferrer noopener" className="text-rind hover:underline">{link(v)!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a> : show(k, v)}</dd></Fragment>)}
     </dl>
   );
 }

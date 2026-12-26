@@ -65,6 +65,7 @@ export function Hunt() {
     return next;
   };
   const suggest = async () => {
+    if (who.length >= 12) { setErr("The list is full. Remove one first."); return; }
     setThinking(true); setErr("");
     try {
       const got = readTypes(readJson((await marketAi(ws).quick(typesPrompt({ seller: { product: ws.profile.product ?? "", value: ws.profile.valueProp ?? "" }, have: who.map((t) => t.label) }))).text));
@@ -143,7 +144,7 @@ export function Hunt() {
         {(chat || !ready) ? (
           <div className="mt-4 space-y-2 border-t border-line pt-4">
             <ChatApps label="Search with" prompt={asPlainPrompt(findPrompt({ seller: { product: ws.profile.product ?? "", value: ws.profile.valueProp ?? "" }, types: on.map((t) => t.label), where: where || "the United States", each: 8 }))} onOpen={() => setErr("")} />
-            <Textarea value={answer} onChange={(e) => void paste(e.target.value)} aria-label="Paste companies" placeholder="Paste answer" className="min-h-16 font-mono text-xs" />
+            <Textarea value={answer} disabled={h.busy} onChange={(e) => void paste(e.target.value)} aria-label="Paste companies" placeholder="Paste answer" className="min-h-16 font-mono text-xs" />
           </div>
         ) : <button type="button" className="mt-3 text-xs text-mute underline-offset-2 hover:text-rind hover:underline" onClick={() => setChat(true)}>Search with a chat app</button>}
         {(err || h.error) && <p role="alert" className="mt-3 text-sm text-flesh">{err || h.error}</p>}

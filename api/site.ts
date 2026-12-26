@@ -2,13 +2,15 @@ import { read, reply, sameSite, tooMany, visitor } from "./_guard.js";
 import { get, HOST, ok } from "./icon.js";
 
 /** Reads one public page of a company's website for Find info: the homepage, robots.txt, or an about, team, contact or careers page. Nothing is stored or logged. */
-const PATH = /^(robots\.txt|(?=[\w./-]*(about|company|contact|career|job|team|join|leader|people|management|who-we-are))[\w./-]{1,120})?$/i;
+const PATH = /^(robots\.txt|(?=[\w./-]*(about|company|contact|career|job|team|join|leader|people|management|officer|executive|staff|who-we-are))[\w./-]{1,120})?$/i;
 
 /** Only what Find info reads: page details, links and text. Scripts, styles and drawings go, which keeps the answer small. */
 export const slim = (html: string) => html
   .replace(/<!--[\s\S]*?-->/g, " ")
   .replace(/<(script|style|svg|noscript|template)\b([^>]*)>[\s\S]*?<\/\1\s*>/gi, (all, tag: string, at: string) => (tag.toLowerCase() === "script" && /ld\+json/i.test(at) ? all : " "))
-  .replace(/<(?!\/?(?:a|meta|title|script)\b)[^>]*>/gi, " ")
+  .replace(/<\/?(?:b|strong|em|i|span|u|sup|small|font|mark)\b[^>]*>/gi, " ")
+  // Where one block ends and the next starts still matters: "Jane Doe" and "Chief Executive" are two lines.
+  .replace(/<(?!\/?(?:a|meta|title|script|nav|footer)\b)[^>]*>/gi, "<p>").replace(/(?:<p>\s*)+/g, "<p>")
   .replace(/\s+/g, " ").slice(0, 150_000);
 
 export async function POST(req: Request): Promise<Response> {

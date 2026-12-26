@@ -1,6 +1,7 @@
 {
   "name": "@potluck/core",
   "version": "0.1.0",
+  "sideEffects": false,
   "private": true,
   "type": "module",
   "main": "./src/index.ts",

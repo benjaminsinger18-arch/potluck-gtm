@@ -7,6 +7,7 @@ export const CONNECT_HOSTS = [
   "http://127.0.0.1:4777", "http://localhost:4777",
   "https://cloudflare-dns.com", "https://boards-api.greenhouse.io", "https://api.lever.co", "https://api.ashbyhq.com",
   "https://api.github.com", "https://hn.algolia.com", "https://query.wikidata.org", "https://www.peeringdb.com", "https://crt.sh",
+  "https://api.gleif.org", "https://rdap.verisign.com", "https://rdap.publicinterestregistry.org", "https://itunes.apple.com", "https://api.fda.gov", "https://clinicaltrials.gov",
   // Find and Market
   "https://photon.komoot.io", "https://nominatim.openstreetmap.org", "https://overpass-api.de", "https://api.openbrewerydb.org", "https://api.fdic.gov",
   "https://api.data.gov", "https://api.usaspending.gov", "https://datahub.usac.org", "https://api.gdeltproject.org", "https://api.datausa.io", "https://api.worldbank.org",

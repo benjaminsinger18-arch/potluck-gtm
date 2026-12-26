@@ -8,7 +8,7 @@ type Ashby = { jobs?: { title: string }[] };
 /** Public job-board APIs (no key). Tries Greenhouse, Lever and Ashby board slugs guessed from the domain. */
 export const jobsSource: Source = {
   id: "jobs",
-  label: "Open roles",
+  label: "Open jobs",
   emoji: "💼",
   blurb: "Finds public job posts on Greenhouse, Lever and Ashby. Hiring = budget + pain.",
   sends: "A guessed company slug (like 'acme') to the public Greenhouse, Lever and Ashby job-board APIs.",

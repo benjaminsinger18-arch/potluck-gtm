@@ -139,6 +139,7 @@ function LocalFind() {
       });
     } catch (e) {
       if (!current()) return;
+      setResult(null);
       setError(e instanceof BlockedError ? "Source is off" : "No answer. Try again");
     } finally {
       if (run.current === ctl) { setBusy(false); run.current = null; }
