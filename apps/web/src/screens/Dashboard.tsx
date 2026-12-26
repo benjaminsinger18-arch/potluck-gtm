@@ -1,11 +1,11 @@
 import { useMemo, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
-import { groupOf, isProspect, outbox, touches, sortByGroup, type ScoredAccount } from "@potluck/core";
+import { groupOf, isProspect, addDays, outbox, touches, sortByGroup, type ScoredAccount } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
-import { cn, today } from "@/lib/utils";
-import { openAccounts, openOnCompanies as openOn } from "@/lib/openOn";
+import { cn, sayDay, today } from "@/lib/utils";
+import { SETTINGS_SECTION, openAccounts, openOnCompanies as openOn } from "@/lib/openOn";
 import { Breakdown } from "@/components/Breakdown";
 import { CoinPot } from "@/components/CoinPot";
 import { sayChange } from "@/components/Fields";
@@ -40,7 +40,7 @@ function Tick({ done }: { done: boolean }) {
 }
 
 export function Dashboard() {
-  const { ws, scored: everyone } = useWs();
+  const { ws, update, scored: everyone } = useWs();
   const prospects = everyone.filter(isProspect), scored = everyone.filter((s) => !isProspect(s));
   const showing = prospects.length ? prospects : scored, list = prospects.length ? "prospects" : "accounts";
   // Same groups as Companies: customers sit in A, B or C by score.
@@ -73,7 +73,12 @@ export function Dashboard() {
   const byId = useMemo(() => new Map(showing.map((s) => [s.account.id, s])), [everyone]); // eslint-disable-line react-hooks/exhaustive-deps
   // Best first, so the best coins land on top. Customers, excluded and the rest aren't up for grabs: no coin.
   const coins = useMemo(() => sortByGroup(showing.filter((s) => ["A", "B", "C"].includes(groupOf(s)))).map((s) => ({ id: s.account.id, metal: ({ A: "gold", B: "silver" } as const)[groupOf(s) as "A" | "B"] ?? ("copper" as const) })), [everyone]); // eslint-disable-line react-hooks/exhaustive-deps
-  const inPot = (counts.get("A") ?? 0) + (counts.get("B") ?? 0);
+  const inPot = (counts.get("A") ?? 0) + (counts.get("B") ?? 0), touched = touches(ws.drafts);
+  // Who is still left: the ones you already wrote to or called don't need a first call.
+  const left = showing.filter((s) => ["A", "B"].includes(groupOf(s)) && !touched.has(s.account.id)).length;
+
+  // Everything lives in this browser. Once there is something to lose, say so, about once a month.
+  const day = today(), risky = (touched.size > 0 || ws.accounts.length >= 25) && (!ws.backedUp || addDays(ws.backedUp, 30) <= day) && (!ws.backupLater || ws.backupLater <= day);
 
   return (
     <div>
@@ -83,7 +88,7 @@ export function Dashboard() {
         <div className="grid items-center gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div className="pb-4 lg:pb-8">
             <p className="max-w-[14ch] font-display text-5xl leading-[0.98] font-extrabold tracking-[-0.03em] text-balance md:text-6xl">
-              {coins.length && !inPot ? "No one worth a call yet." : coins.length ? <>{inPot.toLocaleString()} {inPot === 1 ? "company" : "companies"} worth a call.</> : "Your pot is empty."}
+              {coins.length && !inPot ? "No one worth a call yet." : coins.length && !left ? "You reached everyone." : coins.length ? <>{left.toLocaleString()} {left === 1 ? "company" : "companies"} worth a call.</> : "Your pot is empty."}
             </p>
             {coins.length ? (
               <ul className="mt-6 max-w-sm" aria-label="Groups in the pot">
@@ -111,10 +116,19 @@ export function Dashboard() {
       </section>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <Panel flush title={list === "prospects" ? "Top prospects" : "Top companies"} to={ws.accounts.length ? () => openAccounts("all", undefined, list) : undefined}>
-          {top.length ? <CompanyTable rows={top} icons={!!ws.icons} touched={touches(ws.drafts)} onOpen={(id) => openAccounts("all", id, list)} />
+          {top.length ? <CompanyTable rows={top} icons={!!ws.icons} touched={touched} onOpen={(id) => openAccounts("all", id, list)} />
             : <div className="flex flex-col items-center gap-3 px-4 py-12 text-sm text-mute">None yet.{!ws.accounts.length && <ShimmerButton variant="ghost" onClick={() => openOn("potluck:import")}>Add companies</ShimmerButton>}</div>}
         </Panel>
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-1">
+          {risky && (
+            <Panel title="Back up your work">
+              <p className="text-sm text-mute">It's saved only in this browser. {ws.backedUp ? `Last backup ${sayDay(ws.backedUp)}.` : "Clearing the browser would erase it."}</p>
+              <div className="mt-3 flex items-center gap-2">
+                <ShimmerButton size="sm" onClick={() => { sessionStorage.setItem(SETTINGS_SECTION, "data"); go("settings"); }}>Back up</ShimmerButton>
+                <button type="button" className="tap px-2 py-1 text-sm font-medium text-mute hover:text-fg" onClick={() => update((w) => ({ ...w, backupLater: addDays(day, 7) }))}>Later</button>
+              </div>
+            </Panel>
+          )}
           {done < steps.length && (
             <Panel title={<>Setup <span className="font-normal text-mute tabular-nums">{done}/{steps.length}</span></>}>
               <ul className="-mx-2 -my-1">

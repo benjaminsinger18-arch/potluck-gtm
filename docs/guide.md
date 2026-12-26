@@ -107,6 +107,7 @@ The first screen asks you to set a password. It creates an encrypted vault in th
   - Clearing the browser's data deletes your companies too. A backup is the only way to get those back.
 - **Without a reset email, the password can't be recovered.** Write it down.
 - **Auto-lock:** the vault locks itself after a set number of idle minutes (Settings → Privacy). Press **Lock** in the top bar to lock it now.
+- **Backup reminder:** your work is saved only in this browser. Once you have contacted someone or have 25 companies, the Dashboard reminds you to download a backup, and again 30 days after the last one. **Later** hides it for a week.
 - **Start over:** on the lock screen, "Forgot it?", type `delete`, then **Delete everything** deletes the vault from this browser. Nothing can bring it back.
 - **One tab at a time:** opening the vault in a new tab closes it in the old one ("Open in another tab"). **Use here** takes it back after your password.
 - **Saving:** every change is encrypted and saved within a moment, and again when you close or hide the tab. There is no save button.

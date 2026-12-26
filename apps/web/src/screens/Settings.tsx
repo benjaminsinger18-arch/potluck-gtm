@@ -17,7 +17,7 @@ import * as vault from "@/lib/vault";
 import { clearReset, resetHint, setReset } from "@/lib/vault";
 import type { Workspace } from "@/lib/workspace";
 import { parseBackup } from "@/lib/backup";
-import { download, today, cn } from "@/lib/utils";
+import { download, sayDay, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
 import { SETTINGS_SECTION } from "@/lib/openOn";
 import { Chip, ConfirmButton, HelperCommand, InfoLink, Input, KeyInput, Modal, SectionTitle, Select, Switch, Textarea, onRadioKeys, radioTabIndex } from "@/components/ui";
@@ -413,7 +413,7 @@ function DataSection() {
 
   const exportNow = async () => {
     setBusy("export");
-    try { const v = await exportVault(pass, ws); download(`potluck-backup-${today()}.potluck.json`, JSON.stringify(v), "application/json"); toast("Backup downloaded"); }
+    try { const v = await exportVault(pass, ws); download(`potluck-backup-${today()}.potluck.json`, JSON.stringify(v), "application/json"); update((w) => ({ ...w, backedUp: today() })); toast("Backup downloaded"); }
     catch (e) { toast((e as Error).message || "Export failed", "err"); }
     finally { setBusy(""); }
   };
@@ -421,7 +421,7 @@ function DataSection() {
   return (
     <div className="space-y-8">
       <Panel title="Backup" doc="settings" icon={<HardDrive size={18} className="text-rind" />}>
-        <Row stack title="Backup password">
+        <Row stack title="Backup password" hint={ws.backedUp ? `Last backup ${sayDay(ws.backedUp)}` : "Never backed up"}>
           <Input type="password" autoComplete="new-password" aria-label="Backup password" value={pass} onChange={(e) => setPass(e.target.value)} />
         </Row>
         <div className="flex flex-wrap gap-2 py-4">
@@ -438,7 +438,7 @@ function DataSection() {
             try {
               const ws = parseBackup(await importVault<unknown>(pass, JSON.parse(await f.text()) as Vault));
               if (!ws) throw new Error("bad shape");
-              update(() => ws); note(`Restored backup ${f.name}`, "decision"); toast("Backup restored");
+              update(() => ({ ...ws, backedUp: today() })); note(`Restored backup ${f.name}`, "decision"); toast("Backup restored");
             }
             catch (e) { toast((e as Error)?.name === "OperationError" ? "Wrong password, or a damaged file" : "That's not a Potluck backup", "err"); }
             finally { setBusy(""); e.target.value = ""; }
@@ -503,13 +503,14 @@ const NAV = [
 type SectionId = (typeof NAV)[number]["id"];
 
 function initialSection(): SectionId {
+  // Only read here: React can start a first render and throw it away. It is cleared once the screen is up.
   const want = sessionStorage.getItem(SETTINGS_SECTION);
-  if (want) sessionStorage.removeItem(SETTINGS_SECTION);
   return NAV.find((n) => n.id === want)?.id ?? "profile";
 }
 
 export function SettingsScreen() {
   const [sec, setSec] = useState<SectionId>(initialSection);
+  useEffect(() => sessionStorage.removeItem(SETTINGS_SECTION), []);
   const View = NAV.find((n) => n.id === sec)!.view;
   return (
     <div>

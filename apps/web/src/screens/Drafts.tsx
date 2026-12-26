@@ -7,7 +7,7 @@ import { useWs } from "@/lib/store";
 import { runPrompt, previewPrompt, splitSubject } from "@/lib/ai";
 import { download, sayDay, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
-import { CHANNEL_ICON, keyOf, takeOpen, templatesFor } from "@/lib/draft";
+import { CHANNEL_ICON, clearOpen, keyOf, takeOpen, templatesFor } from "@/lib/draft";
 import { AskAi, copyText } from "@/components/AskAi";
 import { Card, Chip, Empty, Modal, SectionTitle, Switch, Textarea, TierBadge } from "@/components/ui";
 import { TemplateBox } from "@/components/TemplateBox";
@@ -166,6 +166,7 @@ const TAB_KEY = "potluck:draft-channel";
 export function Drafts() {
   const { ws, scored, update, note } = useWs();
   const [first] = useState(takeOpen);
+  useEffect(clearOpen, []);
   const [channel, setChannelState] = useState<OutreachChannel>(() => { const c = first.channel ?? sessionStorage.getItem(TAB_KEY); return CHANNELS.find((x) => x.id === c)?.id ?? "email"; });
   const setChannel = (c: string) => { setChannelState(c as OutreachChannel); setSel(null); setTab((t) => (t === "sent" ? "drafts" : t)); try { sessionStorage.setItem(TAB_KEY, c); } catch { /* storage off */ } };
   const [tab, setTab] = useState(first.sent ? "sent" : "drafts");
