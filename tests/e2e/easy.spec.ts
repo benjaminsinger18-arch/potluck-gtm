@@ -128,3 +128,32 @@ test("changes: Draft writes about the change, Clear sticks, and the keyboard fol
   await expect(page.locator("main h1")).toHaveText("Ranking");
   await expect(page.locator("main")).toBeFocused();
 });
+
+test("setup can be skipped, and Reset on Ranking can be undone after leaving the page", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
+  await page.getByLabel("Repeat password").fill(TEST_PASSPHRASE);
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: "Skip setup" }).click();
+  await page.getByRole("button", { name: "Close tour" }).click();
+  await expect(page.getByText("Your pot is empty.")).toBeVisible();
+  await page.goto("/#/accounts");
+  await page.getByRole("button", { name: /^Add( companies)?$/ }).first().click();
+  await page.getByLabel("CSV text").fill("name,domain,employees\nQuiet Shop,quiet.example,2");
+  await page.getByRole("dialog").getByRole("button", { name: /^Add 1/ }).click();
+
+  await page.goto("/#/scoring");
+  const names = page.getByRole("switch");
+  await expect(page.getByText("How they score")).toBeVisible();
+  const count = await names.count();
+  await page.getByRole("button", { name: "Add rule" }).click();
+  await expect(names).toHaveCount(count + 1);
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(names).toHaveCount(count);
+  await page.goto("/#/dashboard");
+  await expect(page.locator("main h1")).toHaveText("Dashboard");
+  await page.goto("/#/scoring");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(names).toHaveCount(count + 1);
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+});

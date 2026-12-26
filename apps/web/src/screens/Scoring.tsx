@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, RotateCcw, Download, ArrowLeftRight, ChevronDown } from "lucide-react";
+import { Plus, Trash2, RotateCcw, Undo2, Download, ArrowLeftRight, ChevronDown } from "lucide-react";
 import { autoCuts, describeRule, getField, getPack, groupOf, round2, ruleMatches, scoreAll, validateConfig, MAX_POINTS, type Op, type Rule, type ScoringConfig } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
+import { session } from "@/lib/session";
 import { download, today, cn } from "@/lib/utils";
 import { Card, Chip, Empty, Input, Modal, SectionTitle, Select, Switch, Textarea, TierBadge } from "@/components/ui";
 import { LookUp } from "@/components/LookUp";
@@ -59,6 +60,10 @@ export function Scoring() {
   const committedA = useMemo(() => new Set(scoreAll(ws.accounts, ws.config, opts).filter((s) => s.tier === "A").map((s) => s.account.id)), [ws.accounts, ws.config, ws.customers, ws.excludes]); // eslint-disable-line react-hooks/exhaustive-deps
   const fieldsFound = (f: string) => f === "name" || f === "domain" || ws.accounts.some((a) => getField(a, f) !== undefined || a.lists?.[f] !== undefined);
 
+  // New rules all at once (AI, Reset) can be undone, also after leaving the screen.
+  const [before, setBefore] = useState(session.rulesBefore);
+  const replace = (c: ScoringConfig, undo: ScoringConfig | null) => { session.rulesBefore = undo; setBefore(undo); setDraft(c); commit(c); setEditing(null); };
+
   const commit = (c: ScoringConfig = draft) => {
     const newA = scoreAll(ws.accounts, c, opts).filter((s) => s.tier === "A" && !committedA.has(s.account.id));
     setConfig(c);
@@ -113,12 +118,13 @@ export function Scoring() {
   return (
     <div>
       <SectionTitle title="Ranking" doc="ranking"
-        right={<div className="flex gap-2">
+        right={<div className="flex flex-wrap gap-2">
+          {before && <ShimmerButton size="sm" variant="ghost" onClick={() => { replace(before, null); toast("Undone", "info"); }}><Undo2 size={14} /> Undo</ShimmerButton>}
           <ShimmerButton size="sm" variant="ghost" onClick={() => { setIoText(JSON.stringify(draft, null, 2)); setIoOpen(true); }}><ArrowLeftRight size={14} /> Import / export</ShimmerButton>
-          <ShimmerButton size="sm" variant="ghost" onClick={() => { const c = structuredClone(getPack(ws.packId).scoring); setDraft(c); commit(c); toast("Reset", "info"); }}><RotateCcw size={14} /> Reset</ShimmerButton>
+          <ShimmerButton size="sm" variant="ghost" title="Back to the usual rules for your field" onClick={() => { replace(structuredClone(getPack(ws.packId).scoring), draft); toast("Back to the usual rules for your field", "info"); }}><RotateCcw size={14} /> Reset</ShimmerButton>
         </div>} />
 
-      <AiRules config={draft} onRules={(c) => { setDraft(c); commit(c); setEditing(null); }} />
+      <AiRules config={draft} onRules={(c) => replace(c, draft)} />
 
       {/* Live tier counts. The small number is the change since you opened this screen. */}
       <div className="top-3 z-20 mb-4 sm:sticky grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -440,7 +440,7 @@ function DataSection() {
               if (!ws) throw new Error("bad shape");
               update(() => ws); note(`Restored backup ${f.name}`, "decision"); toast("Backup restored");
             }
-            catch { toast("Wrong password or not a Potluck backup", "err"); }
+            catch (e) { toast((e as Error)?.name === "OperationError" ? "Wrong password, or a damaged file" : "That's not a Potluck backup", "err"); }
             finally { setBusy(""); e.target.value = ""; }
           }} />
         </div>

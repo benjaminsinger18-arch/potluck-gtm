@@ -82,7 +82,7 @@ export function Dashboard() {
         <div className="grid items-center gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div className="pb-4 lg:pb-8">
             <p className="max-w-[14ch] font-display text-5xl leading-[0.98] font-extrabold tracking-[-0.03em] text-balance md:text-6xl">
-              {coins.length ? <>{inPot.toLocaleString()} {inPot === 1 ? "company" : "companies"} worth a call.</> : "Your pot is empty."}
+              {coins.length && !inPot ? "No one worth a call yet." : coins.length ? <>{inPot.toLocaleString()} {inPot === 1 ? "company" : "companies"} worth a call.</> : "Your pot is empty."}
             </p>
             {coins.length ? (
               <ul className="mt-6 max-w-sm" aria-label="Groups in the pot">

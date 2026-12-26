@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, Undo2, Wand2 } from "lucide-react";
+import { RefreshCw, Wand2 } from "lucide-react";
 import { asPlainPrompt, readJson, rulesPrompt } from "@potluck/ai";
 import { getPack, readRules, ruleFields, scoreAll, shield, unshield, withRules, type ScoringConfig } from "@potluck/core";
 import { runPrompt } from "@/lib/ai";
@@ -20,7 +20,6 @@ export function AiRules({ config, onRules }: { config: ScoringConfig; onRules: (
   const [sent, setSent] = useState<Record<string, string> | null>(null); // hidden values in the prompt that went out
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [before, setBefore] = useState<ScoringConfig | null>(null);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 
@@ -45,7 +44,7 @@ export function AiRules({ config, onRules }: { config: ScoringConfig; onRules: (
   const use = (text: string) => {
     const rules = readRules(readJson(text), fields, config.rules);
     if (!rules) return false;
-    setBefore(config); setErr(""); setAnswer(""); setSent(null);
+    setErr(""); setAnswer(""); setSent(null);
     onRules(withRules(config, rules, ws.accounts));
     note(`AI wrote ${rules.length} ranking rules${want.trim() ? `: ${want.trim().slice(0, 80)}` : ""}`, "decision");
     toast(`${rules.length} rules`);
@@ -71,7 +70,6 @@ export function AiRules({ config, onRules }: { config: ScoringConfig; onRules: (
     <Card className="mb-6 space-y-3">
       <div className="flex min-h-9 items-center justify-between gap-3">
         <h2 className="font-display font-bold">Make rules with AI</h2>
-        {before && <ShimmerButton size="sm" variant="ghost" onClick={() => { onRules(before); setBefore(null); toast("Undone", "info"); }}><Undo2 size={14} /> Undo</ShimmerButton>}
       </div>
       <Textarea value={want} onChange={(e) => setWant(e.target.value)} disabled={busy} aria-label="What makes a good customer" placeholder="What makes a good customer?" className="min-h-16" />
       {ready && <ShimmerButton onClick={() => void make()} disabled={busy}>{busy ? <RefreshCw size={16} className="animate-spin" /> : <Wand2 size={16} />} {busy ? "Writing" : "Make rules"}</ShimmerButton>}
