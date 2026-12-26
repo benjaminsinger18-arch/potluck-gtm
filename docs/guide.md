@@ -121,9 +121,9 @@ The setup wizard runs after you create a vault. You can run it again from the co
 
 ![Setup: pick your field](img/setup.png)
 
-1. **Field:** pick a pack. Packs come in two groups:
-   - *Who are you?*: Startup or B2B company, Engineering or dev tools, College club or student org, Small or local business, Government or public-sector team, Nonprofit raising support.
-   - *Industry you sell to*: Telecom/ISPs/data centers, Manufacturing, Healthcare providers, Life sciences, Banks/credit unions/insurers, Construction and real estate, Logistics, Retail and e-commerce, Education, Energy and utilities, Professional services, Hospitality, Nonprofits.
+1. **Field:** pick a pack. Pick just one, from either group:
+   - *What you are*: Startup or B2B company, Engineering or dev tools, College club or student org, Small or local business, Government or public-sector team, Nonprofit raising support.
+   - *Or who you sell to*: Telecom/ISPs/data centers, Manufacturing, Healthcare providers, Life sciences, Banks/credit unions/insurers, Construction and real estate, Logistics, Retail and e-commerce, Education, Energy and utilities, Professional services, Hospitality, Nonprofits.
 2. **Product:** your company, your product, and **What it does**. These fill the drafts. Drafts say "{product} {what it does}.", so write it as a verb phrase that finishes that sentence, for example "closes month-end in 3 days, not 10".
 3. **Buyer:** the role you reach out to and the trigger that makes them ready.
 4. **AI:** pick an AI provider, or none. **Free key** ones need no card. Paste the key in Settings → AI, where you can also change this any time.
