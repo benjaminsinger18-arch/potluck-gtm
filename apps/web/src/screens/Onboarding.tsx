@@ -110,7 +110,8 @@ export function Onboarding() {
   const body: Record<(typeof STEPS)[number]["id"], ReactNode> = {
     pack: (
       <div className="space-y-6">
-        {([["you", "You are"], ["sell", "You sell to"]] as const).map(([g, title]) => {
+        <p>Pick the one that fits best. It sets your ranking rules and examples.</p>
+        {([["you", "What you are"], ["sell", "Or who you sell to"]] as const).map(([g, title]) => {
           const packs = PACKS.filter((p) => (p.group ?? "you") === g);
           if (!packs.length) return null;
           return (
@@ -216,7 +217,7 @@ export function Onboarding() {
         </AnimatePresence>
       </div>
 
-      <div className={cn("mt-8 flex items-center justify-between gap-3 border-t border-line pt-5", step === 0 && planning && "hidden")}>
+      <div className={cn("sticky bottom-0 z-20 -mx-4 mt-8 flex items-center justify-between gap-3 border-t border-line bg-ink px-4 py-3 md:mx-0 md:px-0", step === 0 && planning && "hidden")}>
         {step > 0
           ? <button type="button" onClick={() => jump(step - 1)} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-mute hover:text-zinc-100"><ArrowLeft size={16} /> Back</button>
           : <span />}

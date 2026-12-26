@@ -265,12 +265,12 @@ function SourcesSection() {
     update((w) => ({ ...w, sources: on ? [...new Set([...w.sources, id])] : w.sources.filter((s) => s !== id) }));
     note(`Data source ${SOURCES.find((s) => s.id === id)?.label} turned ${on ? "on" : "off"}`, "decision");
   };
-  const ids = SOURCES.map((s) => s.id), allOn = ids.every((id) => ws.sources.includes(id)) && FINDERS.every((d) => ws.finders.includes(d.id));
-  const onCount = ids.filter((id) => ws.sources.includes(id)).length + FINDERS.filter((d) => ws.finders.includes(d.id)).length;
-  const all = (on: boolean) => { update((w) => ({ ...w, sources: on ? ids : [], finders: on ? FINDERS.map((d) => d.id) : [] })); note(`All data sources turned ${on ? "on" : "off"}`, "decision"); toast(on ? "All on" : "All off", on ? "ok" : "info"); };
+  const ids = SOURCES.map((s) => s.id), total = ids.length + FINDERS.length + (CAN_APOLLO ? 1 : 0);
+  const onCount = ids.filter((id) => ws.sources.includes(id)).length + FINDERS.filter((d) => ws.finders.includes(d.id)).length + (CAN_APOLLO && ws.icons ? 1 : 0), allOn = onCount === total;
+  const all = (on: boolean) => { update((w) => ({ ...w, sources: on ? ids : [], finders: on ? FINDERS.map((d) => d.id) : [], ...(CAN_APOLLO ? { icons: on } : {}) })); note(`All data sources turned ${on ? "on" : "off"}`, "decision"); toast(on ? "All on" : "All off", on ? "ok" : "info"); };
   return (
     <Panel title="Data sources" doc="sources" icon={<Database size={18} className="text-rind" />}
-      right={<span className="flex items-center gap-3"><span className="text-xs text-mute tabular-nums">{onCount} of {ids.length + FINDERS.length} on</span>
+      right={<span className="flex items-center gap-3"><span className="text-xs text-mute tabular-nums">{onCount} of {total} on</span>
         <ShimmerButton size="sm" variant="ghost" onClick={() => all(!allOn)}>{allOn ? "Turn all off" : "Turn all on"}</ShimmerButton></span>}>
       <Row title={<span className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", bridge ? "bg-rind" : bridge === null ? "bg-zinc-500 animate-pulse" : "bg-zinc-500")} />Helper app</span>}
         hint={bridge ? "Connected" : bridge === null ? "Checking" : "Not running"}>

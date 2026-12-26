@@ -36,6 +36,8 @@ test("a playbook skips setup and fills the app, and your style shows up in it", 
   await page.getByRole("button", { name: "Data sources" }).click();
   await page.getByRole("button", { name: "Turn all on" }).click();
   await expect(page.getByText(/^(\d+) of \1 on$/)).toBeVisible();
+  const switches = page.getByRole("switch");
+  for (const s of await switches.all()) await expect(s).toBeChecked(); // company icons too
   await page.getByRole("button", { name: "Turn all off" }).click();
   await expect(page.getByText(/^0 of \d+ on$/)).toBeVisible();
 

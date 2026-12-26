@@ -157,3 +157,18 @@ test("setup can be skipped, and Reset on Ranking can be undone after leaving the
   await expect(names).toHaveCount(count + 1);
   await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
 });
+
+test("setup: Next and Skip are on screen from the start, on a laptop and a phone", async ({ page }) => {
+  for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 780 }]) {
+    await page.setViewportSize(size);
+    if (size.width === 1280) {
+      await page.goto("/");
+      await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
+      await page.getByLabel("Repeat password").fill(TEST_PASSPHRASE);
+      await page.getByRole("button", { name: "Create" }).click();
+    }
+    await expect(page.getByRole("button", { name: /^Next/ })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Skip setup" })).toBeInViewport({ ratio: 1 });
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/setup-${size.width}.png` });
+  }
+});
