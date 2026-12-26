@@ -159,6 +159,15 @@ export function sequenceFor(s: ScoredAccount, steps: Template[], p: SenderProfil
   return steps.slice(0, 5).map((t, i) => draftFor(s, [t], p, i + 1, context, channel));
 }
 
+/** The standard sequence opens with its own first email ("s1"). In the app the first email has its own templates, so only the rest are follow-ups. */
+export const followUpsOf = (sequence: Template[]): Template[] => sequence.filter((t) => t.id !== "s1").slice(0, 4);
+
+/** Your first email, then the follow-ups. A follow-up whose subject starts with "Re:" replies to the first one. */
+export function emailsFor(s: ScoredAccount, first: Template[], sequence: Template[], p: SenderProfile, context: Record<string, string> = {}): Draft[] {
+  const one = draftFor(s, first, p, 1, context);
+  return [one, ...followUpsOf(sequence).map((t, i) => { const d = draftFor(s, [t], p, i + 2, context); return one.subject && /^re:/i.test(d.subject) ? { ...d, subject: `Re: ${one.subject}` } : d; })];
+}
+
 /** Next batch: tiers A then B, not yet drafted, one per root domain, capped. */
 export function nextBatch(scored: ScoredAccount[], drafted: Set<string>, cap = 25, tiers: string[] = ["A", "B"]): ScoredAccount[] {
   const seen = new Set<string>();

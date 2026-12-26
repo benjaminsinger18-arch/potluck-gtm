@@ -62,12 +62,12 @@ export function CommandPalette({ items }: { items: CommandItem[] }) {
                   else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); }
                   else if (e.key === "Tab") e.preventDefault();
                 }}
-                className="w-full bg-transparent text-base outline-none placeholder:text-zinc-500" />
+                className="w-full bg-transparent text-base outline-none placeholder:text-mute" />
             </div>
             <div ref={listRef} id="cmd-list" role="listbox" className="max-h-[50vh] overflow-y-auto p-1.5">
               {sections.map((s) => (
                 <div key={s} role="group" aria-label={s} className="mb-1">
-                  <div className="px-3 pt-2 pb-1 text-xs font-medium text-zinc-500">{s}</div>
+                  <div className="px-3 pt-2 pb-1 text-xs font-medium text-mute">{s}</div>
                   {list.filter((x) => x.section === s).map((x) => {
                     const idx = list.indexOf(x);
                     const on = idx === cur;

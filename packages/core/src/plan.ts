@@ -111,6 +111,29 @@ export function rulesFromSize(size: string): { label: string; field: string; op:
   return out;
 }
 
+const FIELD_WORDS: [string, RegExp][] = [
+  ["financial-services", /\b(banks?|banking|credit unions?|lend(?:ers?|ing)|loans?|mortgages?|insur(?:ers?|ance)|fdic|ncua)\b/g],
+  ["infra-network", /\b(isps?|telecoms?|telcos?|carriers?|data cent(?:er|re)s?|fib(?:er|re)|broadband|transceivers?|network operators?)\b/g],
+  ["healthcare", /\b(hospitals?|clinics?|health ?care|physicians?|dent(?:al|ists?)|patients?|nursing homes?|medical practices?)\b/g],
+  ["life-sciences", /\b(biotechs?|pharma\w*|clinical trials?|life sciences?|labs?|medical devices?)\b/g],
+  ["manufacturing", /\b(manufactur\w+|factor(?:y|ies)|machine shops?|plant managers?|industrial)\b/g],
+  ["construction", /\b(construction|contractors?|builders?|real estate|property managers?|developers of property)\b/g],
+  ["logistics", /\b(logistics|freight|trucking|warehouses?|shippers?|fleets?)\b/g],
+  ["retail-ecommerce", /\b(retail\w*|e-?commerce|shopify|online (?:stores?|shops?)|merchants?)\b/g],
+  ["education", /\b(schools?|universit(?:y|ies)|colleges?|districts?|k-?12|students?)\b/g],
+  ["energy", /\b(energy|utilit(?:y|ies)|solar|electric co-?ops?|wind farms?)\b/g],
+  ["professional-services", /\b(agenc(?:y|ies)|law firms?|accounting firms?|consultanc(?:y|ies)|cpa firms?)\b/g],
+  ["hospitality", /\b(hotels?|restaurants?|hospitality|resorts?|bars|cafes?)\b/g],
+  ["nonprofits", /\b(non-?profits?|charit(?:y|ies)|foundations?|501\(c\))/g],
+];
+/** The field a playbook sells to, from who it says to find and who buys. Null unless one is clearly ahead. */
+export function fieldOf(p: Plan): string | null {
+  const who = p.who.join("\n").toLowerCase(), rest = [p.icp.buyer, p.icp.size, p.icp.pain, p.icp.triggers].filter(Boolean).join("\n").toLowerCase();
+  const hits = (re: RegExp, t: string) => t.match(re)?.length ?? 0;
+  const [a, b] = FIELD_WORDS.map(([id, re]) => ({ id, n: 3 * hits(re, who) + hits(re, rest) })).sort((x, y) => y.n - x.n);
+  return a!.n >= 2 && a!.n > b!.n * 1.5 ? a!.id : null;
+}
+
 export type PlanPart = "product" | "buyer" | "who" | "rank" | "email" | "linkedin" | "call" | "follow" | "avoid" | "todo";
 /** The parts that hold something, in the order you'd read them. */
 export function planParts(p: Plan): PlanPart[] {

@@ -19,7 +19,7 @@ export async function POST(req: Request): Promise<Response> {
   if (!HOST.test(d) || !ok(new URL(`https://${d}/`)) || !PATH.test(path) || path.includes("..")) return reply({ error: "Bad request" }, 400);
   if (tooMany(`site ${visitor(req)}`, 3000, 3600_000)) return reply({ error: "Too many lookups. Wait an hour." }, 429);
   const end = Date.now() + 9000;
-  for (const host of d.startsWith("www.") ? [d] : [d, `www.${d}`]) {
+  for (const host of [d, d.startsWith("www.") ? d.slice(4) : `www.${d}`]) {
     const r = await get(new URL(`https://${host}/${path}`), 1_500_000, true, end);
     if (!r) continue;
     const text = r.body.toString("utf8");

@@ -78,14 +78,13 @@ export function iconLinks(html: string, base: URL): URL[] {
 
 export async function findIcon(domain: string): Promise<string | null> {
   const end = Date.now() + 9000;
-  for (const host of [domain, `www.${domain}`]) {
+  for (const host of [domain, domain.startsWith("www.") ? domain.slice(4) : `www.${domain}`]) {
     const page = await get(new URL(`https://${host}/`), 400_000, true, end);
     const links = page ? iconLinks(page.body.toString("utf8"), page.url).slice(0, 3) : [];
     for (const u of [...links, new URL("/favicon.ico", page?.url ?? `https://${host}/`), new URL("/apple-touch-icon.png", page?.url ?? `https://${host}/`)]) {
       const r = await get(u, 300_000, false, end), type = r && r.body.length > 60 ? imageType(r.body) : null;
       if (r && type) return `data:${type};base64,${r.body.toString("base64")}`;
     }
-    if (page) return null;
   }
   return null;
 }

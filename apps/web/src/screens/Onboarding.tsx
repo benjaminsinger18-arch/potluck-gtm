@@ -1,13 +1,13 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, FileText } from "lucide-react";
-import { PACKS, getPack } from "@potluck/core";
+import { PACKS, fieldOf, getPack } from "@potluck/core";
 import { PRESETS } from "@potluck/ai";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { cn, today } from "@/lib/utils";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
-import { Field, InfoLink, Input, Switch, Textarea, onRadioKeys, radioTabIndex } from "@/components/ui";
+import { Field, InfoLink, Input, Select, Switch, Textarea, onRadioKeys, radioTabIndex } from "@/components/ui";
 import { hintsFor } from "@/lib/hints";
 import { PlanBox } from "@/components/PlanBox";
 
@@ -67,6 +67,8 @@ export function Onboarding() {
   const [step, setStep] = useState(savedStep);
   const [dir, setDir] = useState(1);
   const [planning, setPlanning] = useState(false);
+  /** Set once the person picks a field, so a playbook never overrides it. */
+  const chose = useRef(false);
   const planTop = useRef<HTMLDivElement>(null);
   useEffect(() => { if (planning) planTop.current?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" }); }, [planning, reduce]);
   const top = useRef<HTMLDivElement>(null);
@@ -116,7 +118,7 @@ export function Onboarding() {
               <h2 className="mb-2 text-sm font-medium text-mute">{title}</h2>
               <div role="radiogroup" aria-label={title} onKeyDown={onRadioKeys} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {packs.map((p, i) => (
-                  <Pick key={p.id} on={ws.packId === p.id} onClick={() => pickPack(p.id)} tabIndex={radioTabIndex(ws.packId === p.id, i, packs.some((x) => x.id === ws.packId))}>
+                  <Pick key={p.id} on={ws.packId === p.id} onClick={() => { chose.current = true; pickPack(p.id); }} tabIndex={radioTabIndex(ws.packId === p.id, i, packs.some((x) => x.id === ws.packId))}>
                     <span className="font-display font-bold">{p.name}</span>
                   </Pick>
                 ))}
@@ -183,7 +185,7 @@ export function Onboarding() {
       <ol className="mb-8 flex gap-1.5" aria-label="Setup steps">
         {STEPS.map((x, i) => (
           <li key={x.id} className="flex-1">
-            <button type="button" onClick={() => jump(i)} aria-current={i === step ? "step" : undefined} className="group w-full text-left">
+            <button type="button" onClick={() => jump(i)} aria-current={i === step ? "step" : undefined} className="tap group w-full text-left">
               <span className="block h-1 overflow-hidden rounded-full bg-ink-3">
                 <motion.span className="block h-full bg-rind" initial={false} animate={{ width: i <= step ? "100%" : "0%" }} transition={{ type: "spring", stiffness: 220, damping: 30 }} />
               </span>
@@ -200,8 +202,16 @@ export function Onboarding() {
       <div className="min-h-[260px]">
         <AnimatePresence mode="wait" custom={dir} initial={false}>
           <motion.div key={s.id} initial={{ opacity: 0, x: dir * 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -24 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}>
-            {body[s.id]}
-            {step === 0 && planning && <div ref={planTop} className="mt-6 scroll-mt-20"><PlanBox start="have" onUsed={planned} /></div>}
+            {step === 0 && planning ? (
+              <div ref={planTop} className="scroll-mt-20">
+                <Field label="You sell to" className="mb-5 max-w-sm">{(id) => (
+                  <Select id={id} value={ws.packId} onChange={(e) => { chose.current = true; pickPack(e.target.value); }}>
+                    {([["sell", "Industries"], ["you", "You are"]] as const).map(([g, title]) => <optgroup key={g} label={title}>{PACKS.filter((p) => (p.group ?? "you") === g).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}
+                  </Select>
+                )}</Field>
+                <PlanBox start="have" onUsed={planned} onRead={(p) => { const id = fieldOf(p); if (id && !chose.current && ws.packId === PACKS[0]!.id) pickPack(id); }} />
+              </div>
+            ) : body[s.id]}
           </motion.div>
         </AnimatePresence>
       </div>

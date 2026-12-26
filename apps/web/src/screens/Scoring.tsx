@@ -118,11 +118,10 @@ export function Scoring() {
           <ShimmerButton size="sm" variant="ghost" onClick={() => { const c = structuredClone(getPack(ws.packId).scoring); setDraft(c); commit(c); toast("Reset", "info"); }}><RotateCcw size={14} /> Reset</ShimmerButton>
         </div>} />
 
-      <LookUp />
       <AiRules config={draft} onRules={(c) => { setDraft(c); commit(c); setEditing(null); }} />
 
       {/* Live tier counts. The small number is the change since you opened this screen. */}
-      <div className="sticky top-3 z-20 mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="top-3 z-20 mb-4 sm:sticky grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(["A", "B", "C", "other"] as const).map((t) => {
           const n = tally(preview, t), d = n - tally(baseline, t);
           return (
@@ -255,6 +254,8 @@ export function Scoring() {
           </Card>
         </div>
       </div>
+
+      <div className="mt-6"><LookUp /></div>
 
       <Modal open={ioOpen} onClose={() => setIoOpen(false)} title="Import / export" wide>
         <Textarea value={ioText} onChange={(e) => setIoText(e.target.value)} className="min-h-72 font-mono text-xs" aria-label="Ranking rules JSON" spellCheck={false} />

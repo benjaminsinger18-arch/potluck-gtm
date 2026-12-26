@@ -202,7 +202,7 @@ Groq's free plan allows about 100 requests a day per model. One search uses abou
 
 ### Networks
 
-Every US network and data center on [PeeringDB](https://www.peeringdb.com), best first: ISPs, carriers, cloud, enterprises, universities, data centers and government.
+Shows when you sell to networks (the *Telecom, ISPs & data centers* pack). Every US network and data center on [PeeringDB](https://www.peeringdb.com), best first: ISPs, carriers, cloud, enterprises, universities, data centers and government.
 
 - **Narrow it down** by name, city, ASN, state, type or group. **New ports** means exchange ports added in about the last six months. **100G** and **400G** go by the fastest exchange port.
 - **Companies you already have** never show up, and neither do your customers. They are matched by website or exact name, on your device.
@@ -216,7 +216,7 @@ One row is one owner, even with several networks. PeeringDB is filled in by the 
 
 ### Resellers
 
-Everyone who sold a product to US schools through the federal E-Rate program, from [USAC open data](https://opendata.usac.org): how many schools buy from them, how much they sold, the contact they registered, and where they sell. For transceivers it also counts how many of their buyers accept third-party ones. Choose another product, such as switches or cabling, at the top. A website is shown only when the contact's address clearly belongs to the company.
+Shows with the same pack. Everyone who sold a product to US schools through the federal E-Rate program, from [USAC open data](https://opendata.usac.org): how many schools buy from them, how much they sold, the contact they registered, and where they sell. For transceivers it also counts how many of their buyers accept third-party ones. Choose another product, such as switches or cabling, at the top. A website is shown only when the contact's address clearly belongs to the company.
 
 ### Local businesses
 
@@ -253,7 +253,7 @@ Companies you want to win: everything you save from [Find](#find), plus lists yo
 
 The four carts are your groups: **Gold** (A), **Silver** (B), **Copper** (C) and **Unsorted** (the rest). Press a cart to see only that group. Press it again, or **Show all**, to go back.
 
-Won one? Open it and press **Customer**. It moves to Companies and gets no more drafts. A company on your customer list is never shown as a prospect.
+Won one? Open it and press **Mark as customer**. It moves to Companies and gets no more drafts. A company on your customer list is never shown as a prospect.
 
 ## Companies
 

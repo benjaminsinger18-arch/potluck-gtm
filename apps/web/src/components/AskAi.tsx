@@ -52,7 +52,7 @@ export function AskAi({ value, onChange, label, placeholder, button, pack, ctx =
           </li>
           <li><Label>2. Paste the answer</Label><Textarea value={pasted} onChange={(e) => setPasted(e.target.value)} aria-label="Answer" /></li>
         </ol>
-        <div className="mt-4 flex justify-end"><ShimmerButton onClick={() => { onAnswer(unshield(pasted, handoff.map)); setPasted(""); setByHand(false); }} disabled={!pasted.trim()}><ClipboardPaste size={16} /> Use answer</ShimmerButton></div>
+        <div className="mt-4 flex justify-end"><ShimmerButton onClick={() => { try { onAnswer(unshield(pasted, handoff.map)); setPasted(""); setByHand(false); } catch (e) { toast((e as Error).message, "err"); } }} disabled={!pasted.trim()}><ClipboardPaste size={16} /> Use answer</ShimmerButton></div>
       </Modal>
     </>
   );

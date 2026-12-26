@@ -5,19 +5,13 @@ import { go, type Route } from "@/lib/router";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { GUIDE_URL } from "@/lib/meta";
 
-/** Short, surface-level walkthrough. One stop per nav item, in sidebar order. The full guide lives in docs/guide.md. */
+/** Short, surface-level walkthrough. One stop per menu item. The full guide lives in docs/guide.md. */
 const STEPS: { route: Route; title: string; text: string }[] = [
-  { route: "dashboard", title: "Dashboard", text: "Best companies. What changed." },
-  { route: "market", title: "Market", text: "Describe customers. Get size and reach." },
-  { route: "find", title: "Find", text: "Say who you sell to. Add the best." },
-  { route: "prospects", title: "Prospects", text: "Who you want to win." },
-  { route: "accounts", title: "Companies", text: "Drop in a spreadsheet. Find info free." },
-  { route: "drafts", title: "Drafts", text: "Write, fix the highlights, copy out. Nothing sends." },
-  { route: "scoring", title: "Ranking", text: "Drag sliders. List re-sorts." },
-  { route: "lookalike", title: "Similar", text: "Paste customers. See who matches." },
-  { route: "signals", title: "Changes", text: "Save today. Check back later." },
-  { route: "playbook", title: "Playbook", text: "How deals happen. Your log." },
-  { route: "settings", title: "Settings", text: "AI, data, privacy." },
+  { route: "dashboard", title: "Dashboard", text: "Who to call first." },
+  { route: "find", title: "Find", text: "Say who you sell to and get companies. Market shows how many there are. Similar finds more like your customers." },
+  { route: "prospects", title: "Prospects", text: "Who you want to win, best first. Companies holds your own list. Changes shows what is new." },
+  { route: "drafts", title: "Drafts", text: "Emails, LinkedIn and calls. Fix the highlights, copy out. Nothing sends." },
+  { route: "settings", title: "Settings", text: "You, your style, AI and data. Playbook and Ranking are here too." },
 ];
 
 const SEEN = "potluck-toured";
@@ -65,7 +59,7 @@ export function Tour({ ready }: { ready: boolean }) {
       {s && (
         <motion.div role="dialog" aria-label="Tour" aria-live="polite" key="tour"
           initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
-          className="fixed right-4 bottom-4 z-50 w-[min(20rem,calc(100vw-2rem))] pop rounded-3xl p-5">
+          className="fixed right-4 bottom-20 z-50 lg:bottom-4 w-[min(20rem,calc(100vw-2rem))] pop rounded-3xl p-5">
           <div className="mb-3 flex items-center gap-1">
             {STEPS.map((x, i) => (
               <button key={x.route} type="button" aria-label={x.title} aria-current={i === step ? "step" : undefined} onClick={() => setStep(i)}

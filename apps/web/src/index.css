@@ -100,9 +100,24 @@
 .bleed::after {
   content: ""; position: absolute; z-index: -1; inset: 0 -100vmax; pointer-events: none;
   background: radial-gradient(38rem 15rem at calc(50% + 14rem) 0, color-mix(in srgb, var(--lamp, #ffcf4a) 30%, transparent), transparent 72%),
-    linear-gradient(to top, color-mix(in srgb, var(--lamp, #ffcf4a) 55%, transparent) 2px, transparent 2px);
+    var(--rainbow) center bottom / 72rem 3px repeat-x;
   animation: lamp-on .7s cubic-bezier(.2, .8, .3, 1) both;
 }
+/* The rainbow line: under every page title, and on top of the phone's bottom bar. */
+:root { --rainbow: linear-gradient(90deg, #e5484d, #f5933a, #f5c542, #2fa86a, #3b82d6, #7c5cd6, #e5484d); }
+.rainbow-top::before { content: ""; position: absolute; inset: -3px 0 auto; height: 3px; background: var(--rainbow); }
+/* Page tabs and the title under them are one band with one lamp. */
+.page-tabs::after { display: none; }
+.page-tabs + * .bleed:first-child::after, .page-tabs + .bleed::after { top: -4rem; }
+/* Lucky winks and flips his coin when you point at him. */
+.lucky-wink { transform-origin: 108px 71px; transition: transform .15s; }
+.lucky:hover .lucky-wink { transform: scaleY(.12); }
+.lucky-glow { transform-origin: 146px 84px; animation: lucky-glow 4s ease-in-out infinite alternate; }
+@keyframes lucky-glow { from { transform: scale(.88); } to { transform: scale(1.12); } }
+.lucky-coin { transform-origin: 146px 82px; transition: transform .5s cubic-bezier(.2, .8, .3, 1); }
+.lucky:hover .lucky-glow { transform-origin: 146px 84px; animation: lucky-glow 4s ease-in-out infinite alternate; }
+@keyframes lucky-glow { from { transform: scale(.88); } to { transform: scale(1.12); } }
+.lucky-coin { transform: rotateY(360deg); }
 /* Two bands in a row share one lamp. */
 .bleed:has(+ .bleed)::after { display: none; }
 .bleed + .bleed::after { top: -7rem; }
@@ -167,7 +182,7 @@ input[type="range"] { accent-color: var(--rind); }
 :focus-visible { outline: 2px solid var(--rind); outline-offset: 2px; border-radius: 6px; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
 h1, h2, h3 { text-wrap: balance; }
@@ -179,6 +194,15 @@ p { text-wrap: pretty; }
   background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%;
   background-size: 5px 5px, 5px 5px;
   background-repeat: no-repeat;
+}
+
+/* Small text buttons get a finger-sized hit area on touch screens. */
+@layer components {
+  @media (pointer: coarse) {
+    .tap, .tap-icon { position: relative; }
+    .tap::after, .tap-icon::after { content: ""; position: absolute; inset: -.75rem -.5rem; }
+    .tap-icon::after { inset: -.375rem -.25rem; }
+  }
 }
 
 /* Stops iOS zooming into inputs on focus. */

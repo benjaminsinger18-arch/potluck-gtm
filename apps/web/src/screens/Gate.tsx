@@ -9,6 +9,7 @@ import { Input, Modal } from "@/components/ui";
 import { toast } from "@/components/watermelon/toast";
 import { cn } from "@/lib/utils";
 import { PotOfGold } from "./PotOfGold";
+import { Lucky } from "@/components/Lucky";
 import { CoinPot } from "@/components/CoinPot";
 import type { PotCoin } from "@/components/CoinPotScene";
 import { CAN_RESET, REPO_URL, docUrl } from "@/lib/meta";
@@ -78,6 +79,7 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
 
   return (
     <div className="band relative min-h-full overflow-x-hidden">
+      <Lucky className="pointer-events-none absolute bottom-0 left-[max(1.25rem,calc(50%-35rem))] hidden h-40 w-auto lg:[@media(min-height:760px)]:block" />
       <div className="mx-auto grid min-h-full max-w-6xl items-center gap-10 px-5 py-10 md:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
         <div className="text-center lg:text-left">
           <h1 className="font-brand text-6xl leading-[0.92] font-extrabold tracking-[-0.035em] md:text-8xl">
@@ -125,7 +127,7 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
               </ShimmerButton>
             </form>
             {!isNew && (
-              <button type="button" onClick={() => (hint ? setResetOpen(true) : setNukeOpen(true))} className="mx-auto mt-4 block text-xs text-mute hover:text-flesh">Forgot it?</button>
+              <button type="button" onClick={() => (hint ? setResetOpen(true) : setNukeOpen(true))} className="tap mx-auto mt-4 block text-xs text-mute hover:text-flesh">Forgot it?</button>
             )}
           </motion.div>
           <a href={REPO_URL} target="_blank" rel="noreferrer noopener" className="mx-auto mt-4 flex w-fit items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-100"><Github size={13} /> Source</a>

@@ -13,6 +13,8 @@ export const NAMES: Record<string, string> = {
   github_org: "GitHub", github_repos: "Public projects", github_stars: "GitHub stars", github_active_30d: "Active projects, 30 days", languages: "Languages", hn_mentions: "Hacker News stories", mentions: "Hacker News", new_subdomains_90d: "New web pages, 90 days", subdomains: "New pages",
   email_provider: "Email provider", open_roles: "Open jobs", job_board: "Job board", tech: "Tools", news: "News", role_emails: "Shared inboxes", jobs: "Jobs", notes: "Notes", keyword_hits: "Keywords found",
 };
+/** A column's name for people: ours when we know it, else yours with a capital and no underscores. */
+export const nameOf = (k: string) => NAMES[k] ?? k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const FIRST = ["trigger", "trigger_date", "source", "contact", "contact_title", "email", "phone", "contact_source", "segment", "about", "need", "linkedin", "careers_page", "site_hiring"];
 const rank = (k: string) => { const i = FIRST.indexOf(k); return i < 0 ? FIRST.length : i; };
 /** Kept with the company, but not worth a line: an id, a tick, and the email text, which has its own place in Drafts. */
@@ -27,7 +29,7 @@ export const fieldsOf = (a: Account) => Object.entries(a.fields).filter(([k, v])
 export function FieldList({ a }: { a: Account }) {
   return (
     <dl className="mb-5 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-      {fieldsOf(a).map(([k, v]) => <Fragment key={k}><dt className="truncate text-mute">{NAMES[k] ?? k}</dt><dd className="min-w-0 break-words" title={a.fields[`_src_${k}`] ? `From ${SOURCES.find((x) => x.id === a.fields[`_src_${k}`])?.label ?? a.fields[`_src_${k}`]}` : undefined}>
+      {fieldsOf(a).map(([k, v]) => <Fragment key={k}><dt className="truncate text-mute">{nameOf(k)}</dt><dd className="min-w-0 break-words" title={a.fields[`_src_${k}`] ? `From ${SOURCES.find((x) => x.id === a.fields[`_src_${k}`])?.label ?? a.fields[`_src_${k}`]}` : undefined}>
         {link(v) ? <a href={link(v)!} target="_blank" rel="noreferrer noopener" className="text-rind hover:underline">{link(v)!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a> : show(k, v)}</dd></Fragment>)}
     </dl>
   );

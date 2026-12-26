@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { accountsFromCsv, accountsFromDomains, applyLookalike, buildMatcher, computeLift, dedupe, diffConfig, diffSnapshots, draftFor, exportVault, render, getPack, groupOf, importVault, nextBatch, norm, parseCsv, rootDomain, scoreAll, shield, toCsv, toEml, unshield, type Account, type ScoringConfig, isProspect } from "@potluck/core";
+import { describe, expect, it, test } from "vitest";
+import { accountsFromCsv, accountsFromDomains, applyLookalike, buildMatcher, computeLift, dedupe, emailsFor, emptyPlan, fieldOf, diffConfig, diffSnapshots, draftFor, exportVault, render, getPack, groupOf, importVault, nextBatch, norm, parseCsv, rootDomain, scoreAll, shield, toCsv, toEml, unshield, type Account, type ScoringConfig, isProspect } from "@potluck/core";
 
 const cfg: ScoringConfig = {
   name: "t", tiers: { A: 60, B: 40 },
@@ -284,5 +284,32 @@ describe("regex safety (CodeQL fixes)", () => {
     const t = performance.now();
     buildMatcher([{ name: "a" + " ".repeat(50_000) + "b" }]);
     expect(performance.now() - t).toBeLessThan(200);
+  });
+});
+
+describe("agent finds, 2026-12-26", () => {
+  test("two long names that shorten to the same id stay two companies", () => {
+    const long = "First Community Bank and Trust Company of the Greater Northwest Territory";
+    const { accounts } = accountsFromCsv(`company\n${long} East\n${long} West`);
+    const all = dedupe([], accounts);
+    expect(all).toHaveLength(2);
+    expect(new Set(all.map((a) => a.id)).size).toBe(2);
+    expect(dedupe(all, accounts)).toHaveLength(2);
+  });
+  test("a playbook's field comes from who it sells to, and stays open when unclear", () => {
+    const plan = (who: string[], icp = {}) => ({ ...emptyPlan(), who, icp });
+    expect(fieldOf(plan(["community banks", "credit unions"], { buyer: "Chief Lending Officer" }))).toBe("financial-services");
+    expect(fieldOf(plan(["dental clinics"]))).toBe("healthcare");
+    expect(fieldOf(plan(["hospitals", "schools"]))).toBeNull();
+    expect(fieldOf(plan(["companies with 50 people"]))).toBeNull();
+  });
+  test("follow-ups come after your first email, and reply to it", () => {
+    const [s] = scoreAll([{ id: "a", name: "Lakeside Bank", fields: {} }], getPack("generic-b2b").scoring);
+    const first = [{ id: "mine", label: "Yours", subject: "Loan papers at {{name}}", body: "First." }], mine = [{ id: "plan1", label: "Follow-up 1", subject: "Re: {{name}}", body: "Second." }];
+    const p = { product: "", company: "Harborlight", valueProp: "", senderName: "", postalAddress: "" };
+    expect(emailsFor(s!, first, mine, p).map((d) => [d.step, d.subject, d.body.split("\n")[0]])).toEqual([[1, "Loan papers at Lakeside Bank", "First."], [2, "Re: Loan papers at Lakeside Bank", "Second."]]);
+    const std = emailsFor(s!, first, getPack("generic-b2b").sequence, p);
+    expect(std.map((d) => d.step)).toEqual([1, 2, 3, 4, 5]);
+    expect(std[0]!.body).toContain("First.");
   });
 });

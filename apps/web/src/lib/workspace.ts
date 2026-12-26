@@ -20,7 +20,7 @@ export interface Workspace {
   linkedin: Template[];
   call: Template[];
   /** How each kind of message should sound, in your own words. */
-  ask: Partial<Record<OutreachChannel, string>>;
+  ask: Partial<Record<OutreachChannel | "rank", string>>;
   /** Your voice and look, used in messages and in the app. */
   brand: Brand;
   lookalike: { defs: FeatureDef[]; lifts: Lift[]; weight: number };
