@@ -38,6 +38,7 @@ test("mark sent, follow-up comes due, reply ends it, and it all survives a lock"
   await expect(page.getByLabel("Edit body")).toHaveCount(0);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/sent1.png` });
   await page.goto("/#/dashboard");
+  await expect(page.getByText("1 company worth a call.")).toBeVisible(); // the other one is written to
   await expect(page.getByRole("row", { name: /Lakeside Bank/ })).toContainText("Contacted Dec 26");
   await expect(page.getByRole("button", { name: /To send/ })).toContainText("1");
 
