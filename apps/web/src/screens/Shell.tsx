@@ -8,11 +8,12 @@ import {
 } from "lucide-react";
 import { FaGithub as Github } from "react-icons/fa";
 import { useWs } from "@/lib/store";
-import { useRoute, go, type Route } from "@/lib/router";
+import { HUBS, hubOf, useRoute, go, type Route } from "@/lib/router";
 import { onEgress, type EgressEvent } from "@/lib/egress";
 import { openOnCompanies } from "@/lib/openOn";
 import { REPO_URL, VERSION, GUIDE_URL } from "@/lib/meta";
 import { Tour, startTour } from "@/components/Tour";
+import { LuckyScene } from "@/components/Lucky";
 import { Broken } from "@/components/Broken";
 import { followPointer } from "@/lib/lamp";
 import { cn } from "@/lib/utils";
@@ -33,27 +34,9 @@ const Lookalike = lazy(() => parts.lookalike().then((m) => ({ default: m.Lookali
 const Drafts = lazy(() => parts.drafts().then((m) => ({ default: m.Drafts }))), Playbook = lazy(() => parts.playbook().then((m) => ({ default: m.Playbook })));
 const SettingsScreen = lazy(() => parts.settings().then((m) => ({ default: m.SettingsScreen })));
 
-type NavItem = { id: Route; label: string; icon: typeof LayoutDashboard };
-const GROUPS: { label: string; items: NavItem[] }[] = [
-  { label: "Work", items: [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "market", label: "Market", icon: PieChart },
-    { id: "find", label: "Find", icon: MapPin },
-    { id: "prospects", label: "Prospects", icon: Target },
-    { id: "accounts", label: "Companies", icon: Building2 },
-    { id: "drafts", label: "Drafts", icon: PenLine },
-  ] },
-  { label: "Tune", items: [
-    { id: "scoring", label: "Ranking", icon: SlidersHorizontal },
-    { id: "lookalike", label: "Similar", icon: Sparkles },
-    { id: "signals", label: "Changes", icon: Radar },
-  ] },
-  { label: "Setup", items: [
-    { id: "playbook", label: "Playbook", icon: BookOpen },
-    { id: "settings", label: "Settings", icon: Settings },
-  ] },
-];
-const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
+type Icon = typeof LayoutDashboard;
+const ICONS: Record<Route, Icon> = { dashboard: LayoutDashboard, find: MapPin, market: PieChart, lookalike: Sparkles, prospects: Target, accounts: Building2, signals: Radar, drafts: PenLine, settings: Settings, playbook: BookOpen, scoring: SlidersHorizontal, onboarding: Wand2 };
+const PAGES = HUBS.flatMap((h) => h.pages);
 
 const SCREENS: Record<Route, () => ReactNode> = {
   dashboard: () => <Dashboard />, market: () => <Market />, find: () => <Find />, prospects: () => <Accounts key="prospects" prospects />, accounts: () => <Accounts key="accounts" />, scoring: () => <Scoring />, lookalike: () => <Lookalike />,
@@ -79,7 +62,7 @@ function EgressPulse() {
         {recent && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-peach opacity-75" />}
         <span className={cn("relative inline-flex h-2 w-2 rounded-full", recent ? "bg-peach" : "bg-rind")} />
       </span>
-      <span>{ev.length}{ev.length >= 500 && "+"} sent</span>
+      <span>{ev.length}{ev.length >= 500 && "+"} {ev.length === 1 ? "lookup" : "lookups"}</span>
       {blocked > 0 && <span className="text-flesh">{blocked} blocked</span>}
     </button>
   );
@@ -94,31 +77,77 @@ function Brand({ small }: { small?: boolean }) {
   );
 }
 
+/** Opens a menu item. Prospects opens on Companies while that is where your companies are. */
+function useOpenHub() {
+  const { ws } = useWs();
+  return (id: (typeof HUBS)[number]["id"]) => go(id === "prospects" && ws.accounts.length && !ws.accounts.some((a) => a.prospect) ? "accounts" : id);
+}
+
 function Nav({ active, onPick }: { active: Route; onPick?: () => void }) {
-  const id = useId();
+  const id = useId(), hub = hubOf(active), open = useOpenHub();
   return (
-    <nav aria-label="Main" className="flex flex-col gap-4">
-      {GROUPS.map((g) => (
-        <div key={g.label}>
-          <div className="mb-1 px-3 text-xs font-medium text-zinc-500">{g.label}</div>
-          <ul className="flex flex-col gap-0.5">
-            {g.items.map((n) => {
-              const on = active === n.id;
-              return (
-                <li key={n.id}>
-                  <button type="button" data-nav={n.id} aria-current={on ? "page" : undefined} onClick={() => { go(n.id); onPick?.(); }}
-                    className={cn("relative isolate flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-                      on ? "text-zinc-100" : "text-zinc-400 hover:bg-ink-3 hover:text-zinc-100")}>
-                    {on && <motion.span layoutId={id} className="absolute inset-0 -z-10 rounded-lg bg-ink-3 shadow-[inset_3px_0_0_var(--rind)]" transition={{ type: "spring", stiffness: 480, damping: 38 }} aria-hidden />}
-                    <n.icon size={16} className={cn("shrink-0", on && "text-rind")} />
-                    {n.label}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+    <nav aria-label="Main">
+      <ul className="flex flex-col gap-1">
+        {HUBS.map((h) => {
+          const on = hub === h, Icon = ICONS[h.id];
+          return (
+            <li key={h.id}>
+              <button type="button" data-nav={h.id} aria-current={on ? (active === h.id ? "page" : "true") : undefined} onClick={() => { open(h.id); onPick?.(); }}
+                className={cn("relative isolate flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium transition-colors",
+                  on ? "text-zinc-100" : "text-zinc-400 hover:bg-ink-3 hover:text-zinc-100")}>
+                {on && <motion.span layoutId={id} className="absolute inset-0 -z-10 rounded-lg bg-ink-3 shadow-[inset_3px_0_0_var(--rind)]" transition={{ type: "spring", stiffness: 480, damping: 38 }} aria-hidden />}
+                <Icon size={18} className={cn("shrink-0", on && "text-rind")} />
+                {h.label}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** The other pages of the menu item you are in, as tabs above the page title. */
+function PageTabs({ active }: { active: Route }) {
+  const id = useId(), hub = hubOf(active);
+  if (hub.pages.length < 2) return null;
+  return (
+    <nav aria-label={`${hub.label} pages`} className="page-tabs band bleed -mt-5 pt-4 pb-5 md:-mt-7 md:pb-7">
+      <ul className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+        {hub.pages.map((p) => {
+          const on = active === p.id, Icon = ICONS[p.id];
+          return (
+            <li key={p.id}>
+              <button type="button" data-nav={p.id} aria-current={on ? "page" : undefined} onClick={() => go(p.id)}
+                className={cn("relative isolate inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium -outline-offset-2 transition-colors", on ? "text-on-rind" : "text-mute hover:bg-ink-2 hover:text-zinc-100")}>
+                {on && <motion.span layoutId={id} className="absolute inset-0 -z-10 rounded-full bg-rind" transition={{ type: "spring", stiffness: 480, damping: 38 }} aria-hidden />}
+                <Icon size={15} aria-hidden /> {p.label}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** The same five, under your thumb on a phone. */
+function BottomBar({ active }: { active: Route }) {
+  const hub = hubOf(active), open = useOpenHub();
+  return (
+    <nav aria-label="Main, bottom" className="band rainbow-top relative z-30 shrink-0 pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <ul className="grid grid-cols-5">
+        {HUBS.map((h) => {
+          const on = hub === h, Icon = ICONS[h.id];
+          return (
+            <li key={h.id}>
+              <button type="button" aria-current={on ? "page" : undefined} onClick={() => open(h.id)} className={cn("flex w-full flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] font-medium -outline-offset-2", on ? "text-rind" : "text-mute")}>
+                <Icon size={20} aria-hidden /> {h.label}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }
@@ -137,7 +166,8 @@ function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () =
         <Search size={15} /> <span className="flex-1 text-left">Search</span> <Kbd>{modKey}K</Kbd>
       </button>
       <Nav active={active} onPick={onPick} />
-      <div className="mt-auto flex flex-col gap-1 border-t border-line pt-3">
+      <div className="mt-auto hidden [@media(min-height:640px)]:block"><LuckyScene job={hubOf(active).id} /></div>
+      <div className="-mt-5 flex flex-col gap-1 border-t border-line pt-3 [@media(max-height:639px)]:mt-auto">
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => { onPick?.(); startTour(); }} className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><Compass size={15} /> Tour</button>
           <a href={GUIDE_URL} target="_blank" rel="noreferrer noopener" className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><FileText size={15} /> Guide</a>
@@ -192,11 +222,19 @@ export function Shell() {
     return () => { gone = true; clearTimeout(t); };
   }, []);
   useEffect(() => { main.current?.scrollTo({ top: 0 }); setMobile(false); }, [r]);
+  // When what you pressed is gone (a search result, a link on the old page), the keyboard carries on from the new page.
+  const was = useRef(r);
+  useEffect(() => {
+    if (was.current === r) return;
+    was.current = r;
+    const t = setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) main.current?.focus({ preventScroll: true }); }, 350);
+    return () => clearTimeout(t);
+  }, [r]);
   useEffect(followPointer, []);
   useEffect(() => { applyBrand(ws.brand.color); return () => applyBrand(""); }, [ws.brand.color]);
 
   const commands: CommandItem[] = useMemo(() => [
-    ...NAV.map((n) => ({ id: n.id, title: n.label, section: "Go to", icon: <n.icon size={16} />, action: () => go(n.id) })),
+    ...PAGES.map((p) => { const Icon = ICONS[p.id]; return { id: p.id, title: p.label, section: "Go to", icon: <Icon size={16} />, action: () => go(p.id) }; }),
     { id: "import", title: "Add companies", section: "Do", icon: <Download size={16} />, action: () => openOnCompanies("potluck:import") },
     { id: "enrich", title: "Find info", section: "Do", icon: <Radar size={16} />, action: () => openOnCompanies("potluck:enrich") },
     { id: "batch", title: "Write drafts", section: "Do", icon: <PenLine size={16} />, action: () => go("drafts") },
@@ -205,7 +243,7 @@ export function Shell() {
     { id: "lock", title: "Lock", section: "Help", icon: <Lock size={16} />, action: () => lockNow() },
   ], [lockNow]);
 
-  const label = r === "onboarding" ? "Setup" : NAV.find((n) => n.id === r)?.label;
+  const label = r === "onboarding" ? "Setup" : PAGES.find((p) => p.id === r)?.label;
 
   return (
     <div className="flex h-full">
@@ -232,11 +270,13 @@ export function Shell() {
             <IconButton label="Lock" onClick={() => lockNow()}><Lock size={16} /></IconButton>
           </div>
         </header>
-        <main ref={main} className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+        <main ref={main} tabIndex={-1} className="relative outline-none min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
           <div className="overflow-x-clip px-4 pt-5 pb-16 md:px-8 md:pt-7">
+            {r !== "onboarding" && <div className="tabs-wrap mx-auto max-w-7xl"><PageTabs active={r} /></div>}
             <Broken key={r}><Suspense fallback={null}><div data-screen={r} className="mx-auto max-w-7xl">{SCREENS[r]()}</div></Suspense></Broken>
           </div>
         </main>
+        {!firstRun && <BottomBar active={r} />}
       </div>
       <CommandPalette items={commands} />
     </div>

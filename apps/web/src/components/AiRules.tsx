@@ -15,7 +15,7 @@ const BAD = "No rules in that answer";
 /** Say what a good customer looks like; an AI writes the rules. Uses the AI from Settings, or any chat app. */
 export function AiRules({ config, onRules }: { config: ScoringConfig; onRules: (c: ScoringConfig) => void }) {
   const { ws, note } = useWs();
-  const [want, setWant] = useState("");
+  const [want, setWant] = useState(ws.ask.rank ?? "");
   const [answer, setAnswer] = useState("");
   const [sent, setSent] = useState<Record<string, string> | null>(null); // hidden values in the prompt that went out
   const [busy, setBusy] = useState(false);

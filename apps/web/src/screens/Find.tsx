@@ -41,16 +41,18 @@ function Pill({ on, onClick, children, count, disabled }: { on: boolean; onClick
   );
 }
 
-const TABS = [{ id: "all", label: "Prospects" }, { id: "networks", label: "Networks" }, { id: "resellers", label: "Resellers" }, { id: "local", label: "Local businesses" }];
+/** Networks and Resellers only mean something when you sell to networks. */
+const tabsFor = (packId: string) => [{ id: "all", label: "Companies" }, { id: "local", label: "Local businesses" }, ...(packId === "infra-network" ? [{ id: "networks", label: "Networks" }, { id: "resellers", label: "Resellers" }] : [])];
 
 /** One search over everything first, then each source on its own. Market opens the local one with the boxes filled in. */
 export function Find() {
-  const [tab, setTab] = useState(session.prefill ? "local" : session.tab);
+  const { ws } = useWs(), tabs = tabsFor(ws.packId);
+  const [want, setTab] = useState(session.prefill ? "local" : session.tab), tab = tabs.some((t) => t.id === want) ? want : "all";
   useEffect(() => { session.tab = tab; }, [tab]);
   return (
     <div>
       <SectionTitle title="Find" doc="find" />
-      <FluidTabs className="mb-5" tabs={TABS} active={tab} onChange={setTab} />
+      <FluidTabs className="mb-5" tabs={tabs} active={tab} onChange={setTab} />
       {tab === "networks" ? <Networks /> : tab === "resellers" ? <Resellers /> : tab === "local" ? <LocalFind /> : <Hunt />}
     </div>
   );
@@ -275,7 +277,7 @@ function LocalFind() {
         <section aria-label="Results">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <h2 className="flex flex-wrap items-center gap-2 font-display text-lg font-bold" aria-live="polite">
-              {total} {cat?.label.toLowerCase()}
+              {total} {total === 1 ? "match" : cat?.label.toLowerCase()}
               {result.places.length > 1 ? (
                 <Select aria-label="Place" className="w-auto py-1.5 font-sans text-sm font-medium" value={result.place.label} disabled={busy}
                   onChange={(e) => { const p = result.places.find((x) => x.label === e.target.value)!; setWhere(p.label); void search({ what: result.what, where: p.label, miles: result.miles, category: cat, place: p, places: result.places }); }}>

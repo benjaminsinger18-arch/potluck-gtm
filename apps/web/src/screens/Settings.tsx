@@ -84,7 +84,7 @@ function ProfileSection() {
   );
   return (
     <Panel title="Profile" doc="settings" icon={<UserRound size={18} className="text-rind" />}
-      right={<button onClick={() => go("onboarding")} className="inline-flex items-center gap-1.5 text-xs font-semibold text-mute hover:text-rind"><Wand2 size={13} /> Re-run setup</button>}>
+      right={<button onClick={() => go("onboarding")} className="tap inline-flex items-center gap-1.5 text-xs font-semibold text-mute hover:text-rind"><Wand2 size={13} /> Re-run setup</button>}>
       <div className="grid gap-4 py-4 sm:grid-cols-2">
         {field("company", "Company", h.company)}
         {field("product", "Product", h.product, false, true)}
@@ -359,7 +359,7 @@ function PrivacySection() {
         </Row>
       </Panel>
       <Panel title="Activity log" icon={<Activity size={18} className="text-peach" />}
-        right={<button className="text-xs font-semibold text-mute hover:text-zinc-100 disabled:opacity-40" disabled={!ev.length} onClick={clearEgress}>Clear</button>}>
+        right={<button className="tap text-xs font-semibold text-mute hover:text-zinc-100 disabled:opacity-40" disabled={!ev.length} onClick={clearEgress}>Clear</button>}>
         {ev.length ? (
           <ul className="max-h-[420px] overflow-y-auto py-2" aria-label="Network requests">
             {ev.map((e) => (
@@ -515,7 +515,7 @@ export function SettingsScreen() {
     <div>
       <SectionTitle title="Settings" doc="settings" />
       <div className="grid items-start gap-6 lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-10">
-        <nav aria-label="Settings sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:sticky lg:top-6 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+        <nav aria-label="Settings sections" className="-mx-2 flex flex-wrap gap-x-0.5 lg:sticky lg:top-6 lg:mx-0 lg:flex-col lg:gap-1">
           {NAV.map((n) => {
             const on = n.id === sec;
             const Icon = n.icon;

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Copy, Download, ExternalLink, Eye, Mail, Pencil, PenLine, Phone, RotateCcw, Trash2 } from "lucide-react";
-import { CALL, CHANNELS, LINKEDIN, channelOf, contextFrom, draftFor, factsOf, footer, nextBatch, sayName, sequenceFor, templateFrom, toCsv, toEml, toPlain, type Draft, type OutreachChannel, type ScoredAccount, type SenderProfile, voiceText, wordsToAvoid, type Brand } from "@potluck/core";
+import { CALL, CHANNELS, LINKEDIN, channelOf, contextFrom, draftFor, emailsFor, factsOf, followUpsOf, footer, nextBatch, sayName, sequenceFor, templateFrom, toCsv, toEml, toPlain, type Draft, type OutreachChannel, type ScoredAccount, type SenderProfile, voiceText, wordsToAvoid, type Brand } from "@potluck/core";
 import { personalPrompt, templatePrompt, withVoice } from "@potluck/ai";
 import { useWs } from "@/lib/store";
 import { runPrompt, previewPrompt, splitSubject } from "@/lib/ai";
@@ -16,7 +16,8 @@ import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { toast } from "@/components/watermelon/toast";
 import { SETTINGS_SECTION } from "@/lib/openOn";
 
-const MARK = /\[(?:verify|hypothesis)[^\]]*\]/g;
+/** Blanks still to fill: ours, one left open, and any you typed, like [first name]. */
+const MARK = /\[(?:verify|hypothesis)[^\]\n]*\]?|\[[a-z][a-z _]{1,40}\](?!\()/gi;
 const FLAG_TEXT: Record<string, string> = {
   "missing-postal-address": "Postal address missing",
   "eu-check-lawful-basis": "EU/UK: check lawful basis",
@@ -36,7 +37,7 @@ function marked(text: string) {
   let last = 0;
   for (const m of text.matchAll(MARK)) {
     out.push(text.slice(last, m.index));
-    out.push(<mark key={m.index} className="mark">{label(m[0].slice(1, -1).replace(/^(verify|hypothesis):\s*/, ""))}</mark>);
+    out.push(<mark key={m.index} className="mark">{label(m[0].replace(/^\[|\]$/g, "").replace(/^(verify|hypothesis):\s*/, ""))}</mark>);
     last = m.index! + m[0].length;
   }
   out.push(text.slice(last));
@@ -53,6 +54,7 @@ const bare = (d: Draft, p: SenderProfile) => { const f = footer(p); if (channelO
 /** What an AI answered, back as a draft. */
 function answered(d: Draft, answer: string, p: SenderProfile): Partial<Draft> {
   const o = splitSubject(answer), email = channelOf(d) === "email", foot = footer(p), addr = p.postalAddress?.trim();
+  if (!o.body.trim()) throw new Error("The AI's answer was empty."); // keep the message that is there
   return { ...(email && o.subject ? { subject: o.subject } : {}), body: o.body + (email && !(addr && o.body.includes(addr)) ? foot : ""), flags: [...d.flags.filter((f) => f !== "ai-rewritten"), "ai-rewritten"] };
 }
 function personal(d: Draft, s: ScoredAccount | undefined, ask: string, p: SenderProfile, brand: Brand) {
@@ -86,13 +88,15 @@ function DraftLetter({ d }: { d: Draft }) {
     <motion.article initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ type: "spring", stiffness: 320, damping: 30 }}
       className="panel min-w-0 rounded-2xl">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-5 py-3 md:px-8">
+        <div className="flex min-w-0 basis-full items-center gap-3 sm:flex-1 sm:basis-0">
         {s && <TierBadge tier={s.tier} />}
         <div className="min-w-0 flex-1">
           <div className="truncate font-display text-lg font-bold">{d.accountName}</div>
           <div className="truncate text-xs text-mute">{[text(f.contact), text(f.contact_title)].filter(Boolean).join(", ") || (email ? `Email ${d.step}` : channel === "call" ? "Call script" : `Message ${d.step}`)}</div>
         </div>
+        </div>
         <div className="flex items-center gap-0.5">
-          {email && <button onClick={() => download(`${d.accountId}-step${d.step}.eml`, toEml(d, text(f.email)), "message/rfc822")} title="Open in your mail app" aria-label="Download email file" className={icon}><Mail size={16} /></button>}
+          {email && <button onClick={() => download(`${d.accountId}-step${d.step}.eml`, toEml(d, text(f.email)), "message/rfc822")} title="Download for your mail app" aria-label="Download email file" className={icon}><Mail size={16} /></button>}
           <button onClick={() => setPreview(true)} title="What the AI sees" aria-label="What the AI sees" className={icon}><Eye size={16} /></button>
           <button onClick={() => { if (armDelete) update((w) => ({ ...w, drafts: w.drafts.filter((x) => keyOf(x) !== keyOf(d)) })); else setArmDelete(true); }}
             title={armDelete ? "Press again to delete" : "Delete"} aria-label={armDelete ? "Confirm delete draft" : "Delete draft"}
@@ -125,6 +129,7 @@ function DraftLetter({ d }: { d: Draft }) {
           {checks > 0
             ? <span className="mark font-semibold">{checks} to check</span>
             : <span className="inline-flex items-center gap-1.5 font-semibold text-rind"><Check size={15} /> Ready to {channel === "call" ? "call" : "copy"}</span>}
+          <span className="text-xs text-mute tabular-nums">{plural(d.body.split(/\s+/).filter(Boolean).length, "word")}</span>
           {banned.length > 0 && <span className="inline-flex items-center gap-1.5 text-xs text-mute"><AlertTriangle size={13} className="shrink-0 text-peach" /> Words you avoid: {banned.slice(0, 4).join(", ")}</span>}
           {flags.map((x) => <span key={x} className="inline-flex items-center gap-1.5 text-xs text-mute"><AlertTriangle size={13} className="shrink-0 text-peach" /> {FLAG_TEXT[x.split(":")[0]!] ?? x}</span>)}
         </div>
@@ -158,8 +163,10 @@ export function Drafts() {
   const [seq, setSeq] = useState(false);
   const [sel, setSel] = useState<string | null>(first.key ?? null);
   const [writing, setWriting] = useState<{ done: number; total: number } | null>(null);
-  const stop = useRef(false);
+  const stop = useRef(false), halt = useRef<() => void>(() => {});
   useEffect(() => () => { stop.current = true; }, []);
+  const live = useRef(ws.drafts);
+  live.current = ws.drafts;
   const mine = ws.drafts.filter((d) => channelOf(d) === channel), email = channel === "email", hasAi = ws.ai.kind !== "none" && ws.ai.kind !== "copy";
   const [each, setEach] = useState(true);
   // After a delete, stay where you were in the list instead of jumping to the top.
@@ -179,12 +186,14 @@ export function Drafts() {
   const batch = nextBatch(scored, new Set(mine.map((d) => d.accountId)), ws.batchCap);
   const missing = [!ws.profile.product?.trim() && "product", email ? !ws.profile.postalAddress?.trim() && "postal address" : !ws.profile.senderName?.trim() && channel === "call" && "your name"].filter(Boolean) as string[];
   const toCheck = mine.filter((d) => countMarks(d) > 0).length;
-  const ask = ws.ask[channel] ?? "", templates = templatesFor(ws, channel), more = email ? 5 : channel === "linkedin" ? 2 : 0;
+  const ask = ws.ask[channel] ?? "", templates = templatesFor(ws, channel), more = email ? 1 + followUpsOf(ws.sequence).length : channel === "linkedin" ? 2 : 0;
   const sell = `${ws.profile.product} ${ws.profile.valueProp}`.trim();
 
+  const [showing, setShowing] = useState(LIST_MAX);
+
   const make = async () => {
-    const ctx = contextFrom(ws.icp), steps = email ? ws.sequence : ws.linkedin;
-    const out = batch.flatMap((s) => (seq && more ? sequenceFor(s, steps, ws.profile, ctx, channel) : [draftFor(s, email ? templates : templates.slice(0, 1), ws.profile, 1, ctx, channel)]));
+    const ctx = contextFrom(ws.icp);
+    const out = batch.flatMap((s) => (seq && more ? (email ? emailsFor(s, templates, ws.sequence, ws.profile, ctx) : sequenceFor(s, ws.linkedin, ws.profile, ctx, channel)) : [draftFor(s, email ? templates : templates.slice(0, 1), ws.profile, 1, ctx, channel)]));
     if (!out.length) return;
     update((w) => ({ ...w, drafts: [...out, ...w.drafts] }));
     setSel(keyOf(out[0]!)); setTab("drafts");
@@ -192,22 +201,28 @@ export function Drafts() {
     if (!hasAi || !each) { toast(`${plural(out.length, "draft")}. Nothing sent.`); return; }
     // The drafts are already there, filled from the template. AI then rewrites them one by one, so a stop or a busy AI loses nothing.
     stop.current = false;
-    let next = 0, done = 0, bad = "";
+    let next = 0, done = 0, kept = 0, bad = "";
+    // Stop means now: an answer still on its way is dropped.
+    const stopped = new Promise<null>((ok) => { halt.current = () => { stop.current = true; ok(null); }; });
     setWriting({ done, total: out.length });
     const worker = async () => {
       while (next < out.length && !stop.current && !bad) {
         const d = out[next++]!, { pack, ctx: hide } = personal(d, batch.find((s) => s.account.id === d.accountId), ask, ws.profile, ws.brand);
         try {
-          const patch = answered(d, await runPrompt(ws, pack, hide), ws.profile);
+          const said = await Promise.race([runPrompt(ws, pack, hide), stopped]);
+          if (said === null || stop.current) return;
+          const patch = answered(d, said, ws.profile);
           // Leaves it alone if you edited it meanwhile.
-          update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) && x.body === d.body && x.subject === d.subject ? { ...x, ...patch } : x)) }));
+          const same = (x: Draft) => keyOf(x) === keyOf(d) && x.body === d.body && x.subject === d.subject;
+          if (!live.current.some(same)) { kept++; continue; }
+          update((w) => ({ ...w, drafts: w.drafts.map((x) => (same(x) ? { ...x, ...patch } : x)) }));
           setWriting({ done: ++done, total: out.length });
         } catch (e) { bad = (e as Error).message; }
       }
     };
     await Promise.all([worker(), worker()]);
     setWriting(null);
-    toast(bad ? `AI wrote ${done}. The rest use your template. ${bad}` : `${plural(done, "draft")}. Nothing sent.`, bad ? "info" : "ok");
+    toast(bad || stop.current ? `AI wrote ${done}. The rest use your template.${bad ? ` ${bad}` : ""}` : `${plural(done, "draft")}. ${kept ? `${kept} kept your edit.` : "Nothing sent."}`, bad || stop.current ? "info" : "ok");
   };
   const exportCsv = () => download(`potluck-drafts-${today()}.csv`, "\uFEFF" + toCsv([["account", "step", "template", "subject", "body", "flags", "channel"], ...ws.drafts.map((d) => [d.accountName, d.step, d.templateId, d.subject, d.body, d.flags.join(" "), channelOf(d)])]), "text/csv");
 
@@ -243,8 +258,8 @@ export function Drafts() {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4 border-t border-line pt-5">
           <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
             <div className="flex items-baseline gap-2">
-              <span className="font-display text-3xl font-bold tabular-nums">{batch.length}</span>
-              <span className="text-sm text-mute">{batch.length ? "best ones next" : mine.length ? "left" : "to draft"}</span>
+              {batch.length ? <><span className="font-display text-3xl font-bold tabular-nums">{batch.length}</span><span className="text-sm text-mute">{batch.length === 1 ? "best one" : "best ones"} next</span></>
+                : <span className="font-display text-xl font-bold">{mine.length ? "All drafted" : "No one to write to yet"}</span>}
             </div>
             {batch.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">{batch.slice(0, 4).map((s) => <Chip key={s.account.id} className="max-w-48 truncate">{s.account.name}</Chip>)}{batch.length > 4 && <Chip>+{batch.length - 4}</Chip>}</div>
@@ -253,7 +268,7 @@ export function Drafts() {
           {more > 0 && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={seq} onChange={setSeq} label={`${more}-step sequence`} /> Follow-ups</label>}
           {hasAi && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={each} onChange={setEach} label="AI writes each one" /> AI writes each</label>}
           {writing
-            ? <ShimmerButton size="lg" variant="ghost" onClick={() => { stop.current = true; }}>Writing {writing.done}/{writing.total}. Stop</ShimmerButton>
+            ? <ShimmerButton size="lg" variant="ghost" onClick={() => halt.current()}>Writing {writing.done}/{writing.total}. Stop</ShimmerButton>
             : <ShimmerButton size="lg" onClick={() => void make()} disabled={!batch.length}><PenLine size={18} /> Draft {batch.length || ""}</ShimmerButton>}
         </div>
         {missing.length > 0 && (
@@ -276,7 +291,7 @@ export function Drafts() {
                 <span>{toCheck ? <span className="mark">{toCheck} to check</span> : "All ready"}</span>
               </div>
               <ul className="max-h-[40vh] overflow-y-auto lg:max-h-[68vh]" aria-label="Drafts">
-                {mine.slice(0, LIST_MAX).map((d) => {
+                {mine.slice(0, showing).map((d) => {
                   const k = keyOf(d);
                   const on = current ? k === keyOf(current) : false;
                   const n = countMarks(d);
@@ -295,7 +310,7 @@ export function Drafts() {
                   );
                 })}
               </ul>
-              {mine.length > LIST_MAX && <p className="px-3 py-2 text-xs text-mute">+{mine.length - LIST_MAX} more in the CSV</p>}
+              {mine.length > showing && <button type="button" onClick={() => setShowing(showing + LIST_MAX)} className="w-full px-3 py-2 text-left text-xs font-semibold text-rind hover:underline">Show {Math.min(LIST_MAX, mine.length - showing)} more</button>}
             </div>
             <AnimatePresence mode="wait">{current && <DraftLetter key={keyOf(current)} d={current} />}</AnimatePresence>
           </div>
@@ -307,9 +322,9 @@ export function Drafts() {
             <section key={group}>
               <h3 className="mb-3 font-display text-lg font-bold">{title}</h3>
               <div className={cn("grid gap-3", group !== "call" && "lg:grid-cols-2")}>
-                {ws[group].map((t, idx) => (
+                {ws[group].map((t, idx) => (group === "sequence" && t.id === "s1" ? null :
                   <Card key={t.id}>
-                    <div className="mb-2 flex flex-wrap items-center gap-2"><span className="font-semibold">{group === "sequence" ? `${idx + 1}. ${t.label.replace(/^\d+\s*[·.]\s*/, "")}` : t.label}</span>{t.id === "mine" ? <Chip>used for everyone</Chip> : t.when && !t.when.hook && <Chip>if {t.when.list ? `${t.when.list} found` : t.when.field}</Chip>}</div>
+                    <div className="mb-2 flex flex-wrap items-center gap-2"><span className="font-semibold">{group === "sequence" ? `${followUpsOf(ws.sequence).indexOf(t) + 2}. ${t.label.replace(/^\d+\s*[·.]\s*/, "")}` : t.label}</span>{t.id === "mine" ? <Chip>used for everyone</Chip> : t.when && !t.when.hook && <Chip>if {t.when.list ? `${t.when.list} found` : t.when.field}</Chip>}</div>
                     {email && <div className="mb-2"><TemplateBox line value={t.subject} onChange={(v) => update((w) => ({ ...w, [group]: w[group].map((x, j) => (j === idx ? { ...x, subject: v } : x)) }))} label={`${t.label} subject`} /></div>}
                     <TemplateBox value={t.body} onChange={(v) => update((w) => ({ ...w, [group]: w[group].map((x, j) => (j === idx ? { ...x, body: v } : x)) }))} label={`${t.label} body`} />
                   </Card>

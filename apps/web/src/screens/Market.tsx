@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Copy, Download, ExternalLink, PieChart, RefreshCw } from "lucide-react";
-import { countOnly, getCategory, roundCount, sizeMarket, totalUnit, unitOf, type MarketSize } from "@potluck/core";
+import { matchCategory, countOnly, getCategory, roundCount, sizeMarket, totalUnit, unitOf, type MarketSize } from "@potluck/core";
 import { createProvider, presetFor } from "@potluck/ai";
 import { MARKET_HOSTS, answerMarket, type SourceContext } from "@potluck/sources";
 import { useWs } from "@/lib/store";
@@ -109,6 +109,10 @@ export function Market() {
   const serves = m && !m.q.abroad ? (m.q.category ? [m.q.category] : (m.q.segment?.serves ?? []).flatMap((id) => getCategory(id) ?? [])) : [];
   const edit = (k: "low" | "high", v: string) => setM((x) => x && { ...x, [k]: v, origin: "you" });
 
+  // Your own kinds of customer first, when we can count them.
+  const kinds = [...new Set(ws.who.filter((x) => x.on).flatMap((x) => matchCategory(x.label).hit?.label ?? []))];
+  // Your own kinds of customer in a few places. The general ones are only for when Potluck doesn't know yours.
+  const examples = kinds.length ? ["Texas", "Ohio", "New England", "California"].map((at, i) => `${kinds[i % kinds.length]} in ${at}`) : EXAMPLES;
   const target = (label: string) => { session.prefill = { what: label, where: m?.q.place ?? "" }; go("find"); };
   const submit = (e: FormEvent) => { e.preventDefault(); void size(text); };
 
@@ -117,7 +121,7 @@ export function Market() {
       <SectionTitle title="Market" doc="market" />
       <Card className="mb-6">
         <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row">
-          <Input aria-label="Customers and place" placeholder="Pet owners in New England" value={text} onChange={(e) => setText(e.target.value)} className="text-base" />
+          <Input aria-label="Customers and place" placeholder={examples[0]} value={text} onChange={(e) => setText(e.target.value)} className="text-base" />
           <ShimmerButton type="submit" disabled={busy}>{busy ? <RefreshCw size={16} className="animate-spin" /> : <PieChart size={16} />} Count them</ShimmerButton>
         </form>
         {error && <p role="alert" className="mt-3 text-sm font-medium text-flesh">{error}</p>}
@@ -126,7 +130,7 @@ export function Market() {
         onOk={() => { update((w) => ({ ...w, finders: [...new Set([...w.finders, "market"])] })); note("Market sources turned on", "decision"); setAskOn(false); setGoing(text); }} />
 
       {!m && !busy && <Empty icon={<PieChart size={22} />} title="How big is it?" action={
-        <div className="flex flex-wrap justify-center gap-1.5">{EXAMPLES.map((x) => <button key={x} type="button" onClick={() => { setText(x); void size(x); }} className="rounded-full border border-line bg-ink-2 px-3 py-1 text-xs font-semibold text-mute hover:text-fg">{x}</button>)}</div>} />}
+        <div className="flex flex-wrap justify-center gap-1.5">{examples.map((x) => <button key={x} type="button" onClick={() => { setText(x); void size(x); }} className="rounded-full border border-line bg-ink-2 px-3 py-1 text-xs font-semibold text-mute hover:text-fg">{x}</button>)}</div>} />}
 
       {busy && !m && <div role="status" aria-label="Searching" className="grid animate-pulse gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"><div className="panel h-64 rounded-2xl" /><div className="panel h-64 rounded-2xl" /></div>}
 
@@ -144,6 +148,7 @@ export function Market() {
               <div data-testid="market-size" aria-live="polite" className="mt-3 font-display text-4xl font-bold tracking-tight tabular-nums text-balance sm:text-5xl">
                 {result ? range(result.low, result.high) : roundCount(total)}
               </div>
+              {m.q.loose && m.origin !== "you" && m.q.label === "US" && !m.q.place && !m.q.country && <p className="mt-2 text-sm text-peach">Potluck didn't know “{m.q.loose}”, so this is the whole US. For a place, write it like “in Austin, TX”.</p>}
               <div className="mt-1 text-sm text-mute">{result ? unitOf(m.q) : `${totalUnit(m.q)} in total`}</div>
               {m.origin === "ai" && m.found?.why && <p className="mt-3 text-sm">{m.found.why}</p>}
 

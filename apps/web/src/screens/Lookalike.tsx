@@ -1,17 +1,17 @@
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { Plus, Sparkles, Check } from "lucide-react";
+import { Plus, Sparkles, Check, X } from "lucide-react";
 import { accountsFromCsv, accountsFromDomains, computeLift, dedupe, features, sayName, type FeatureDef, type ScoredAccount } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { CHARTER, NAMES } from "@/components/Fields";
+import { CHARTER, nameOf } from "@/components/Fields";
 import { Card, Chip, Empty, SectionTitle, Textarea, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
 /** "employees=50-199" → "employees 50-199". */
-const nice = (f: string) => { const [k = "", v = ""] = f.split(/=(.*)/s); return `${NAMES[k] ?? k.replace(/_/g, " ")}: ${CHARTER[v.toUpperCase()] && k === "charter_type" ? CHARTER[v.toUpperCase()] : v.replace(/\d{5,}/g, (n) => Number(n).toLocaleString("en-US", { notation: "compact" }))}`; };
+const nice = (f: string) => { const [k = "", v = ""] = f.split(/=(.*)/s); return `${nameOf(k)}: ${CHARTER[v.toUpperCase()] && k === "charter_type" ? CHARTER[v.toUpperCase()] : v.replace(/\d{5,}/g, (n) => Number(n).toLocaleString("en-US", { notation: "compact" }))}`; };
 const times = (lift: number) => { const x = Math.exp(lift); return x >= 10 ? `${Math.round(x)}×` : `${x.toFixed(1)}×`; };
 
 /** CSV only when the first line has a header-like cell (no dot). "a.com, b.io" stays a domain list. */
@@ -70,28 +70,29 @@ export function Lookalike() {
     setText("");
   };
 
-  const run = () => {
-    const lifts = computeLift(customers, others, ws.lookalike.defs);
-    update((w) => ({ ...w, lookalike: { ...w.lookalike, lifts } }));
+  const run = (defs = ws.lookalike.defs) => {
+    const lifts = computeLift(customers, others, defs), shared = lifts.filter((l) => l.lift > 0).length;
+    update((w) => ({ ...w, lookalike: { ...w.lookalike, defs, lifts } }));
     note(`Lookalike rebuilt from ${customers.length} customers: top feature ${lifts[0]?.feature ?? "none"}`);
-    toast(`${lifts.length} patterns`, lifts.length ? "ok" : "info");
+    toast(shared ? `${shared} shared trait${shared === 1 ? "" : "s"}` : "Nothing in common yet", shared ? "ok" : "info");
   };
 
+  const [allCustomers, setAll] = useState(false);
   const lifts = ws.lookalike.lifts;
   const common = lifts.filter((l) => l.lift > 0).slice(0, 6);
   const rare = lifts.filter((l) => l.lift < 0).slice(-3).reverse();
   const maxLift = common[0]?.lift || 1;
-  const matches = useMemo(() => scored.filter((s) => s.lookalikePct != null && ["A", "B", "C"].includes(s.tier))
-    .sort((a, b) => (b.lookalikePct ?? 0) - (a.lookalikePct ?? 0)).slice(0, 10), [scored]);
   // Many companies tie for the top, so a percentage says little. What they share says why they are here.
   const good = useMemo(() => new Map(lifts.filter((l) => l.lift > 0).map((l) => [l.feature, l.lift])), [lifts]);
   const shares = (s: ScoredAccount) => features(s.account, ws.lookalike.defs).filter((f) => good.has(f)).sort((a, b) => good.get(b)! - good.get(a)!);
+  const matches = useMemo(() => scored.filter((s) => s.lookalikePct != null && ["A", "B", "C"].includes(s.tier) && (!good.size || shares(s).length > 0))
+    .sort((a, b) => (b.lookalikePct ?? 0) - (a.lookalikePct ?? 0)).slice(0, 10), [scored, good]);
   const why = customers.length < 2 ? `Customers ${customers.length}/2` : !ws.lookalike.defs.length ? "Traits 0" : "";
 
   if (!ws.accounts.length) {
     return (
       <div>
-        <SectionTitle title="Find similar" doc="similar" />
+        <SectionTitle title="Similar" doc="similar" />
         <Empty title="No companies yet">
           <ShimmerButton className="mt-2" onClick={() => go("accounts")}><Plus size={16} /> Add companies</ShimmerButton>
         </Empty>
@@ -101,13 +102,23 @@ export function Lookalike() {
 
   return (
     <div>
-      <SectionTitle title="Find similar" doc="similar" />
+      <SectionTitle title="Similar" doc="similar" />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <Card className="space-y-5 self-start">
           <div>
             <h2 className="mb-2 flex items-center justify-between font-display font-bold">Your customers <Chip>{ws.customers.length}</Chip></h2>
             <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={"customer-one.com\ncustomer-two.io"} aria-label="Customer domains" className="min-h-20" />
             <ShimmerButton size="sm" className="mt-2" variant="ghost" onClick={addCustomers} disabled={!text.trim()}><Plus size={14} /> Add</ShimmerButton>
+            {ws.customers.length > 0 && (
+              <ul aria-label="Your customers" className="mt-3 flex flex-wrap gap-1.5">
+                {(allCustomers ? ws.customers : ws.customers.slice(0, 12)).map((c) => {
+                  const label = c.name || c.domain || "";
+                  return <li key={`${c.domain ?? ""}|${c.name ?? ""}`} className="inline-flex max-w-full items-center gap-0.5 rounded-md bg-ink-3 py-0.5 pr-0.5 pl-2 text-xs font-medium"><span className="truncate" title={c.domain}>{label}</span>
+                    <button type="button" aria-label={`Remove ${label}`} title="Not a customer" className="tap-icon rounded p-1 text-mute hover:text-flesh" onClick={() => { update((w) => ({ ...w, customers: w.customers.filter((x) => x !== c && !(x.name === c.name && x.domain === c.domain)) })); toast(`${label} is no longer a customer`); }}><X size={12} /></button></li>;
+                })}
+                {ws.customers.length > 12 && !allCustomers && <li><button type="button" className="tap px-1.5 py-0.5 text-xs font-semibold text-rind hover:underline" onClick={() => setAll(true)}>+{ws.customers.length - 12} more</button></li>}
+              </ul>
+            )}
           </div>
 
           <div>
@@ -120,7 +131,7 @@ export function Lookalike() {
                     <button key={d.field} onClick={() => toggle(d)} aria-pressed={active}
                       className={cn("inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
                         active ? "border-rind bg-rind/10 text-rind" : "border-line bg-ink-2 text-mute hover:text-fg")}>
-                      {active && <Check size={12} />}{NAMES[d.field] ?? d.field.replace(/_/g, " ")}
+                      {active && <Check size={12} />}{nameOf(d.field)}
                     </button>
                   );
                 })}
@@ -134,7 +145,7 @@ export function Lookalike() {
           </label>
 
           <div>
-            <ShimmerButton className="w-full" onClick={run} disabled={!!why}><Sparkles size={16} /> Find similar</ShimmerButton>
+            <ShimmerButton className="w-full" onClick={() => run()} disabled={!!why}><Sparkles size={16} /> Find similar</ShimmerButton>
             {why && <p className="mt-1.5 text-center text-xs text-mute">{why}</p>}
           </div>
         </Card>
@@ -142,7 +153,12 @@ export function Lookalike() {
         <div className="space-y-6">
           <Card>
             <h2 className="mb-3 font-display text-lg font-bold">Most similar</h2>
-            {!lifts.length || !matches.length ? <Empty title="No matches yet" /> : (
+            {!matches.length ? <Empty title="No matches yet" /> : !good.size ? (
+              <Empty title={lifts.length ? "Nothing in common yet" : "No matches yet"}>
+                {!!lifts.length && <>Your customers don't share these traits more than anyone else does.
+                  {ws.lookalike.defs.length < candidates.length && <span className="mt-3 block"><ShimmerButton size="sm" onClick={() => run(candidates)}>Try every trait</ShimmerButton></span>}</>}
+              </Empty>
+            ) : (
               <ol className="divide-y divide-line">
                 {matches.map((s) => (
                   <li key={s.account.id} className="flex items-center gap-3 py-2">

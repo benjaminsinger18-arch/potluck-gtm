@@ -58,6 +58,7 @@ export function Playbook() {
   };
 
   const markDone = (idx: number) => update((w) => ({ ...w, log: w.log.map((l, i) => (i === idx ? { ...l, kind: "decision", text: `Done: ${l.text}` } : l)) }));
+  const reopen = (idx: number) => update((w) => ({ ...w, log: w.log.map((l, i) => (i === idx ? { ...l, kind: "open", text: l.text.replace(/^Done: /, "") } : l)) }));
   const icp = Object.entries(ws.icp).filter(([k, v]) => v && k !== "summary");
   const openCount = ws.log.filter((l) => l.kind === "open").length;
   const rows = ws.log.map((l, i) => ({ l, i })).filter(({ l }) => filter === "all" || l.kind === filter).reverse();
@@ -110,9 +111,12 @@ export function Playbook() {
               <li key={i} className="flex gap-3">
                 <span className="w-20 shrink-0 font-mono text-xs leading-5 text-mute tabular-nums">{l.at}</span>
                 {l.kind === "open" && (
-                  <button onClick={() => markDone(i)} className="group grid h-4 w-4 shrink-0 translate-y-0.5 place-items-center rounded border border-peach hover:bg-peach/15" aria-label={`Mark done: ${l.text}`}>
+                  <button onClick={() => markDone(i)} className="tap-icon group grid h-4 w-4 shrink-0 translate-y-0.5 place-items-center rounded border border-peach hover:bg-peach/15" aria-label={`Mark done: ${l.text}`}>
                     <Check size={10} className="opacity-0 group-hover:opacity-100" />
                   </button>
+                )}
+                {l.kind === "decision" && l.text.startsWith("Done: ") && (
+                  <button onClick={() => reopen(i)} title="Not done yet" className="tap-icon grid h-4 w-4 shrink-0 translate-y-0.5 place-items-center rounded border border-rind bg-rind/15 text-rind" aria-label={`Reopen: ${l.text.slice(6)}`}><Check size={10} /></button>
                 )}
                 <span className={cn("min-w-0 break-words", l.kind === "weight" && "text-mute", l.kind === "decision" && "text-zinc-100", l.kind === "note" && "text-zinc-400", l.kind === "open" && "font-semibold text-peach")}>{l.text}</span>
               </li>

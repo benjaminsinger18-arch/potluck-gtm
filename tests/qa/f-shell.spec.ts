@@ -10,6 +10,15 @@ import { TEST_PASSPHRASE } from "../e2e/fixtures";
 
 const SHOT = "qa-out/f";
 const ROUTES = ["dashboard", "market", "find", "prospects", "accounts", "drafts", "scoring", "lookalike", "signals", "playbook", "settings"] as const;
+/** The five menu items, and which one each screen lives under. */
+const HUBS = ["dashboard", "find", "prospects", "drafts", "settings"] as const;
+const HUB: Record<string, string> = { market: "find", lookalike: "find", accounts: "prospects", signals: "prospects", scoring: "settings", playbook: "settings" };
+/** The way a person gets there: the menu, then the tab on top. */
+async function open(page: Page, r: string) {
+  const tab = page.locator(`main [data-nav="${r}"]`);
+  await page.locator(`[data-nav="${HUB[r] ?? r}"]`).first().click();
+  if (HUB[r]) await tab.click();
+}
 const TITLES: Record<string, string> = { dashboard: "Dashboard", market: "Market", find: "Find", prospects: "Prospects", accounts: "Companies", drafts: "Drafts", scoring: "Ranking", lookalike: "Similar", signals: "Changes", playbook: "Playbook", settings: "Settings" };
 
 const PROVIDERS = [
@@ -258,10 +267,10 @@ test("Privacy: activity log records what left, counter + clear work", async ({ p
   await expect(log).toContainText("ai:groq");
   await expect(log).toContainText("401");
   await expect(page.getByText("api.groq.com", { exact: true })).toBeVisible(); // Allowed to reach
-  await expect(page.locator('button[title="Activity log"]').first()).toContainText("1 sent");
+  await expect(page.locator('button[title="Activity log"]').first()).toContainText("1 lookup");
   await page.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(page.getByText("Nothing sent yet")).toBeVisible();
-  await expect(page.locator('button[title="Activity log"]').first()).toContainText("0 sent");
+  await expect(page.locator('button[title="Activity log"]').first()).toContainText("0 lookups");
 });
 
 test("Privacy: firewall blocks a host that isn't turned on and logs it", async ({ page, baseURL }) => {
@@ -313,7 +322,7 @@ test("Data sources: helper source without the helper running says so, nothing se
     const n = await s.getAttribute("aria-label");
     if (n !== "US public companies (SEC)" && (await s.getAttribute("aria-checked")) === "true") await s.click();
   }
-  await page.locator('[data-nav="accounts"]').first().click();
+  await open(page, "accounts");
   await page.getByRole("main").getByRole("button", { name: /Find info/ }).first().click();
   const dlg = page.getByRole("dialog", { name: "Find info" });
   await expect(dlg).toBeVisible();
@@ -335,7 +344,7 @@ test("Data sources: turning a source on adds its hosts to Allowed to reach, and 
   await s.click();
   await settings(page, "Privacy");
   await expect(page.getByText("hn.algolia.com", { exact: true })).toBeVisible();
-  await page.locator('[data-nav="playbook"]').first().click();
+  await open(page, "playbook");
   await expect(page.getByText("Data source Hacker News turned on").first()).toBeVisible();
 });
 
@@ -373,9 +382,9 @@ test("Shell: every nav link opens its screen with no errors", async ({ page, bas
   const g = guard(page, new URL(baseURL!).origin);
   await freshVault(page);
   for (const r of ROUTES) {
-    await page.locator(`[data-nav="${r}"]`).first().click();
+    await open(page, r);
     await expect(page).toHaveURL(new RegExp(`#/${r}$`));
-    await expect(page.locator(`[data-nav="${r}"]`).first()).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(`[data-nav="${r}"]`).last()).toHaveAttribute("aria-current", "page");
     await expect(page.locator("main h1").first()).toBeVisible();
   }
   await page.getByRole("button", { name: "Potluck home" }).first().click();
@@ -408,7 +417,7 @@ test("Palette: odd queries, keyboard, every command", async ({ page, baseURL }) 
   await open();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/#\/market$/);
+  await expect(page).toHaveURL(/#\/find$/);
   // every Go to item
   for (const r of ROUTES) {
     await open();
@@ -445,23 +454,23 @@ test("Tour: start, next through every stop, back, Escape, restart", async ({ pag
   const tour = page.getByRole("dialog", { name: "Tour" });
   await page.getByRole("button", { name: "Tour", exact: true }).click();
   await expect(tour).toBeVisible();
-  for (let i = 0; i < ROUTES.length; i++) {
-    await expect(tour).toContainText(`${i + 1}/${ROUTES.length}`);
-    await expect(page).toHaveURL(new RegExp(`#/${ROUTES[i]}$`));
-    await expect(tour.getByRole("heading")).toHaveText(TITLES[ROUTES[i]!]!);
-    if (i < ROUTES.length - 1) await tour.getByRole("button", { name: "Next" }).click();
+  for (let i = 0; i < HUBS.length; i++) {
+    await expect(tour).toContainText(`${i + 1}/${HUBS.length}`);
+    await expect(page).toHaveURL(new RegExp(`#/${HUBS[i]}$`));
+    await expect(tour.getByRole("heading")).toHaveText(TITLES[HUBS[i]!]!);
+    if (i < HUBS.length - 1) await tour.getByRole("button", { name: "Next" }).click();
   }
   await tour.getByRole("button", { name: "Back" }).click();
-  await expect(tour).toContainText(`${ROUTES.length - 1}/${ROUTES.length}`);
+  await expect(tour).toContainText(`${HUBS.length - 1}/${HUBS.length}`);
   await tour.getByRole("button", { name: "Next" }).click();
   await tour.getByRole("button", { name: "Done" }).click();
   await expect(tour).toHaveCount(0);
   await page.getByRole("button", { name: "Tour", exact: true }).click();
-  await expect(tour).toContainText(`1/${ROUTES.length}`);
+  await expect(tour).toContainText(`1/${HUBS.length}`);
   await page.keyboard.press("ArrowRight");
-  await expect(tour).toContainText(`2/${ROUTES.length}`);
+  await expect(tour).toContainText(`2/${HUBS.length}`);
   await page.keyboard.press("ArrowLeft");
-  await expect(tour).toContainText(`1/${ROUTES.length}`);
+  await expect(tour).toContainText(`1/${HUBS.length}`);
   await page.keyboard.press("Escape");
   await expect(tour).toHaveCount(0);
   // the tour doesn't come back by itself after reload + unlock
@@ -496,7 +505,7 @@ test("Info links: every ⓘ points at a heading that exists in docs/guide.md", a
   const collect = async (where: string) => {
     for (const h of await page.locator('a[href*="docs/guide.md"]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))) seen.set(h, where);
   };
-  for (const r of ROUTES) { await page.locator(`[data-nav="${r}"]`).first().click(); await page.waitForTimeout(250); await collect(r); }
+  for (const r of ROUTES) { await open(page, r); await page.waitForTimeout(250); await collect(r); }
   for (const s of ["Profile", "Your style", "AI", "Data sources", "Privacy", "Appearance", "Backup & data", "Danger zone"]) { await settings(page, s); await collect(`settings/${s}`); }
   await page.evaluate(() => { location.hash = "/onboarding"; }); await page.waitForTimeout(300); await collect("onboarding");
   const bad: string[] = [];
@@ -534,8 +543,9 @@ test.describe("Phone 390x844", () => {
     };
     const nav = async (r: string) => {
       await page.getByRole("button", { name: "Menu" }).click();
-      await page.getByRole("dialog", { name: "Menu" }).locator(`[data-nav="${r}"]`).click();
+      await page.getByRole("dialog", { name: "Menu" }).locator(`[data-nav="${HUB[r] ?? r}"]`).click();
       await expect(page.getByRole("dialog", { name: "Menu" })).toHaveCount(0);
+      if (HUB[r]) await page.locator(`main [data-nav="${r}"]`).click();
     };
     for (const r of ROUTES) { await nav(r); await page.screenshot({ path: `${SHOT}/phone-${r}.png`, fullPage: true }); await check(r); }
     for (const s of ["Profile", "Your style", "AI", "Data sources", "Privacy", "Appearance", "Backup & data", "Danger zone"]) {
@@ -677,7 +687,7 @@ test("Backup: Restore shows a label (not a sentence) and a busy state while it r
 
 test("Playbook: long entry, to-do, mark done, filters, sharpen without AI, export", async ({ page }) => {
   await freshVault(page);
-  await page.locator('[data-nav="playbook"]').first().click();
+  await open(page, "playbook");
   const long = "Q".repeat(5000);
   await page.getByLabel("Type").selectOption("open");
   await page.getByLabel("Log entry").fill(long);

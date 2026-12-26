@@ -20,7 +20,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
   const all = !!picked && rows.length > 0 && rows.every((s) => picked.has(s.account.id));
   const aria = (k: "group" | "name" | "score") => (head ? (head.sorted?.key === k ? (head.sorted.dir === 1 ? "ascending" : "descending") : "none") : undefined);
   // A column nobody fills only squeezes the names.
-  const typed = rows.filter((s) => typeOf(s.account)).length > rows.length / 3, reach = rows.some((s) => s.account.fields.contact);
+  const typed = rows.filter((s) => typeOf(s.account)).length > rows.length / 3, reach = rows.some((s) => s.account.fields.contact), placed = rows.some((s) => placeText(s));
   const long = rows.some((s) => groupOf(s).length > 2);
   const reasons = (s: ScoredAccount) => s.why.filter((w) => w.startsWith("+")).sort((x, y) => parseFloat(y) - parseFloat(x)).map((w) => w.replace(/^\+[\d.]+ /, ""));
   const why = rows.some((s) => reasons(s).length > 0);
@@ -35,8 +35,8 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
           <th scope="col" aria-sort={aria("group")} className={cn(cell, "py-2 font-medium", long ? "w-28" : "w-18")}>{head?.group ?? "Group"}</th>
           <th scope="col" aria-sort={aria("name")} className={cn(cell, "py-2 font-medium")}>{head?.name ?? "Company"}</th>
           {why && <th scope="col" className={cn(cell, whyAt, "w-[24%] py-2 font-medium")}>Why</th>}
-          {typed && <th scope="col" className={cn(cell, typeAt, "w-[12%] py-2 font-medium")}>Type</th>}
-          <th scope="col" className={cn(cell, at.md, "w-[16%] py-2 font-medium")}>Place</th>
+          {typed && <th scope="col" className={cn(cell, typeAt, "w-[15%] py-2 font-medium")}>Type</th>}
+          {placed && <th scope="col" className={cn(cell, at.md, "w-[16%] py-2 font-medium")}>Place</th>}
           {reach && <th scope="col" className={cn(cell, at.lg, "w-[18%] py-2 font-medium")}>Contact</th>}
           <th scope="col" aria-sort={aria("score")} className={cn(cell, "w-24 py-2 pr-4 text-right font-medium")}>{head?.score ?? "Score"}</th>
         </tr>
@@ -55,7 +55,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
                 <div className="flex items-center gap-3">
                   <CompanyIcon name={a.name} domain={a.domain} on={CAN_APOLLO && icons} className="hidden h-8 w-8 sm:grid" />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2"><span className="truncate font-medium text-zinc-100" title={a.name}>{sayName(a.name)}</span>{s.grade && <TierBadge static tier={s.tier} />}</div>
+                    <div className="flex items-center gap-2"><span className="line-clamp-2 font-medium text-zinc-100" title={a.name}>{sayName(a.name)}</span>{s.grade && <TierBadge static tier={s.tier} />}</div>
                     {a.domain && <div className="truncate text-xs text-mute"><a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" className="hover:text-rind hover:underline">{a.domain}</a></div>}
                     {(type || place) && <div className={cn("truncate text-xs text-mute", type ? under : "@2xl:hidden")}>{type}{place && <span className="@2xl:hidden">{type ? ", " : ""}{place}</span>}</div>}
                   </div>
@@ -63,7 +63,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
               </td>
               {why && <td className={cn(cell, whyAt, "text-[13px] leading-snug text-zinc-400")}><span className="line-clamp-2" title={reasons(s).join("\n")}>{reasons(s).join(", ")}</span></td>}
               {typed && <td className={cn(cell, typeAt, "truncate text-zinc-300")} title={type}>{type}</td>}
-              <td className={cn(cell, at.md, "truncate text-zinc-300")} title={place}>{place}</td>
+              {placed && <td className={cn(cell, at.md, "truncate text-zinc-300")} title={place}>{place}</td>}
               {reach && <td className={cn(cell, at.lg)}>{f.contact ? <><div className="truncate text-zinc-300" title={String(f.contact)}>{String(f.contact)}</div>{f.contact_title && <div className="truncate text-xs text-mute" title={String(f.contact_title)}>{String(f.contact_title)}</div>}</> : null}</td>}
               <td className={cn(cell, "pr-4 text-right")} title={`${s.score} pts`}>
                 <span className="font-display text-base font-bold tabular-nums">{s.fit}</span>

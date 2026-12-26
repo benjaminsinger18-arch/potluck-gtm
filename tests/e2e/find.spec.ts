@@ -5,13 +5,14 @@ const json = (r: Route, body: unknown, status = 200) => r.fulfill({ status, cont
 const town = (state: string, lat: number, lon: number) => ({ properties: { osm_key: "place", osm_value: "city", type: "city", name: "Springfield", state, country: "United States", countrycode: "US" }, geometry: { coordinates: [lon, lat] } });
 const vet = (id: number, name: string, o = {}) => ({ properties: { osm_type: "N", osm_id: id, osm_key: "amenity", osm_value: "veterinary", name, city: "Springfield", state: "Massachusetts", countrycode: "US", postcode: "01103", street: "Main St", housenumber: String(id), ...o }, geometry: { coordinates: [-72.59 + id / 50, 42.1] } });
 
-async function open(page: Page, route: string) {
+async function open(page: Page, route: string, sellTo?: RegExp) {
   await page.goto("/");
   await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
   await page.getByLabel("Repeat password").fill(TEST_PASSPHRASE);
   await page.getByRole("button", { name: "Create" }).click();
   const next = page.getByRole("button", { name: /^Next/ }), start = page.getByRole("button", { name: /^Start/ });
   await expect(next).toBeVisible();
+  if (sellTo) await page.getByRole("radio", { name: sellTo }).click();
   for (let i = 0; i < 10 && !(await start.isVisible()); i++) await next.click();
   await start.click();
   await page.getByRole("button", { name: "Close tour" }).click();
@@ -93,7 +94,7 @@ test("find: unknown type, missing place, and 390 px without sideways scroll", as
   await open(page, "find");
   await page.getByRole("tab", { name: "Local businesses" }).click();
   await fakes(page, () => [vet(1, "A Very Long Veterinary Hospital Name That Goes On And On")]);
-  const go = page.getByRole("button", { name: "Find", exact: true }).last();
+  const go = page.getByRole("main").getByRole("button", { name: "Find", exact: true }).last();
   await page.getByLabel("Business", { exact: true }).fill("vets");
   await go.click();
   await expect(page.getByRole("alert")).toHaveText("Add a town or ZIP");
@@ -209,7 +210,7 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
   let down = 429;
   const seen: string[] = [], errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await open(page, "accounts");
+  await open(page, "accounts", /Telecom, ISPs/);
   await page.route((u) => u.hostname !== "127.0.0.1", async (r) => {
     const u = new URL(r.request().url());
     seen.push(u.href);
@@ -273,7 +274,7 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
 
   await page.getByRole("button", { name: "Fill in 1 of yours" }).click();
   await expect(page.getByRole("button", { name: /^Fill in/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Rank Companies this way" }).click();
+  await expect(page.getByRole("button", { name: "Rank Companies this way" })).toHaveCount(0); // this pack already does
 
   // Find follows the user's own rules.
   await page.goto("/#/scoring");
@@ -282,6 +283,7 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
   await page.getByRole("button", { name: "Load", exact: true }).click();
   await expect(page.getByLabel("Rule name")).toHaveCount(1);
   await page.goto("/#/find");
+  await expect(page.getByRole("button", { name: "Rank Companies this way" })).toBeVisible(); // your own rules now
   await expect(results.getByRole("listitem").first()).toContainText("Colo Barn");
   await expect(results.getByRole("listitem").first()).toContainText(/9\d|8\d/);
   await expect(results.getByText(/Beta Carrier|Delta Broadband/)).toHaveCount(0);
@@ -313,7 +315,7 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
   await page.getByRole("row", { name: /^Beta Carrier/ }).click({ position: { x: 20, y: 20 } });
   await page.waitForTimeout(700);
   await page.screenshot({ path: "qa-out/prospects.png" });
-  await page.getByRole("button", { name: "Customer", exact: true }).click();
+  await page.getByRole("button", { name: "Mark as customer" }).click();
   await expect(page.getByText("No prospects yet")).toBeVisible();
   await page.goto("/#/accounts");
   await expect(page.getByRole("row", { name: /^Beta Carrier.*customer/ })).toBeVisible();
@@ -331,7 +333,7 @@ test("API key box is hidden but is not a password box, so browsers don't fill or
 });
 
 test("look up on Ranking: PeeringDB fills in your networks after one Turn on", async ({ page }) => {
-  await open(page, "accounts");
+  await open(page, "accounts", /Telecom, ISPs/);
   await page.route((u) => u.hostname !== "127.0.0.1", async (r) => {
     const what = new URL(r.request().url()).pathname.split("/").pop();
     return json(r, { data: what === "net" ? [{ id: 1, org_id: 1, name: "Alpha", asn: 64501, website: "https://alpha.example", info_type: "NSP", info_traffic: "", info_prefixes4: 40, ix_count: 4, fac_count: 4 }] : what === "org" ? [{ id: 1, name: "Alpha Fiber", website: "", city: "Reno", state: "NV" }] : [] });
@@ -343,7 +345,7 @@ test("look up on Ranking: PeeringDB fills in your networks after one Turn on", a
   await page.getByRole("tab", { name: "Networks" }).click();
   await page.getByRole("button", { name: "Show them" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Turn on" }).click();
-  await page.getByRole("button", { name: "Rank Companies this way" }).click();
+  await expect(page.getByRole("row", { name: /^Alpha|No matches/ }).or(page.getByText("No matches")).first()).toBeVisible();
   await page.goto("/#/settings");
   await page.getByRole("button", { name: "Data sources" }).or(page.getByRole("tab", { name: "Data sources" })).first().click();
   await page.getByRole("switch", { name: "US networks" }).click();
@@ -353,4 +355,20 @@ test("look up on Ranking: PeeringDB fills in your networks after one Turn on", a
   await page.getByRole("dialog").getByRole("button", { name: "Turn on" }).click();
   await expect(page.getByText("1 to go")).toBeVisible();
   await expect(page.getByText("1 hit", { exact: true }).first()).toBeVisible();
+});
+
+test("market: a place Potluck doesn't know is said out loud, not just counted as the US", async ({ page }) => {
+  await open(page, "market");
+  await page.route((u) => u.hostname !== "127.0.0.1", (r) => {
+    const u = new URL(r.request().url());
+    return u.searchParams.get("cube") === "pums_5" ? json(r, { data: [{ State: "Texas", "State ID": "04000US48", Age: 30, "Total Population": 5_000_000 }] }) : r.abort();
+  });
+  await page.getByLabel("Customers and place").fill("atlantis adults");
+  await page.getByRole("button", { name: "Count them" }).click();
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByTestId("market-size")).toBeVisible();
+  await expect(page.getByText(/Potluck didn.t know “atlantis/)).toBeVisible();
+  await page.getByLabel("Customers and place").fill("adults in Texas");
+  await page.getByRole("button", { name: "Count them" }).click();
+  await expect(page.getByText("Potluck didn't know")).toHaveCount(0);
 });

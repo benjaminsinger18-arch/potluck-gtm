@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { openAccounts, openOnCompanies as openOn } from "@/lib/openOn";
 import { Breakdown } from "@/components/Breakdown";
 import { CoinPot } from "@/components/CoinPot";
+import { sayChange } from "@/components/Fields";
 import { CompanyTable } from "@/components/CompanyTable";
 import { SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
@@ -95,7 +96,7 @@ export function Dashboard() {
               </ul>
             ) : <p className="mt-4 max-w-xs text-mute">Every company you add becomes a coin. The best ones land on top.</p>}
           </div>
-          <CoinPot className="-mx-4 h-72 md:h-80 lg:mx-0 lg:h-[25rem]" coins={coins} fallback={<PotOfGold className="h-48 w-auto md:h-60" />} onPick={(id) => openAccounts("all", id, list)}
+          <CoinPot rainbow className="-mx-4 h-72 md:h-80 lg:mx-0 lg:h-[25rem]" coins={coins} fallback={<PotOfGold className="h-48 w-auto md:h-60" />} onPick={(id) => openAccounts("all", id, list)}
             label={(id) => { const s = byId.get(id); return s && <span className="flex items-center gap-2.5"><TierBadge static tier={groupOf(s)} /><span className="min-w-0"><span className="line-clamp-2 font-semibold">{s.account.name}</span><span className="text-mute">Score {s.fit}</span></span></span>; }} />
         </div>
         <div className="grid grid-cols-2 border-t border-line sm:grid-cols-5">
@@ -132,7 +133,7 @@ export function Dashboard() {
           )}
           {ws.events.length > 0 && (
             <Panel title="Latest changes" to={() => go("signals")}>
-              <ul className="space-y-1.5 text-sm">{ws.events.slice(0, 6).map((e, i) => <li key={`${e.accountId}-${i}`} className="truncate"><span className="font-medium">{e.accountName}</span> <span className="text-mute">{e.detail}</span></li>)}</ul>
+              <ul className="space-y-1.5 text-sm">{ws.events.slice(0, 6).map((e, i) => <li key={`${e.accountId}-${i}`} className="truncate"><span className="font-medium">{e.accountName}</span> <span className="text-mute">{sayChange(e)}</span></li>)}</ul>
             </Panel>
           )}
         </div>

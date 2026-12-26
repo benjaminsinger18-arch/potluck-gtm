@@ -33,11 +33,12 @@ export function applyPlan(ws: Workspace, p: Plan, on: ReadonlySet<PlanPart>): Wo
     w.who = [...p.who.filter((x) => !have.has(x.toLowerCase())).map((label) => ({ label, words: [label], on: true })), ...w.who].slice(0, 12);
   }
   if (on.has("rank")) { const r = rulesOf(ws, p); if (r.length) w.config = withRules(w.config, r, w.accounts); }
+  if (p.good.trim() && on.has("rank")) w.ask = { ...w.ask, rank: p.good.trim() };
   const { email, linkedin, call } = p.messages;
   if (on.has("email") && email) w.templates = [{ id: "mine", label: "Yours", when: { field: "name" }, subject: email.subject, body: email.body }, ...w.templates.filter((t) => t.id !== "mine")];
   if (on.has("linkedin") && linkedin) w.linkedin = w.linkedin.map((t, i) => (i ? t : { ...t, body: linkedin.body }));
   if (on.has("call")) w.call = w.call.map((t, i) => (i ? t : { ...t, body: withAnswers(call?.body ?? t.body, p.objections) }));
-  if (on.has("follow")) w.sequence = p.followUps.map((body, i) => ({ id: `plan${i + 1}`, label: `Follow-up ${i + 1}`, subject: w.sequence[i]?.subject || "Re: {{name}}", body }));
+  if (on.has("follow")) w.sequence = p.followUps.map((body, i) => ({ id: `plan${i + 1}`, label: `Follow-up ${i + 1}`, subject: "Re: {{name}}", body }));
   if (on.has("avoid")) {
     const have = new Set(w.excludes.map((x) => (x.domain ?? x.name).toLowerCase()));
     w.excludes = [...w.excludes, ...p.avoid.filter((x) => !have.has((x.domain ?? x.name).toLowerCase()))];

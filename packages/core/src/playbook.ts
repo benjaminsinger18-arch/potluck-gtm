@@ -1,6 +1,8 @@
 import type { LogEntry, ScoredAccount } from "./types";
 
 /** Obsidian-ready Markdown export of the workspace state. */
+const ICP_NAME: Record<string, string> = { pain: "Problem it solves", buyer: "Buyer", user: "User", size: "Size", regions: "Where", triggers: "Signs they are ready", disqualifiers: "Bad fit", summary: "Summary" };
+
 export function playbookMarkdown(o: { title: string; icp: Record<string, string>; scored: ScoredAccount[]; log: LogEntry[] }): string {
   const tiers = o.scored.reduce<Record<string, number>>((m, s) => ((m[s.tier] = (m[s.tier] ?? 0) + 1), m), {});
   const lines = [
@@ -8,8 +10,8 @@ export function playbookMarkdown(o: { title: string; icp: Record<string, string>
     "",
     `Exported: ${new Date().toISOString().slice(0, 10)}`,
     "",
-    "## ICP",
-    ...Object.entries(o.icp).filter(([, v]) => v).map(([k, v]) => `- **${k}:** ${v}`),
+    "## Who to sell to",
+    ...Object.entries(o.icp).filter(([, v]) => v).map(([k, v]) => `- **${ICP_NAME[k] ?? k}:** ${v}`),
     "",
     "## Accounts",
     ...Object.entries(tiers).map(([t, n]) => `- Tier ${t}: ${n}`),
@@ -17,7 +19,7 @@ export function playbookMarkdown(o: { title: string; icp: Record<string, string>
     "## Top 10",
     ...o.scored.filter((s) => s.tier === "A" || s.tier === "B").slice(0, 10).map((s) => `- ${s.account.name} (${s.tier}, ${s.fit}): ${s.why.slice(0, 3).join("; ")}`),
     "",
-    "## Decisions & changes",
+    "## Notes and changes",
     ...o.log.filter((l) => l.kind !== "open").map((l) => `- ${l.at}: ${l.text}`),
     "",
     "## Open",

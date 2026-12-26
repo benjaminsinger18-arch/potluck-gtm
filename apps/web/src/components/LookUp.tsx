@@ -107,7 +107,7 @@ export function LookUp() {
         ? <div className="flex items-center gap-3"><ShimmerButton variant="ghost" onClick={() => run.current?.abort()}>Stop</ShimmerButton><span className="inline-flex items-center gap-2 text-sm text-mute tabular-nums" aria-live="polite"><RefreshCw size={14} className="animate-spin" /> {busy}</span></div>
         : <ShimmerButton onClick={() => (infra && !on ? setAsk(true) : void go())}><Globe size={16} /> {searches ? "Look up" : "Check PeeringDB"}</ShimmerButton>)}
       {!busy && batch.length > 0 && <>
-        <p className="text-xs text-mute tabular-nums">Web search. Sends {batch.length} company names.</p>
+        <p className="text-xs text-mute tabular-nums">Web search. Sends {batch.length} company {batch.length === 1 ? "name" : "names"}.</p>
         <ChatApps label="Look up with" prompt={asPlainPrompt(prompt(batch))} onOpen={() => { setSent(batch.map((a) => a.id)); setErr(""); }} />
         {sent && <Textarea value={answer} onChange={(e) => paste(e.target.value)} aria-label="Paste companies" placeholder="Paste answer" className="min-h-16 font-mono text-xs" />}
       </>}

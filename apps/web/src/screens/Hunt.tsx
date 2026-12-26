@@ -78,6 +78,8 @@ export function Hunt() {
   const go = (list = who, w = ws) => {
     const l = list.filter((t) => t.on);
     if (!l.length) { setErr("Add who you're looking for"); return; }
+    // Web search and News both need an AI. Without one there is nothing to turn on and nothing to wait for.
+    if (!ready && w.packId !== "infra-network") { setErr("Search needs an AI. Connect a free one in Settings, or use a chat app here."); return; }
     if (toTurnOn(w).ids.length) { setAsk(true); return; }
     setErr(""); setPicked(new Set()); setType(""); setLimit(100);
     // Search words are made fresh each time, so another press finds other companies.
@@ -135,18 +137,19 @@ export function Hunt() {
           ))}
           {ready && <ShimmerButton size="sm" variant="ghost" onClick={() => void suggest()} disabled={thinking}>{thinking ? <RefreshCw size={13} className="animate-spin" /> : <Sparkles size={13} />} Suggest</ShimmerButton>}
         </div>
-        <form className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_13rem_auto]" onSubmit={(e) => { const l = add(e); if (!adding.trim() || !who.length) go(l); }}>
-          <Input aria-label="Who are you looking for" placeholder="Add a kind of company, like regional hospitals" autoComplete="off" value={adding} onChange={(e) => setAdding(e.target.value)} />
+        <form className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_13rem_auto]" onSubmit={(e) => { e.preventDefault(); if (!h.busy) go(add()); }}>
+          <Input aria-label="Who are you looking for" placeholder="Add a kind of company, like regional hospitals" autoComplete="off" value={adding} onChange={(e) => setAdding(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && adding.trim()) add(e); }} />
           <Input aria-label="Where" value={where} onChange={(e) => setWhere(e.target.value)} />
           {h.busy ? <ShimmerButton variant="ghost" onClick={stopHunt}><Square size={13} /> Stop</ShimmerButton>
-            : <ShimmerButton onClick={() => go(add())}><Search size={15} /> Find prospects</ShimmerButton>}
+            : <ShimmerButton type="submit"><Search size={15} /> Find prospects</ShimmerButton>}
         </form>
         {(chat || !ready) ? (
           <div className="mt-4 space-y-2 border-t border-line pt-4">
             <ChatApps label="Search with" prompt={asPlainPrompt(findPrompt({ seller: { product: ws.profile.product ?? "", value: ws.profile.valueProp ?? "" }, types: on.map((t) => t.label), where: where || "the United States", each: 8 }))} onOpen={() => setErr("")} />
             <Textarea value={answer} disabled={h.busy} onChange={(e) => void paste(e.target.value)} aria-label="Paste companies" placeholder="Paste answer" className="min-h-16 font-mono text-xs" />
           </div>
-        ) : <button type="button" className="mt-3 text-xs text-mute underline-offset-2 hover:text-rind hover:underline" onClick={() => setChat(true)}>Search with a chat app</button>}
+        ) : <button type="button" className="tap mt-3 text-xs text-mute underline-offset-2 hover:text-rind hover:underline" onClick={() => setChat(true)}>Search with a chat app</button>}
         {(err || h.error) && <p role="alert" className="mt-3 text-sm text-flesh">{err || h.error}</p>}
       </Card>
 

@@ -26,7 +26,7 @@ export function Toaster() {
   }, []);
   const icon = { ok: <IoCheckmarkCircle className="text-rind" size={18} />, err: <IoAlertCircle className="text-flesh" size={18} />, info: <IoInformationCircle className="text-sky" size={18} /> };
   return (
-    <div className="pointer-events-none fixed bottom-5 left-1/2 z-[100] flex -translate-x-1/2 flex-col items-center gap-2" role="status" aria-live="polite">
+    <div className="pointer-events-none fixed top-2 left-1/2 z-[100] flex -translate-x-1/2 flex-col items-center gap-2 lg:top-auto lg:right-6 lg:bottom-5 lg:left-auto lg:translate-x-0 lg:items-end" role="status" aria-live="polite">
       <AnimatePresence>
         {list.map((t) => (
           <motion.div key={t.id} layout

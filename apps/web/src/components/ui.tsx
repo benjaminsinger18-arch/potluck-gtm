@@ -5,6 +5,7 @@ import { useIcon } from "@/lib/icons";
 import { Info, X } from "lucide-react";
 import { docUrl, type DocId } from "@/lib/meta";
 import { cn } from "@/lib/utils";
+import { Lucky } from "@/components/Lucky";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
@@ -15,7 +16,7 @@ export function Card({ children, className }: { children: ReactNode; className?:
 export function InfoLink({ doc, label, className }: { doc: DocId; label?: string; className?: string }) {
   return (
     <a href={docUrl(doc)} target="_blank" rel="noreferrer noopener" aria-label={`Help${label ? `: ${label}` : ""}`} title="Help"
-      className={cn("inline-grid h-6 w-6 shrink-0 place-items-center rounded-full align-middle text-zinc-500 transition-colors hover:bg-ink-3 hover:text-rind", className)}>
+      className={cn("tap inline-grid h-6 w-6 shrink-0 place-items-center rounded-full align-middle text-zinc-500 transition-colors hover:bg-ink-3 hover:text-rind", className)}>
       <Info size={15} />
     </a>
   );
@@ -195,7 +196,7 @@ export const radioTabIndex = (on: boolean, index: number, anyOn: boolean) => (on
 export function IconButton({ label, className, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
     <button type="button" aria-label={label} title={label} {...p}
-      className={cn("inline-grid h-8 w-8 shrink-0 place-items-center rounded-lg text-mute transition-colors hover:bg-ink-3 hover:text-zinc-100 disabled:opacity-40", className)}>
+      className={cn("tap-icon inline-grid h-8 w-8 shrink-0 place-items-center rounded-lg text-mute transition-colors hover:bg-ink-3 hover:text-zinc-100 disabled:opacity-40", className)}>
       {children}
     </button>
   );
@@ -266,6 +267,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
 export function Empty({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line px-6 py-12 text-center">
+      {!icon && <Lucky job="find" className="h-24 w-auto" />}
       {icon && <div className="mb-1 grid h-10 w-10 place-items-center rounded-lg bg-ink-3 text-rind">{icon}</div>}
       <h3 className="text-base font-semibold">{title}</h3>
       {children && <div className="max-w-sm text-sm text-mute">{children}</div>}
@@ -275,7 +277,7 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
 }
 
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="rounded-md border border-line bg-ink-2 px-1.5 py-0.5 font-sans text-[10px] font-medium text-mute">{children}</kbd>;
+  return <kbd className="rounded-md border border-line bg-ink-2 px-1.5 py-0.5 font-sans text-[11px] font-medium text-mute">{children}</kbd>;
 }
 
 /** "⌘" on Mac, "Ctrl" elsewhere. */

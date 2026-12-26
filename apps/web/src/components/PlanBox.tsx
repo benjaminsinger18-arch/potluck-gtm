@@ -23,7 +23,7 @@ const Lines = ({ rows }: { rows: [string, string][] }) => <dl className="grid gr
 const Text = ({ children }: { children: string }) => <div className="line-clamp-6 whitespace-pre-wrap">{toPlain(children)}</div>;
 
 /** Bring your own playbook, or make one. Either way you check it, then it fills in the whole app. */
-export function PlanBox({ start, onUsed }: { start?: "have" | "make"; onUsed?: () => void }) {
+export function PlanBox({ start, onRead, onUsed }: { start?: "have" | "make"; onRead?: (p: Plan) => void; onUsed?: () => void }) {
   const { ws, update } = useWs();
   const [mode, setMode] = useState<string>(start ?? "have");
   const [text, setText] = useState("");
@@ -46,7 +46,7 @@ export function PlanBox({ start, onUsed }: { start?: "have" | "make"; onUsed?: (
   const handoff = useMemo(() => { const p = asPlainPrompt(pack); return ws.piiShield ? shield(p, {}) : { text: p, map: {} }; }, [pack, ws.piiShield]);
 
   const told = [sell, buyers, best, ws.profile.company, ws.profile.product, ws.profile.valueProp, ...Object.values(ws.icp), ws.brand.say].join("\n");
-  const show = (got: Plan | null, why: string) => { const p = got && !have ? honest(got, told) : got; if (!p) { setErr(why); return false; } setPlan(p); setOff(new Set()); setErr(""); setSent(null); setAnswer(""); return true; };
+  const show = (got: Plan | null, why: string) => { const p = got && !have ? honest(got, told) : got; if (!p) { setErr(why); return false; } setPlan(p); onRead?.(p); setOff(new Set()); setErr(""); setSent(null); setAnswer(""); return true; };
   const run = async () => {
     if (!hasAi) { show(planFromText(text), "Couldn't find the parts. Open a chat app below to sort it."); return; }
     setBusy(true); setErr("");

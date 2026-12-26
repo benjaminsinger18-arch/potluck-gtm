@@ -25,3 +25,13 @@ export function go(r: Route) {
   if (cur === r) return;
   location.hash = `/${r}`;
 }
+
+/** The five things in the menu. Each opens the page it is named after; its other pages are tabs on top. */
+export const HUBS: { id: "dashboard" | "find" | "prospects" | "drafts" | "settings"; label: string; pages: { id: Route; label: string }[] }[] = [
+  { id: "dashboard", label: "Dashboard", pages: [{ id: "dashboard", label: "Dashboard" }] },
+  { id: "find", label: "Find", pages: [{ id: "find", label: "Find" }, { id: "market", label: "Market" }, { id: "lookalike", label: "Similar" }] },
+  { id: "prospects", label: "Prospects", pages: [{ id: "prospects", label: "Prospects" }, { id: "accounts", label: "Companies" }, { id: "signals", label: "Changes" }] },
+  { id: "drafts", label: "Drafts", pages: [{ id: "drafts", label: "Drafts" }] },
+  { id: "settings", label: "Settings", pages: [{ id: "settings", label: "Settings" }, { id: "playbook", label: "Playbook" }, { id: "scoring", label: "Ranking" }] },
+];
+export const hubOf = (r: Route) => HUBS.find((h) => h.pages.some((p) => p.id === r)) ?? HUBS[0]!;

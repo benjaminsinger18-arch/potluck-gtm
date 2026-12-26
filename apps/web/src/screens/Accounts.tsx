@@ -211,7 +211,7 @@ const TIER_RANK: Record<string, number> = { A: 0, B: 1, C: 2, ENTERPRISE: 3, OFF
 function SortBy({ k, label, sort, onSort }: { k: SortKey; label: string; sort: { key: SortKey; dir: 1 | -1 } | null; onSort: (k: SortKey) => void }) {
   const on = sort?.key === k;
   return (
-    <button type="button" onClick={() => onSort(k)} aria-label={`Sort by ${label.toLowerCase()}${on ? (sort.dir === 1 ? ", ascending" : ", descending") : ""}`} className={cn("inline-flex items-center gap-1 hover:text-zinc-100", on && "text-zinc-100")}>
+    <button type="button" onClick={() => onSort(k)} aria-label={`Sort by ${label.toLowerCase()}${on ? (sort.dir === 1 ? ", ascending" : ", descending") : ""}`} className={cn("tap inline-flex items-center gap-1 hover:text-zinc-100", on && "text-zinc-100")}>
       {label}{on && (sort.dir === 1 ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />)}
     </button>
   );
@@ -242,7 +242,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
   };
   const remove = () => {
     if (!confirmDel) { setConfirmDel(true); return; }
-    update((w) => ({ ...w, accounts: w.accounts.filter((x) => x.id !== a.id) }));
+    update((w) => ({ ...w, accounts: w.accounts.filter((x) => x.id !== a.id), drafts: w.drafts.filter((d) => d.accountId !== a.id) }));
     note(`Deleted ${a.name}`, "decision");
     toast(`${a.name} deleted`);
     onClose();
@@ -294,7 +294,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
           <form className="mb-5 space-y-3" onSubmit={(e) => { e.preventDefault(); saveEdit(); }}>
             <label className="block text-xs text-mute">Name<Input className="mt-1" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} aria-invalid={!draft.name.trim()} /></label>
             <label className="block text-xs text-mute">Domain<Input className="mt-1" value={draft.domain} onChange={(e) => setDraft({ ...draft, domain: e.target.value })} aria-invalid={badDomain} /></label>
-            {badDomain && <p role="alert" className="text-xs text-flesh">Not a domain</p>}
+            {badDomain && <p role="alert" className="text-xs text-flesh">Type a web address, like acme.com</p>}
             {draft.fields.map(([k, v], i) => (
               <label key={k} className="block text-xs text-mute">{k}<Input className="mt-1" value={v} onChange={(e) => setDraft({ ...draft, fields: draft.fields.map((f, j) => j === i ? [k, e.target.value] : f) })} /></label>
             ))}
@@ -314,7 +314,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
           </div>
         ))}
         <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-4">
-          {prospect && <ShimmerButton size="sm" onClick={won}><Check size={14} /> Customer</ShimmerButton>}
+          {prospect && <ShimmerButton size="sm" onClick={won}><Check size={14} /> Mark as customer</ShimmerButton>}
           {excludedBy.length
             ? <ShimmerButton variant="ghost" size="sm" onClick={include}><Undo2 size={14} /> Include</ShimmerButton>
             : <ShimmerButton variant="danger" size="sm" onClick={exclude}><Ban size={14} /> Exclude</ShimmerButton>}
@@ -404,7 +404,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
 
   return (
     <div>
-      <SectionTitle title={prospects ? "Prospects" : "Companies"} doc={prospects ? "prospects" : "companies"} sub={has ? `${mine.length.toLocaleString()} total, ${n("A")} to contact first` : undefined}
+      <SectionTitle title={prospects ? "Prospects" : "Companies"} doc={prospects ? "prospects" : "companies"} sub={has ? `${mine.length.toLocaleString()} total${n("A") ? `, ${n("A")} to contact first` : n("B") ? `, ${n("B")} to contact next` : ""}` : undefined}
         right={has && <div className="flex flex-wrap gap-2">
           <ShimmerButton variant="ghost" onClick={() => setImp(true)}><Upload size={16} /> Add</ShimmerButton>
           <ShimmerButton variant="ghost" onClick={exportCsv} disabled={!sorted.length} aria-label={filtered ? `Export ${sorted.length} shown as CSV` : "Export CSV"} title={filtered ? `Export the ${sorted.length} shown` : "Export CSV"}><Download size={16} /><span className="hidden sm:inline">{filtered ? `Export ${sorted.length}` : "Export"}</span></ShimmerButton>

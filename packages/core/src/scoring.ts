@@ -187,7 +187,7 @@ function mergeTwo(a: Account, b: Account, bWins: boolean): Account {
  */
 export function dedupe(accounts: Account[], incoming?: Account[]): Account[] {
   const out: Account[] = [];
-  const byDomain = new Map<string, number[]>();
+  const byDomain = new Map<string, number[]>(), ids = new Set<string>();
   const byName = new Map<string, number[]>(), noSite = new Map<string, number[]>();
   const put = (m: Map<string, number[]>, k: string, i: number) => { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); };
   // Rows from Find carry a place: the same name or website in two places is two businesses.
@@ -204,7 +204,11 @@ export function dedupe(accounts: Account[], incoming?: Account[]): Account[] {
     const isNew = i === undefined;
     const was = isNew ? "" : rootDomain(out[i!]!.domain), wasName = isNew ? "" : normName(out[i!]!.name);
     if (i === undefined) {
-      out.push(a);
+      // Two long names can shorten to the same id. Each company needs its own, or deleting one deletes both.
+      let id = a.id;
+      for (let n = 2; ids.has(id); n++) id = `${a.id}-${n}`;
+      ids.add(id);
+      out.push(id === a.id ? a : { ...a, id });
       i = out.length - 1;
     } else out[i] = mergeTwo(out[i]!, a, wins);
     const d = rootDomain(out[i]!.domain);

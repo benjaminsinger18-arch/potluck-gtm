@@ -2,13 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { TEST_PASSPHRASE } from "./fixtures";
 import { groq, world } from "./world";
 
-async function start(page: Page) {
+async function start(page: Page, sellTo?: RegExp) {
   await page.goto("/");
   await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
   await page.getByLabel("Repeat password").fill(TEST_PASSPHRASE);
   await page.getByRole("button", { name: "Create" }).click();
   const next = page.getByRole("button", { name: /^Next/ }), done = page.getByRole("button", { name: /^Start/ });
   await expect(next).toBeVisible();
+  if (sellTo) await page.getByRole("radio", { name: sellTo }).click();
   for (let i = 0; i < 10 && !(await done.isVisible()); i++) await next.click();
   await done.click();
   await page.getByRole("button", { name: "Close tour" }).click();
@@ -74,7 +75,7 @@ test("find without an AI: a chat app's list goes through the same website check"
 });
 
 test("resellers: school sellers with a contact, one Turn on", async ({ page }) => {
-  await start(page);
+  await start(page, /Telecom, ISPs/);
   await world(page);
   await page.goto("/#/find");
   await page.getByRole("tab", { name: "Resellers" }).click();

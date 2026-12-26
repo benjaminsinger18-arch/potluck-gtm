@@ -15,7 +15,7 @@ const NAMES = new Set(`
 /** Takes the old made-up companies, and everything about them, out of a saved workspace. Real companies are never matched. */
 export function dropOldDemo(ws: Workspace): Workspace {
   const gone = new Set(ws.accounts.filter((a) => a.id === a.domain && NAMES.has(a.id)).map((a) => a.id));
-  if (!gone.size) return ws;
+  if (ws.cleaned || !gone.size) return ws;
   return {
     ...ws,
     accounts: ws.accounts.filter((a) => !gone.has(a.id)),

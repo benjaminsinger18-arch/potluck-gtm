@@ -306,10 +306,9 @@ test("Similar: identical companies share nothing special", async ({ page }) => {
   await page.getByRole("button", { name: /Find similar/ }).click();
   await page.waitForTimeout(800);
   await page.screenshot({ path: OUT + "similar-identical.png", fullPage: true });
-  // Nobody stands out, so no row claims a shared trait. (The neutral 50% itself is checked in tests/unit/ranking.test.ts.)
-  const rows = await page.locator("ol li").allInnerTexts();
-  expect(rows.length).toBeGreaterThan(0);
-  for (const r of rows) expect(r).toContain("0 shared");
+  // Nobody stands out, so nobody is listed as similar. (The neutral 50% itself is checked in tests/unit/ranking.test.ts.)
+  await expect(page.getByRole("main").getByText("Nothing in common yet").first()).toBeVisible();
+  await expect(page.locator("ol li")).toHaveCount(0);
 });
 
 const similarData = basic.trim() + "\n" + [
