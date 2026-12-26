@@ -222,6 +222,9 @@ export function Shell() {
     return () => { gone = true; clearTimeout(t); };
   }, []);
   useEffect(() => { main.current?.scrollTo({ top: 0 }); setMobile(false); }, [r]);
+  // Ask the browser not to clear this data when the disk runs low. Firefox would show a question, so it is left out there.
+  const some = ws.accounts.length > 0;
+  useEffect(() => { if (some && !/firefox/i.test(navigator.userAgent)) void navigator.storage?.persist?.().catch(() => false); }, [some]);
   // When what you pressed is gone (a search result, a link on the old page), the keyboard carries on from the new page.
   const was = useRef(r);
   useEffect(() => {

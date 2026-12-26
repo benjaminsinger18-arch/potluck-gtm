@@ -8,10 +8,11 @@ export const keyOf = (x: Draft) => `${x.accountId}#${channelOf(x)}#${x.step}`;
 export const templatesFor = (ws: Workspace, c: OutreachChannel): Template[] => (c === "email" ? ws.templates : ws[c]);
 
 const OPEN = "potluck:draft-open";
-/** Which draft to show when the Drafts screen opens. */
+/** Which draft to show when the Drafts screen opens. Reading leaves it there: React can throw a first render away. Clear it once the screen is up. */
 export function takeOpen(): { channel?: OutreachChannel; key?: string; sent?: boolean } {
-  try { const v = sessionStorage.getItem(OPEN); sessionStorage.removeItem(OPEN); return v ? JSON.parse(v) : {}; } catch { return {}; }
+  try { const v = sessionStorage.getItem(OPEN); return v ? JSON.parse(v) : {}; } catch { return {}; }
 }
+export const clearOpen = () => { try { sessionStorage.removeItem(OPEN); } catch { /* storage off */ } };
 /** Opens this company's message, writing it first if there isn't one. `opener`: the news to start from. */
 export function startDraft(update: (fn: (w: Workspace) => Workspace) => void, ws: Workspace, s: ScoredAccount, channel: OutreachChannel, opener = "") {
   const all = ws.drafts.filter((d) => d.accountId === s.account.id && channelOf(d) === channel), open = all.find((d) => !d.sent);

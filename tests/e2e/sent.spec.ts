@@ -111,3 +111,36 @@ test("follow-ups can be added after the first emails, and the top card shrinks o
   await page.getByRole("tab", { name: "Templates" }).click();
   await expect(page.getByText("How should it sound?")).toBeVisible();
 });
+
+test("the Dashboard reminds you to back up once there is something to lose, and stops when you did", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
+  await page.getByLabel("Repeat password").fill(TEST_PASSPHRASE);
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: "Skip setup" }).click();
+  await page.getByRole("button", { name: "Close tour" }).click();
+  const card = page.getByText("Back up your work");
+  const add = async (n: number, from = 0) => {
+    await page.goto("/#/accounts");
+    await page.getByRole("button", { name: /^Add( companies)?$/ }).first().click();
+    await page.getByLabel("CSV text").fill("name,domain\n" + Array.from({ length: n }, (_, i) => `Shop ${i + from},shop${i + from}.example`).join("\n"));
+    await page.getByRole("dialog").getByRole("button", { name: /^Add \d/ }).click();
+    await page.goto("/#/dashboard");
+  };
+  await add(3);
+  await expect(page.locator("main h1")).toHaveText("Dashboard");
+  await expect(card).toHaveCount(0);
+  await add(25, 3);
+  await expect(card).toBeVisible();
+  if (process.env.SHOT) { await page.waitForTimeout(3500); await page.screenshot({ path: `${process.env.SHOT}/backup.png`, fullPage: true }); }
+  await page.getByRole("button", { name: "Back up", exact: true }).click();
+  await expect(page.getByText("Never backed up")).toBeVisible();
+  await page.getByLabel("Backup password").fill("backup-test-only-1");
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await file;
+  await expect(page.getByText(/^Last backup /)).toBeVisible();
+  await page.goto("/#/dashboard");
+  await expect(page.locator("main h1")).toHaveText("Dashboard");
+  await expect(card).toHaveCount(0);
+});

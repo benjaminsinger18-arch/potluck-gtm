@@ -29,6 +29,9 @@ export interface Workspace {
   excludes: MatchEntry[];
   drafts: Draft[];
   log: LogEntry[];
+  /** The day you last downloaded or restored a backup, and the day "Later" hides the reminder until. */
+  backedUp?: string;
+  backupLater?: string;
   /** The old made-up companies were taken out once. After that, a name on that list is yours. */
   cleaned?: boolean;
   /** `cleared`: changes since this save that you cleared, so comparing again leaves them out. */

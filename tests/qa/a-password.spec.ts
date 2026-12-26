@@ -442,7 +442,7 @@ test.describe("backup", () => {
     await expect(toastText(page)).toContainText("Backup restored", { timeout: 20_000 });
     await page.waitForTimeout(1000);
     const after = await readWs(page, "after-wipe-fake-2026");
-    const strip = (w: any) => ({ ...w, log: w.log.filter((l: any) => !String(l.text).startsWith("Restored backup")) });
+    const strip = ({ backedUp: _, ...w }: any) => ({ ...w, log: w.log.filter((l: any) => !String(l.text).startsWith("Restored backup")) });
     expect(strip(after)).toEqual(strip(before));
     // survives reload
     await page.reload(); await unlock(page, "after-wipe-fake-2026"); await appOpen(page);

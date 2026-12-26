@@ -1,11 +1,11 @@
 import { useMemo, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
-import { groupOf, isProspect, outbox, touches, sortByGroup, type ScoredAccount } from "@potluck/core";
+import { groupOf, isProspect, addDays, outbox, touches, sortByGroup, type ScoredAccount } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
-import { cn, today } from "@/lib/utils";
-import { openAccounts, openOnCompanies as openOn } from "@/lib/openOn";
+import { cn, sayDay, today } from "@/lib/utils";
+import { SETTINGS_SECTION, openAccounts, openOnCompanies as openOn } from "@/lib/openOn";
 import { Breakdown } from "@/components/Breakdown";
 import { CoinPot } from "@/components/CoinPot";
 import { sayChange } from "@/components/Fields";
@@ -40,7 +40,7 @@ function Tick({ done }: { done: boolean }) {
 }
 
 export function Dashboard() {
-  const { ws, scored: everyone } = useWs();
+  const { ws, update, scored: everyone } = useWs();
   const prospects = everyone.filter(isProspect), scored = everyone.filter((s) => !isProspect(s));
   const showing = prospects.length ? prospects : scored, list = prospects.length ? "prospects" : "accounts";
   // Same groups as Companies: customers sit in A, B or C by score.
@@ -76,6 +76,9 @@ export function Dashboard() {
   const inPot = (counts.get("A") ?? 0) + (counts.get("B") ?? 0), touched = touches(ws.drafts);
   // Who is still left: the ones you already wrote to or called don't need a first call.
   const left = showing.filter((s) => ["A", "B"].includes(groupOf(s)) && !touched.has(s.account.id)).length;
+
+  // Everything lives in this browser. Once there is something to lose, say so, about once a month.
+  const day = today(), risky = (touched.size > 0 || ws.accounts.length >= 25) && (!ws.backedUp || addDays(ws.backedUp, 30) <= day) && (!ws.backupLater || ws.backupLater <= day);
 
   return (
     <div>
@@ -117,6 +120,15 @@ export function Dashboard() {
             : <div className="flex flex-col items-center gap-3 px-4 py-12 text-sm text-mute">None yet.{!ws.accounts.length && <ShimmerButton variant="ghost" onClick={() => openOn("potluck:import")}>Add companies</ShimmerButton>}</div>}
         </Panel>
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-1">
+          {risky && (
+            <Panel title="Back up your work">
+              <p className="text-sm text-mute">It's saved only in this browser. {ws.backedUp ? `Last backup ${sayDay(ws.backedUp)}.` : "Clearing the browser would erase it."}</p>
+              <div className="mt-3 flex items-center gap-2">
+                <ShimmerButton size="sm" onClick={() => { sessionStorage.setItem(SETTINGS_SECTION, "data"); go("settings"); }}>Back up</ShimmerButton>
+                <button type="button" className="tap px-2 py-1 text-sm font-medium text-mute hover:text-fg" onClick={() => update((w) => ({ ...w, backupLater: addDays(day, 7) }))}>Later</button>
+              </div>
+            </Panel>
+          )}
           {done < steps.length && (
             <Panel title={<>Setup <span className="font-normal text-mute tabular-nums">{done}/{steps.length}</span></>}>
               <ul className="-mx-2 -my-1">
