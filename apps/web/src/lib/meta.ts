@@ -5,7 +5,7 @@ declare const __RESET__: boolean;
 declare const __RELAY__: boolean;
 export const CAN_APOLLO: boolean = __RELAY__;
 export const CAN_RESET: boolean = __RESET__;
-export const VERSION = "0.1.13";
+export const VERSION = "0.1.14";
 export const GUIDE_URL = `${REPO_URL}/blob/main/docs/guide.md`;
 
 /** Guide section link, for the ⓘ buttons. */
