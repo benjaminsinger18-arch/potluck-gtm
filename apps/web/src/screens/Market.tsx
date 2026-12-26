@@ -148,6 +148,7 @@ export function Market() {
               <div data-testid="market-size" aria-live="polite" className="mt-3 font-display text-4xl font-bold tracking-tight tabular-nums text-balance sm:text-5xl">
                 {result ? range(result.low, result.high) : roundCount(total)}
               </div>
+              {m.q.loose && m.origin !== "you" && m.q.label === "US" && !m.q.place && !m.q.country && <p className="mt-2 text-sm text-peach">Potluck didn't know “{m.q.loose}”, so this is the whole US. For a place, write it like “in Austin, TX”.</p>}
               <div className="mt-1 text-sm text-mute">{result ? unitOf(m.q) : `${totalUnit(m.q)} in total`}</div>
               {m.origin === "ai" && m.found?.why && <p className="mt-3 text-sm">{m.found.why}</p>}
 

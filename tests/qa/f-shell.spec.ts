@@ -267,10 +267,10 @@ test("Privacy: activity log records what left, counter + clear work", async ({ p
   await expect(log).toContainText("ai:groq");
   await expect(log).toContainText("401");
   await expect(page.getByText("api.groq.com", { exact: true })).toBeVisible(); // Allowed to reach
-  await expect(page.locator('button[title="Activity log"]').first()).toContainText("1 sent");
+  await expect(page.locator('button[title="Activity log"]').first()).toContainText("1 lookup");
   await page.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(page.getByText("Nothing sent yet")).toBeVisible();
-  await expect(page.locator('button[title="Activity log"]').first()).toContainText("0 sent");
+  await expect(page.locator('button[title="Activity log"]').first()).toContainText("0 lookups");
 });
 
 test("Privacy: firewall blocks a host that isn't turned on and logs it", async ({ page, baseURL }) => {

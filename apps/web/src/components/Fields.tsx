@@ -16,7 +16,7 @@ export const NAMES: Record<string, string> = {
 /** A column's name for people: ours when we know it, else yours with a capital and no underscores. */
 export const nameOf = (k: string) => NAMES[k] ?? k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 /** A change with the column's plain name. */
-export const sayChange = (e: SignalEvent) => (e.field ? e.detail.replace(e.field, nameOf(e.field)) : e.detail);
+export const sayChange = (e: SignalEvent) => (!e.field ? e.detail : e.detail.startsWith(`${e.field}:`) ? nameOf(e.field) + e.detail.slice(e.field.length) : e.detail.replace(e.field, nameOf(e.field).toLowerCase()));
 const FIRST = ["trigger", "trigger_date", "source", "contact", "contact_title", "email", "phone", "contact_source", "segment", "about", "need", "linkedin", "careers_page", "site_hiring"];
 const rank = (k: string) => { const i = FIRST.indexOf(k); return i < 0 ? FIRST.length : i; };
 /** Kept with the company, but not worth a line: an id, a tick, and the email text, which has its own place in Drafts. */

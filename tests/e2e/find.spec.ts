@@ -356,3 +356,19 @@ test("look up on Ranking: PeeringDB fills in your networks after one Turn on", a
   await expect(page.getByText("1 to go")).toBeVisible();
   await expect(page.getByText("1 hit", { exact: true }).first()).toBeVisible();
 });
+
+test("market: a place Potluck doesn't know is said out loud, not just counted as the US", async ({ page }) => {
+  await open(page, "market");
+  await page.route((u) => u.hostname !== "127.0.0.1", (r) => {
+    const u = new URL(r.request().url());
+    return u.searchParams.get("cube") === "pums_5" ? json(r, { data: [{ State: "Texas", "State ID": "04000US48", Age: 30, "Total Population": 5_000_000 }] }) : r.abort();
+  });
+  await page.getByLabel("Customers and place").fill("atlantis adults");
+  await page.getByRole("button", { name: "Count them" }).click();
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByTestId("market-size")).toBeVisible();
+  await expect(page.getByText(/Potluck didn.t know “atlantis/)).toBeVisible();
+  await page.getByLabel("Customers and place").fill("adults in Texas");
+  await page.getByRole("button", { name: "Count them" }).click();
+  await expect(page.getByText("Potluck didn't know")).toHaveCount(0);
+});

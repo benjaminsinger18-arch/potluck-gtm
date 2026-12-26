@@ -30,7 +30,7 @@ Plus packs for 13 industries you might sell to. More in the [guide's About secti
 | | |
 |:---|:---|
 | **Size a market** | "Guitar players in Houston", in any wording: how many, from which sources, and where to reach them. [Market](docs/guide.md#market) |
-| **Find** | Companies that would buy from you, each checked on its own website. Also US networks and data centers, resellers, and local businesses by town. Free public sources. [Find](docs/guide.md#find) |
+| **Find** | Companies that would buy from you, each checked on its own website. Also local businesses by town, and US networks and resellers if you sell to them. Free public sources. [Find](docs/guide.md#find) |
 | **Rank** | Score companies with rules that fit your world and sort them into groups A, B and C. [Ranking](docs/guide.md#ranking) |
 | **Playbook** | Have one? Paste it or drop the file, and it fills in the app. No playbook? Potluck helps you make one. [Playbook](docs/guide.md#playbook) |
 | **Your style** | Your voice, words to never use, logo and color, used in every draft and across the app. [Your style](docs/guide.md#your-style) |
@@ -38,7 +38,7 @@ Plus packs for 13 industries you might sell to. More in the [guide's About secti
 | **Draft** | Emails, LinkedIn messages and call scripts. Say how they should sound in plain words. Anything to check is highlighted. Never sent. [Drafts](docs/guide.md#drafts) |
 | **Any AI or none** | Claude, OpenAI, Gemini, OpenRouter, Groq, Mistral, Ollama, LM Studio, any OpenAI-compatible URL, copy-paste, or rules only. [AI](docs/guide.md#ai-providers) |
 
-![Find: US networks and data centers, best first](docs/img/find.png)
+![Find: companies that would buy from you, best first](docs/img/find.png)
 
 ![Draft studio](docs/img/drafts-letter.png)
 

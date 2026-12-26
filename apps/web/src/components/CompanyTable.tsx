@@ -55,7 +55,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
                 <div className="flex items-center gap-3">
                   <CompanyIcon name={a.name} domain={a.domain} on={CAN_APOLLO && icons} className="hidden h-8 w-8 sm:grid" />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2"><span className="line-clamp-2 font-medium text-zinc-100 @2xl:line-clamp-1" title={a.name}>{sayName(a.name)}</span>{s.grade && <TierBadge static tier={s.tier} />}</div>
+                    <div className="flex items-center gap-2"><span className="line-clamp-2 font-medium text-zinc-100" title={a.name}>{sayName(a.name)}</span>{s.grade && <TierBadge static tier={s.tier} />}</div>
                     {a.domain && <div className="truncate text-xs text-mute"><a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" className="hover:text-rind hover:underline">{a.domain}</a></div>}
                     {(type || place) && <div className={cn("truncate text-xs text-mute", type ? under : "@2xl:hidden")}>{type}{place && <span className="@2xl:hidden">{type ? ", " : ""}{place}</span>}</div>}
                   </div>

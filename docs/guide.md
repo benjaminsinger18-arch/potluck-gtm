@@ -113,7 +113,7 @@ The first screen asks you to set a password. It creates an encrypted vault in th
 
 What leaves your device:
 - **Nothing,** until you turn on a data source or pick a cloud AI provider. Setup turns on the sources that fit your field. They send only when you press **Find info** or **Find**.
-- Every outbound request is listed in the **activity log** (the "sent" counter in the top bar, also under Settings → Privacy). Requests to hosts you haven't turned on are blocked, and shown as blocked.
+- Every outbound request is listed in the **activity log** (the "lookups" counter in the menu, also under Settings → Privacy). Requests to hosts you haven't turned on are blocked, and shown as blocked.
 
 ## Setup wizard and packs
 
