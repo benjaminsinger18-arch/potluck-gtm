@@ -38,6 +38,11 @@ describe("who to reach, from their own pages", () => {
     expect(jobFit("Executive Vice President, Director of Commercial Lending", B)).toBeGreaterThan(jobFit("Chief Credit Officer", B));
     expect(jobFit("Chief Lending Officer", B)).toBeGreaterThan(jobFit("Executive Vice President, Director of Commercial Lending", B));
   });
+  it("doesn't take a customer in a success story for staff", () => {
+    const names = (h: string) => readContacts(h, D).people.map((p) => p.name);
+    expect(names("<p>Karen Reski</p><p>Founder of Mason Jars Company</p><p>Al Dorn</p><p>Owner, Dorn Bakery</p>")).toEqual([]);
+    expect(names("<p>Pat Moss</p><p>President of Acme Bank</p><p>Lee Park</p><p>President of Commercial Banking</p><p>Jo Lind</p><p>Founder, President and CEO</p><p>Di Ross</p><p>Director of Commercial Lending,</p>")).toEqual(["Pat Moss", "Lee Park", "Jo Lind", "Di Ross"]);
+  });
   it("has backups, and says they are backups", () => {
     const r = at(`<p>Pat Moss</p><p>Chief Financial Officer</p><p>Main</p><p>(401) 555-0100</p>`);
     expect(r.contact?.name).toBe("Pat Moss"); expect(r.stand_in).toMatch(/doesn't name a Chief Lending Officer/);

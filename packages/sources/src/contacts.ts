@@ -52,6 +52,16 @@ function linesOf(html: string): string[] {
 }
 const phonesIn = (t: string) => [...t.matchAll(PHONE)].map((m) => ({ at: m.index, end: m.index + m[0].length, phone: cleanPhone(m[0].replace(/\s*(?:ext\.?|x|extension)\s*\d+$/i, "")), ext: m[4] })).filter((p) => p.phone).map((p) => ({ ...p, phone: `${p.phone}${p.ext ? ` ext. ${p.ext}` : ""}` }));
 
+/** "Founder of Mason Jars Company" on a bank's site is a customer, not someone who works there. */
+function elsewhere(title: string, own: string): boolean {
+  const m = title.match(/\b(founder|owner|president|ceo|chief executive officer|director|partner|principal)(,| of| at) (.+)$/i);
+  if (!m) return false;
+  const at = m[3]!, words = at.toLowerCase().match(/[a-z]+/g) ?? [], mine = letters(own);
+  if (words.some((w) => w.length > 3 && w !== "bank" && mine.includes(w)) || (words.length > 1 && mine.includes(words.map((w) => w[0]).join(""))) || /^(?:the|our) (?:bank|company|firm|board)\b/i.test(at)) return false;
+  if (/\b(?:Inc|LLC|Ltd|Co|Corp|Company|Foundation|Association|Farms?|Club|University|College)\b\.?/.test(at)) return true;
+  return /founder|owner/i.test(m[1]!) && (m[2] !== "," || !isTitle(at));
+}
+
 /** Everyone named with a job title, and every department line, on one page. */
 export function readContacts(html: string, domain: string, team?: string, roster = false): { people: Person[]; lines: Line[]; junk: string[] } {
   // Only a licensed lender has an NMLS number, so a name above one is a lender even when the page gives no title.
@@ -76,7 +86,7 @@ export function readContacts(html: string, domain: string, team?: string, roster
     if (!got && t.length > 60 && !/\b(?:former|retire[ds]?|retiring|retirement|late|passed away|succeeds?)\b/i.test(t)) for (const x of t.matchAll(PROSE)) if (isName(x[1]!) && !people.some((p) => p.name === x[1])) people.push({ name: x[1]!, title: x[2]!.trim() });
     // "The board has named Tina Call President & CEO", "Paul Pick's Transition to Chief Lending Officer".
     if (!got) for (const re of MOVED) { const x = t.match(re); if (x && isName(x[1]!) && !people.some((p) => p.name === x[1])) people.push({ name: x[1]!, title: x[2]!.trim() }); }
-    if (got) got.title = got.title.replace(/^[A-Z]\w+: /, "").replace(/\s*\b(?:learn|read|view|see) (?:more|bio|profile)\b.*$/i, "");
+    if (got) got.title = got.title.replace(/^[A-Z]\w+: /, "").replace(/\s*\b(?:learn|read|view|see) (?:more|bio|profile)\b.*$/i, "").replace(/[\s,;/&-]+$/, "");
     if (got) { who = people.find((p) => p.name === got.name); if (!who) people.push(who = got); left = 9; }
     // Another name without a title, or a new heading far below: what follows isn't theirs.
     else if (isName(t) || /^(?:call|e-?mail|contact|phone|reach|visit|write|find)(?:\s+(?:to )?(?:us|our)\b|$)/i.test(t) || --left <= 0) who = undefined;
@@ -99,7 +109,7 @@ export function readContacts(html: string, domain: string, team?: string, roster
     }
     for (const e of em) lines.push({ label: `${(bits[i - 1] ?? "").slice(-60)} ${t.slice(0, 60)} ${e.split("@")[0]!.replace(/[._-]+/g, " ")}`, email: e });
   });
-  return { people, lines, junk };
+  return { people: people.filter((p) => !elsewhere(p.title, own ?? "")), lines, junk };
 }
 
 const SENIOR: [RegExp, number][] = [[/\bexecutive vice|\bevp\b/i, 30], [/\bsenior vice|\bsvp\b|\bhead of\b|\bsenior (?:commercial )?(?:lending|loan|credit)/i, 24], [/\bdirector\b|\bmanager\b|\bteam lead/i, 20], [/\bvice president\b|\bvp\b/i, 10], [/\bofficer\b/i, 6]];
