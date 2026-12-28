@@ -78,6 +78,9 @@ describe("matching", () => {
     expect(m("Totally Different", "acme.com")?.kind).toBe("exact");
     expect(m("Blue Harbor Cloud")?.kind).toBe("likely");
     expect(m("Harbor Freight")).toBeNull();
+    const n = buildMatcher([{ name: "Ridge Workers Union 42" }]);
+    expect(n("Ridge Workers Union 43")).toBeNull();
+    expect(n("Ridge Workers Union")?.kind).toBe("likely");
   });
 });
 

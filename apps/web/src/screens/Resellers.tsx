@@ -51,7 +51,7 @@ export function Resellers() {
   const rows = useMemo(() => {
     const own = matchOwn(list ?? [], ws.accounts), words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return scoreAll((list ?? []).filter((a) => !own.has(a.id) && (!state || a.fields.state === state) && words.every((w) => `${a.name} ${a.domain ?? ""} ${a.fields.city ?? ""}`.toLowerCase().includes(w))), ws.config, { customers: ws.customers, excludes: ws.excludes })
-      .filter((s) => s.tier !== "CUSTOMER" && s.tier !== "EXCLUDED").sort((a, b) => b.fit - a.fit || b.score - a.score || Number(b.account.fields.school_buyers) - Number(a.account.fields.school_buyers));
+      .filter((s) => s.tier !== "CUSTOMER" && s.tier !== "EXCLUDED").sort((a, b) => b.fit - a.fit || b.score - a.score || (Number(b.account.fields.school_buyers) || 0) - (Number(a.account.fields.school_buyers) || 0));
   }, [list, q, state, ws.accounts, ws.config, ws.customers, ws.excludes]);
   const shown = rows.slice(0, limit), chosen = shown.filter((s) => picked.has(s.account.id)), look = seen ? rows.find((s) => s.account.id === seen) : undefined;
   const keep = (l: ScoredAccount[]) => {

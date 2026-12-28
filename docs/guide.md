@@ -268,7 +268,7 @@ Federal contractors, Health providers and Nonprofits search the town only, whate
 
 Companies you want to win: everything you save from [Find](#find), plus lists you add here with **Add**. They are scored and drafted like the rest, but stay out of [Companies](#companies).
 
-The four carts are your groups: **Gold** (A), **Silver** (B), **Copper** (C) and **Unsorted** (the rest). Press a cart to see only that group. Press it again, or **Show all**, to go back.
+The four stacks are your groups: **Gold** (A), **Silver** (B), **Copper** (C) and **Unsorted** (the rest). Press one to see only that group. Press it again, or **Show all**, to go back.
 
 Won one? Open it and press **Mark as customer**. It moves to Companies and gets no more drafts. A company on your customer list is never shown as a prospect.
 
@@ -313,6 +313,9 @@ The table says exactly what each source sends, and to whom. Results are cached, 
 | iPhone app | Rating, number of ratings, last update | The company name, to Apple's public App Store search. Only an app that names the company's own website counts | Browser |
 | Government contracts | US federal contracts of the last two years, and which agencies | The company name, to api.usaspending.gov | Browser |
 | Website age | The year the web address was registered | The company domain, to the public registry for .com, .net and .org | Browser |
+| Website rank | How busy the website is, and if that is going up or down | The company domain, to Tranco | Browser |
+| French companies | Staff size, yearly sales, founding year, open offices | The company name, to the French register, only for companies in France | Browser |
+| Norwegian companies | Exact number of employees, founding year, town | The company name, to the Norwegian register, only for companies in Norway | Browser |
 | FDA recalls | Drug, device and food recalls of the last three years | The company name, to api.fda.gov. Only for health and food companies | Browser |
 | Clinical trials | Trials running now | The company name, to ClinicalTrials.gov. Only for health companies | Browser |
 | Nonprofit money | Yearly income and assets of US nonprofits | The name, to ProPublica's nonprofit search. Others are skipped | Helper app |

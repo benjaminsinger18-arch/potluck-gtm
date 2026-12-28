@@ -225,7 +225,9 @@ export function Scoring() {
                           </Select>
                           {needs !== "none" && <Input defaultValue={valueText(r)} key={r.op + r.id + valueText(r)} onBlur={(e) => setRule(r.id, { value: parseValue(r.op, e.target.value) })}
                             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                            aria-invalid={needs === "range" && Array.isArray(r.value) && r.value.length === 1} title={needs === "range" ? "Two numbers: min, max" : undefined}
                             placeholder={needs === "range" ? "min, max" : needs === "list" ? "a, b, c" : "value"} className="py-1.5 text-xs" aria-label={`Value ${ri + 1}`} />}
+                          {needs === "range" && Array.isArray(r.value) && r.value.length === 1 && <p role="alert" className="text-xs text-flesh sm:col-span-full">Type two numbers, like 50, 1000</p>}
                         </div>
                       </motion.div>
                     )}

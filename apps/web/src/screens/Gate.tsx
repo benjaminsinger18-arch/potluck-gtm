@@ -1,11 +1,11 @@
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Gift, ShieldCheck, Cpu, ListOrdered, Radar, PenLine, Info } from "lucide-react";
 import { FaGithub as Github } from "react-icons/fa";
 import { passwordOk, strength } from "@potluck/core";
 import * as vault from "@/lib/vault";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
-import { Input, Modal } from "@/components/ui";
+import { Input, Modal, field } from "@/components/ui";
 import { toast } from "@/components/watermelon/toast";
 import { cn } from "@/lib/utils";
 import { PotOfGold } from "./PotOfGold";
@@ -44,7 +44,10 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
   const [hint, setHint] = useState<string | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   useEffect(() => { if (CAN_RESET && !isNew) void vault.resetHint().then(setHint, () => undefined); }, [isNew]);
-  const s = strength(pass);
+  const s = strength(pass), box = useRef<HTMLInputElement>(null);
+
+  // Keep a wrong password, selected, so one typo is quick to fix. After the shake: it rebuilds the box.
+  useEffect(() => { if (shake && !isNew) box.current?.select(); }, [shake, isNew]);
 
   const fail = (msg: string) => { setErr(msg); setShake((x) => x + 1); };
 
@@ -63,7 +66,7 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
         await onOpen();
       }
       else if (await vault.unlock(pass)) await onOpen();
-      else { fail("Wrong password"); setPass(""); }
+      else fail("Wrong password");
     } catch (e) {
       if (e instanceof vault.VaultExists) { setPass(""); setPass2(""); onExists?.(); return; }
       fail(/dynamically imported|module script|import/i.test((e as Error)?.message ?? "") ? "Potluck was updated. Reload the page." : "Couldn't open. Try again.");
@@ -79,7 +82,7 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
 
   return (
     <div className="band relative min-h-full overflow-x-hidden">
-      <Lucky className="pointer-events-none absolute bottom-0 left-[max(1.25rem,calc(50%-35rem))] hidden h-40 w-auto lg:[@media(min-height:760px)]:block" />
+      <Lucky bow className="pointer-events-none absolute bottom-8 left-[max(1.25rem,calc(50%-35rem))] hidden h-24 w-24 lg:[@media(min-height:760px)]:block" />
       <div className="mx-auto grid min-h-full max-w-6xl items-center gap-10 px-5 py-10 md:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
         <div className="text-center lg:text-left">
           <h1 className="font-brand text-6xl leading-[0.92] font-extrabold tracking-[-0.035em] md:text-8xl">
@@ -99,15 +102,15 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
         </div>
 
         <div className="mx-auto w-full max-w-sm">
-          <CoinPot rainbow coins={SHOW} className="-mx-4 mb-2 h-60 md:h-72" fallback={<PotOfGold rainbow className="h-auto w-56 md:w-64" />} />
+          <CoinPot rainbow coins={SHOW} className="-mx-4 mb-2 h-60 md:h-72" fallback={<PotOfGold className="h-auto w-56 md:w-64" />} />
           <motion.div key={shake} animate={shake ? { x: [0, -8, 8, -5, 5, 0] } : {}} transition={{ duration: 0.35 }}
             className="panel relative rounded-3xl p-6">
             <h2 className="font-display text-2xl font-bold">{isNew ? "Set a password" : "Welcome back"}</h2>
             {isNew && !CAN_RESET && <p className="mt-1 text-sm text-mute">No reset. Write it down.</p>}
             <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="mt-5 space-y-3" noValidate>
               <div className="relative">
-                <Input type={show ? "text" : "password"} autoFocus autoComplete={isNew ? "new-password" : "current-password"} placeholder="Password"
-                  value={pass} onChange={(e) => { setPass(e.target.value); setErr(""); }} aria-label="Password" aria-invalid={!!err} aria-describedby={err ? "gate-err" : undefined} className="pr-10" />
+                <input ref={box} type={show ? "text" : "password"} autoFocus autoComplete={isNew ? "new-password" : "current-password"} placeholder="Password"
+                  value={pass} onChange={(e) => { setPass(e.target.value); setErr(""); }} aria-label="Password" aria-invalid={!!err} aria-describedby={err ? "gate-err" : undefined} className={cn(field, "pr-10")} />
                 <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-mute hover:text-zinc-100" aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
               </div>
               {isNew && (

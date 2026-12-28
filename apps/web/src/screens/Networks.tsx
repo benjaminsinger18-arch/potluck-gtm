@@ -187,7 +187,7 @@ export function Networks() {
 
           <section aria-label="Results">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 className="font-display text-lg font-bold" aria-live="polite">{rows.length.toLocaleString()} {rows.length === 1 ? "company" : "companies"}</h2>
+              <h2 className="font-display text-lg font-bold" aria-live="polite">{rows.length.toLocaleString()} {rows.length === 1 ? "company" : "companies"}{filtered && rows.length > 0 && <button type="button" onClick={clear} className="tap ml-3 font-sans text-sm font-medium text-rind hover:underline">Clear filters</button>}</h2>
               <div className="flex flex-wrap items-center gap-2">
                 <Segmented size="sm" label="Group" value={f.tier} onChange={(v) => set({ tier: v })} options={[{ id: "", label: "All" }, ...["A", "B", "C"].map((t) => ({ id: t, label: `${t} ${typed.filter((s) => s.tier === t).length}` })), { id: "ENTERPRISE", label: `Huge ${typed.filter((s) => s.tier === "ENTERPRISE").length}` }]} />
                 <Select aria-label="Sort" className="w-auto py-1.5 text-xs" value={sort} onChange={(e) => set({ sort: e.target.value as typeof f.sort })}>

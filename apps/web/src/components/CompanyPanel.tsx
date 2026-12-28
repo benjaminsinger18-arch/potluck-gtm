@@ -11,7 +11,12 @@ export const H3 = ({ children }: { children: ReactNode }) => <h3 className="mb-2
 export function CompanyPanel({ s, score = s.fit, onClose, children }: { s: ScoredAccount; score?: number; onClose: () => void; children: ReactNode }) {
   const a = s.account;
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // While you type, Escape only leaves the field, or your edit would be gone.
+      const at = e.target instanceof Element ? e.target.closest<HTMLElement>("aside input, aside textarea, aside select") : null;
+      if (at) at.blur(); else onClose();
+    };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);

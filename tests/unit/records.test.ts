@@ -34,6 +34,26 @@ describe("a long lookup", () => {
     const r = await enrich(Array.from({ length: 40 }, (_, i) => acct(`A${i}`)), [src("down", async () => { asked++; throw new Error("429"); }), src("up", async () => ({ fields: { ok: true } }))], { fetch }, undefined, 2);
     expect(asked).toBeLessThan(8); expect(r.errors).toHaveLength(asked); expect(r.accounts.every((a) => a.fields.ok)).toBe(true);
   });
+  it("ranks a website and says which way it is going", async () => {
+    const day = (n: number, rank: number) => ({ date: `2026-12-${String(n).padStart(2, "0")}`, rank });
+    expect((await run("web-rank", acct("Acme"), () => ({ ranks: [day(27, 900), day(10, 1000), day(1, 1300)] }))).fields).toEqual({ web_rank: 900, web_trend: "Going up" });
+    expect((await run("web-rank", acct("Acme"), () => ({ ranks: [day(27, 900), day(26, 1300)] }))).fields).toEqual({ web_rank: 900 }); // two days say nothing about a month
+    expect(await run("web-rank", acct("Acme"), () => ({ ranks: [] }))).toEqual({});
+  });
+  it("asks a national register only about its own companies, and takes one sure match", async () => {
+    let asked = 0;
+    const fr = (n: string, o = {}) => ({ nom_raison_sociale: n, etat_administratif: "A", tranche_effectif_salarie: "42", date_creation: "2013-07-15", nombre_etablissements_ouverts: 3, finances: { 2023: { ca: 1 }, 2024: { ca: 311448000 } }, ...o });
+    const data = { results: [fr("DOCTOPLUS"), fr("LH DOCTOPLUS")] };
+    expect((await run("france", acct("Doctoplus", "doctoplus.fr"), () => data)).fields).toEqual({ staff_band: "1,000 to 1,999", sales_eur: 311448000, sales_year: 2024, founded: 2013, open_offices: 3 });
+    expect(await run("france", acct("Doctoplus", "doctoplus.com"), () => { asked++; return data; })).toEqual({});
+    expect(await run("france", acct("Doctoplus", "doctoplus.fr", { country: "Germany" }), () => { asked++; return data; })).toEqual({});
+    expect(asked).toBe(0);
+    expect(await run("france", acct("Doctoplus", "doctoplus.fr"), () => ({ results: [fr("Doctoplus"), fr("Doctoplus")] }))).toEqual({});
+    const no = (navn: string, o = {}) => ({ navn, antallAnsatte: 40, stiftelsesdato: "1972-09-18", forretningsadresse: { poststed: "STAVANGER" }, ...o });
+    const list = { _embedded: { enheter: [no("NORDFISK AS", { hjemmeside: "www.nordfisk.no", antallAnsatte: 210 }), no("NORDFISK AS")] } };
+    expect((await run("norway", acct("Nordfisk", "nordfisk.no"), () => list)).fields).toEqual({ employees: 210, founded: 1972, city: "Stavanger" });
+    expect(await run("norway", acct("Nordfisk", "other.no"), () => list)).toEqual({});
+  });
   it("adds what each slow source found without undoing the others", () => {
     const base = acct("A", "a.com", { x: 1, y: 1 }), one = { ...base, fields: { x: 2, y: 1 } }, two = { ...base, fields: { x: 3, y: 1, z: 1 }, lists: { h: ["n"] } };
     expect(addNew(addNew(base, base, one), base, two)).toMatchObject({ fields: { x: 2, y: 1, z: 1 }, lists: { h: ["n"] } });

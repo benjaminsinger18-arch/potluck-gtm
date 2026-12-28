@@ -52,6 +52,72 @@ export const domainAgeSource: Source = {
   },
 };
 
+/* ---------- website rank ---------- */
+
+const tranco = lane(1050);
+
+export const webRankSource: Source = {
+  id: "web-rank", label: "Website rank", emoji: "📈", late: 1,
+  blurb: "How busy the website is, from 1 to 1,000,000, and whether that is going up or down this month.",
+  sends: "The company domain, to Tranco, a public university ranking of websites.",
+  hosts: ["tranco-list.eu"], browser: true,
+  async run(a, ctx) {
+    const d = rootDomain(a.domain ?? "");
+    if (!d) return {};
+    const j = (await cachedJson(tranco(ctx), `https://tranco-list.eu/api/ranks/domain/${encodeURIComponent(d)}`)) as { ranks?: { date: string; rank: number }[] } | null;
+    const days = (j?.ranks ?? []).filter((r) => r.rank > 0).sort((x, y) => y.date.localeCompare(x.date)), now = days[0], then = days.at(-1);
+    if (!now || !then) return {}; // not among the top million
+    const long = Date.parse(now.date) - Date.parse(then.date) >= 14 * 864e5, moved = then.rank / now.rank;
+    return { fields: { web_rank: now.rank, ...(long ? { web_trend: moved >= 1.1 ? "Going up" : moved <= 1 / 1.1 ? "Going down" : "Steady" } : {}) } };
+  },
+};
+
+/* ---------- national company registers ---------- */
+
+const inLand = (a: Account, tld: string, names: string[]) => { const c = String(a.fields.country ?? "").trim().toLowerCase(); return c ? names.includes(c) : (a.domain ?? "").toLowerCase().endsWith(`.${tld}`); };
+/** The register's staff bands. */
+const STAFF: Record<string, string> = { "01": "1 to 2", "02": "3 to 5", "03": "6 to 9", 11: "10 to 19", 12: "20 to 49", 21: "50 to 99", 22: "100 to 199", 31: "200 to 249", 32: "250 to 499", 41: "500 to 999", 42: "1,000 to 1,999", 51: "2,000 to 4,999", 52: "5,000 to 9,999", 53: "10,000 or more" };
+type French = { nom_raison_sociale?: string | null; nom_complet?: string; etat_administratif?: string; nombre_etablissements_ouverts?: number; tranche_effectif_salarie?: string | null; date_creation?: string | null; finances?: Record<string, { ca?: number | null }> | null };
+
+export const franceSource: Source = {
+  id: "france", label: "French companies", emoji: "🇫🇷",
+  blurb: "Staff size, yearly sales, founding year and open offices, for companies in France.",
+  sends: "The company name, to the French government's company register. Only for companies in France.",
+  hosts: ["recherche-entreprises.api.gouv.fr"], browser: true,
+  async run(a, ctx) {
+    const name = plainName(a);
+    if (!inLand(a, "fr", ["fr", "fra", "france"]) || name.length < 3) return {};
+    const j = (await cachedJson(ctx, `https://recherche-entreprises.api.gouv.fr/search?${new URLSearchParams({ q: name, per_page: "10" })}`)) as { results?: French[] } | null;
+    const same = (j?.results ?? []).filter((r) => r.etat_administratif === "A" && [r.nom_raison_sociale, r.nom_complet].some((n) => n && norm(n) === norm(name)));
+    if (same.length !== 1) return {};
+    const r = same[0]!, year = Object.keys(r.finances ?? {}).filter((y) => (r.finances![y]?.ca ?? 0) > 0).sort().at(-1), staff = STAFF[r.tranche_effectif_salarie ?? ""], founded = Number(r.date_creation?.slice(0, 4));
+    return { fields: {
+      ...(staff ? { staff_band: staff } : {}), ...(year ? { sales_eur: r.finances![year]!.ca!, sales_year: Number(year) } : {}),
+      ...(founded > 1600 ? { founded } : {}), ...(r.nombre_etablissements_ouverts ? { open_offices: r.nombre_etablissements_ouverts } : {}),
+    } };
+  },
+};
+
+type Norse = { navn: string; antallAnsatte?: number; hjemmeside?: string; stiftelsesdato?: string; konkurs?: boolean; forretningsadresse?: { poststed?: string } };
+
+export const norwaySource: Source = {
+  id: "norway", label: "Norwegian companies", emoji: "🇳🇴",
+  blurb: "The exact number of employees, founding year and town, for companies in Norway.",
+  sends: "The company name, to Norway's company register. Only for companies in Norway.",
+  hosts: ["data.brreg.no"], browser: true,
+  async run(a, ctx) {
+    const name = plainName(a), d = rootDomain(a.domain ?? "");
+    if (!inLand(a, "no", ["no", "nor", "norway", "norge"]) || name.length < 3) return {};
+    const j = (await cachedJson(ctx, `https://data.brreg.no/enhetsregisteret/api/enheter?${new URLSearchParams({ navn: name, size: "20" })}`)) as { _embedded?: { enheter?: Norse[] } } | null;
+    const all = j?._embedded?.enheter ?? [], site = d ? all.filter((r) => rootDomain(r.hjemmeside ?? "") === d) : [];
+    // The register's own website decides. Without one, only a single company with this name counts.
+    const named = (site.length ? site : all).filter((r) => norm(r.navn) === norm(name)), hit = named.length === 1 ? named[0] : site.length === 1 ? site[0] : undefined;
+    if (!hit) return {};
+    const founded = Number(hit.stiftelsesdato?.slice(0, 4)), town = hit.forretningsadresse?.poststed;
+    return { fields: { ...(hit.antallAnsatte ? { employees: hit.antallAnsatte } : {}), ...(founded > 1600 ? { founded } : {}), ...(town ? { city: town.charAt(0) + town.slice(1).toLowerCase() } : {}), ...(hit.konkurs ? { bankrupt: true } : {}) } };
+  },
+};
+
 /* ---------- legal name and parent ---------- */
 
 type Lei = { attributes: { lei: string; entity: { legalName: { name: string }; status: string; headquartersAddress: { city?: string; region?: string; country?: string } } }; relationships?: Record<string, { links?: Record<string, string> }> };

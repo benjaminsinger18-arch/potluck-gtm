@@ -71,7 +71,7 @@ export function ScoreBar({ score, max = 100, groups }: { score: number; max?: nu
   );
 }
 
-const field = "w-full min-w-0 rounded-xl border border-line bg-ink-2 px-3 py-2 text-sm text-zinc-100 placeholder:text-mute transition focus:border-rind/60 focus:outline-none focus:ring-2 focus:ring-rind/20 disabled:opacity-50";
+export const field = "w-full min-w-0 rounded-xl border border-line bg-ink-2 px-3 py-2 text-sm text-zinc-100 placeholder:text-mute transition focus:border-rind/60 focus:outline-none focus:ring-2 focus:ring-rind/20 disabled:opacity-50";
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input className={cn(field, className)} {...p} />;
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cn(field, "min-h-24 text-sm leading-relaxed", className)} {...p} />;
 export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cn(field, "select-chevron appearance-none pr-9", className)} {...p} />;
@@ -267,7 +267,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
 export function Empty({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line px-6 py-12 text-center">
-      {!icon && <Lucky job="find" className="h-24 w-auto" />}
+      {!icon && <Lucky className="mb-1 h-20 w-20" />}
       {icon && <div className="mb-1 grid h-10 w-10 place-items-center rounded-lg bg-ink-3 text-rind">{icon}</div>}
       <h3 className="text-base font-semibold">{title}</h3>
       {children && <div className="max-w-sm text-sm text-mute">{children}</div>}

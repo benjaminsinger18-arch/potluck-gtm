@@ -227,9 +227,12 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
   const [confirmDel, setConfirmDel] = useState(false);
   useEffect(() => { if (!confirmDel) return; const t = setTimeout(() => setConfirmDel(false), 4000); return () => clearTimeout(t); }, [confirmDel]);
   const badDomain = draft.domain.trim() !== "" && !validDomain(draft.domain);
+  // A number stays a number, or the ranking rules can't read it. Empty clears it.
+  const badNumber = (k: string, v: string) => typeof a.fields[k] === "number" && v.trim() !== "" && typeof coerce(v) !== "number";
+  const badNumbers = draft.fields.some(([k, v]) => badNumber(k, v));
   const saveEdit = () => {
     const name = draft.name.trim();
-    if (!name || badDomain) return;
+    if (!name || badDomain || badNumbers) return;
     const domain = validDomain(draft.domain) || undefined;
     update((w) => ({ ...w, accounts: w.accounts.map((x) => x.id !== a.id ? x : {
       ...x, name, domain, updatedAt: new Date().toISOString(),
@@ -303,10 +306,10 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
             <label className="block text-xs text-mute">Domain<Input className="mt-1" value={draft.domain} onChange={(e) => setDraft({ ...draft, domain: e.target.value })} aria-invalid={badDomain} /></label>
             {badDomain && <p role="alert" className="text-xs text-flesh">Type a web address, like acme.com</p>}
             {draft.fields.map(([k, v], i) => (
-              <label key={k} className="block text-xs text-mute">{nameOf(k)}<Input className="mt-1" value={v} onChange={(e) => setDraft({ ...draft, fields: draft.fields.map((f, j) => j === i ? [k, e.target.value] : f) })} /></label>
+              <label key={k} className="block text-xs text-mute">{nameOf(k)}<Input className="mt-1" value={v} aria-invalid={badNumber(k, v)} onChange={(e) => setDraft({ ...draft, fields: draft.fields.map((f, j) => j === i ? [k, e.target.value] : f) })} />{badNumber(k, v) && <span role="alert" className="mt-1 block text-flesh">Type a number, like 1200</span>}</label>
             ))}
             <div className="flex gap-2">
-              <ShimmerButton type="submit" size="sm" disabled={!draft.name.trim() || badDomain}>Save</ShimmerButton>
+              <ShimmerButton type="submit" size="sm" disabled={!draft.name.trim() || badDomain || badNumbers}>Save</ShimmerButton>
               <ShimmerButton type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>Cancel</ShimmerButton>
             </div>
           </form>

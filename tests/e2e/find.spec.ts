@@ -132,6 +132,15 @@ test("market: size, edit the share, copy, hand over to Find", async ({ page }) =
   await page.getByLabel("Highest share").fill("10");
   await expect(size).toHaveText("20,000");
   await expect(page.getByText("Your estimate")).toBeVisible();
+  // a reload keeps the question, the answer and the share you typed
+  await page.waitForTimeout(1000);
+  await page.reload();
+  await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
+  await page.getByRole("button", { name: "Unlock" }).click();
+  await page.goto("/#/market");
+  await expect(page.getByLabel("Customers and place")).toHaveValue("pet owners in new england area");
+  await expect(size).toHaveText("20,000");
+  await expect(page.getByLabel("Lowest share")).toHaveValue("10");
   await page.getByLabel("Highest share").fill("5");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(3500); // confetti and dialog gone

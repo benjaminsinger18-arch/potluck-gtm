@@ -155,15 +155,16 @@ test.describe("gate: new password", () => {
 /* ---------------- Gate: unlock ---------------- */
 
 test.describe("gate: unlock", () => {
-  test("10 wrong passwords: clear error each time, field cleared, right one still works", async ({ page, baseURL }) => {
+  test("10 wrong passwords: clear error each time, text kept and selected, right one still works", async ({ page, baseURL }) => {
     const g = guard(page, new URL(baseURL!).origin);
     await freshVault(page);
     await page.getByRole("button", { name: "Lock" }).first().click();
     for (let i = 0; i < 10; i++) {
       await unlock(page, `wrong-fake-${i}-xxxx`);
       await expect(page.getByRole("alert")).toHaveText("Wrong password");
-      await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
-      await expect(page.getByLabel("Password", { exact: true })).toBeFocused().catch(() => { /* recorded below */ });
+      await expect(page.getByLabel("Password", { exact: true })).toHaveValue(`wrong-fake-${i}-xxxx`);
+      await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
+      expect(await page.getByLabel("Password", { exact: true }).evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart!)).toBe(`wrong-fake-${i}-xxxx`.length);
     }
     const focused = await page.getByLabel("Password", { exact: true }).evaluate((el) => el === document.activeElement);
     test.info().annotations.push({ type: "focus-after-wrong", description: String(focused) });

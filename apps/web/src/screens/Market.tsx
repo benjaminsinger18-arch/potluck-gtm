@@ -44,7 +44,8 @@ const asTyped = (q: MarketQuery) => (q.loose ?? "").split(" ").map((w) => q.text
 
 export function Market() {
   const { ws, update, note } = useWs();
-  const kept = session.market;
+  // This visit's answer, else the one saved before a reload.
+  const kept = session.market ?? (Array.isArray(ws.market?.base?.rows) && Array.isArray(ws.market.tips) && ws.market.q ? ws.market : null);
   const [text, setText] = useState(kept?.text ?? "");
   const [m, setM] = useState(kept);
   const [busy, setBusy] = useState(false);
@@ -54,7 +55,10 @@ export function Market() {
   const [more, setMore] = useState(false);
   const run = useRef<AbortController | null>(null);
   useEffect(() => () => run.current?.abort(), []);
-  useEffect(() => { session.market = m; }, [m]);
+  useEffect(() => {
+    session.market = m;
+    if (m && !m.checking) update((w) => (w.market === m ? w : { ...w, market: m }));
+  }, [m, update]);
 
   const ready = aiReady(ws);
   const size = useCallback(async (t: string) => {

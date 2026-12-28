@@ -370,7 +370,12 @@ test("a single company can be edited and deleted from its detail panel", async (
   await expect(d.getByRole("button", { name: "Save" })).toBeDisabled();
   await d.getByLabel("Domain").fill("deltaorchard.example");
   await d.getByLabel("Name").fill("Delta Orchard Renamed");
+  await d.getByLabel("employees").fill("abc");
+  await expect(d.getByRole("alert")).toHaveText("Type a number, like 1200");
+  await expect(d.getByRole("button", { name: "Save" })).toBeDisabled();
   await d.getByLabel("employees").fill("900");
+  await page.keyboard.press("Escape"); // leaves the field, keeps the edit
+  await expect(d.getByLabel("employees")).toHaveValue("900");
   await d.getByRole("button", { name: "Save" }).click();
   await expect(d.getByRole("heading", { name: "Delta Orchard Renamed" })).toBeVisible();
   await expect(d.getByText("900")).toBeVisible();

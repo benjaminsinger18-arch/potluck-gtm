@@ -6,6 +6,8 @@ import type { ProviderConfig } from "@potluck/ai";
 import { DEFAULT_FIT, type FitWeights, type Place } from "@potluck/sources";
 
 /** A saved Find search. `seen` holds the place ids already shown and `from` the sources that have answered, so a rerun marks only what is new. */
+import type { MarketSession } from "./session";
+
 export interface SavedSearch { id: string; what: string; place: Place; miles: number; at: string; seen: string[]; from: string[] }
 
 export interface Workspace {
@@ -46,6 +48,8 @@ export interface Workspace {
   /** Find sources turned on (finder ids), plus "market" for the Market screen. */
   finders: string[];
   searches: SavedSearch[];
+  /** The last Market question and its answer. */
+  market?: MarketSession;
   /** The kinds of customer Find looks for, with the words it searches by. */
   who: { label: string; words: string[]; on: boolean }[];
   fit: FitWeights;
