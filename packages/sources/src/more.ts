@@ -2,7 +2,7 @@ import { rootDomain } from "@potluck/core";
 import type { Source, SourceContext } from "./types";
 import { sleep } from "./discover/util";
 import { NETWORK_HOSTS, footprintOf, loadFootprint, type Footprint } from "./discover/networks";
-import { cachedJson, slugGuesses } from "./types";
+import { cachedJson, siteForms, slugGuesses } from "./types";
 
 type GhOrg = { public_repos?: number; blog?: string; login: string };
 type GhRepo = { stargazers_count: number; language: string | null; pushed_at: string };
@@ -62,11 +62,9 @@ export const wikidataSource: Source = {
   browser: true,
   async run(a, ctx) {
     if (!a.domain) return {};
-    // Exact addresses: searching inside every website on Wikidata takes about a minute.
     const d = a.domain.toLowerCase().replace(/[^a-z0-9.-]/g, "").replace(/^www\./, "");
-    const sites = ["https://", "http://"].flatMap((p) => ["www.", ""].flatMap((w) => ["/", ""].map((e) => `<${p}${w}${d}${e}>`))).join(" ");
     const q = `SELECT ?item ?employees ?industryLabel ?countryLabel ?inception ?parentLabel ?dissolved ?ticker WHERE {
-  VALUES ?site { ${sites} }
+  VALUES ?site { ${siteForms(d)} }
   ?item wdt:P856 ?site .
   OPTIONAL { ?item wdt:P1128 ?employees }
   OPTIONAL { ?item wdt:P452 ?industry }

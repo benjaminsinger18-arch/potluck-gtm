@@ -1,6 +1,6 @@
 import { norm, rootDomain, type Account, type FieldValue } from "@potluck/core";
 import type { Source, SourceContext } from "./types";
-import { cachedJson } from "./types";
+import { cachedJson, siteForms, slugGuesses } from "./types";
 import { gdelt } from "./discover/news";
 import { sleep } from "./discover/util";
 
@@ -115,6 +115,103 @@ export const norwaySource: Source = {
     if (!hit) return {};
     const founded = Number(hit.stiftelsesdato?.slice(0, 4)), town = hit.forretningsadresse?.poststed;
     return { fields: { ...(hit.antallAnsatte ? { employees: hit.antallAnsatte } : {}), ...(founded > 1600 ? { founded } : {}), ...(town ? { city: town.charAt(0) + town.slice(1).toLowerCase() } : {}), ...(hit.konkurs ? { bankrupt: true } : {}) } };
+  },
+};
+
+type Finn = { names?: { name: string; endDate?: string }[]; website?: { url?: string } | null; endDate?: string; registrationDate?: string; businessId?: { registrationDate?: string }; mainBusinessLine?: { descriptions?: { languageCode: string; description: string }[] } | null; addresses?: { type: number; postOffices?: { city?: string; languageCode?: string }[] }[]; companySituations?: { type?: string; endDate?: string }[] };
+
+export const finlandSource: Source = {
+  id: "finland", label: "Finnish companies", emoji: "🇫🇮",
+  blurb: "Line of business, founding year and town, and whether it went bankrupt, for companies in Finland.",
+  sends: "The company name, to Finland's company register. Only for companies in Finland.",
+  hosts: ["avoindata.prh.fi"], browser: true,
+  async run(a, ctx) {
+    const name = plainName(a), d = rootDomain(a.domain ?? ""), bare = (n: string) => norm(n.replace(/\s+(?:oyj?|abp?)\.?$/i, ""));
+    if (!inLand(a, "fi", ["fi", "fin", "finland", "suomi"]) || name.length < 3) return {};
+    const j = (await cachedJson(ctx, `https://avoindata.prh.fi/opendata-ytj-api/v3/companies?${new URLSearchParams({ name: name.replace(/\s+(?:oyj?|abp?)\.?$/i, "") })}`)) as { companies?: Finn[] } | null;
+    const all = (j?.companies ?? []).filter((c) => !c.endDate), site = d ? all.filter((c) => rootDomain(c.website?.url ?? "") === d) : [];
+    const named = (site.length ? site : all).filter((c) => (c.names ?? []).some((n) => !n.endDate && bare(n.name) === bare(name))), hit = named.length === 1 ? named[0] : site.length === 1 ? site[0] : undefined;
+    if (!hit) return {};
+    const line = hit.mainBusinessLine?.descriptions?.find((x) => x.languageCode === "3")?.description, founded = Number((hit.businessId?.registrationDate ?? hit.registrationDate)?.slice(0, 4));
+    const offices = (hit.addresses ?? []).flatMap((x) => x.postOffices ?? []), town = (offices.find((o) => o.languageCode === "1") ?? offices[0])?.city;
+    return { fields: { ...(line ? { industry: line.toLowerCase() } : {}), ...(founded > 1600 ? { founded } : {}), ...(town ? { city: town.charAt(0) + town.slice(1).toLowerCase() } : {}), ...(hit.companySituations?.some((s) => s.type === "KONK" && !s.endDate) ? { bankrupt: true } : {}) } };
+  },
+};
+
+/* ---------- interest on Wikipedia ---------- */
+
+type Pages = { results: { bindings: { a?: { value: string } }[] } } | null;
+
+export const wikiSource: Source = {
+  id: "wikipedia", label: "Wikipedia interest", emoji: "👀",
+  blurb: "How many people read about them on Wikipedia last month, and whether that jumped. A jump often means news.",
+  sends: "The company domain, to Wikidata, then the name of its article, to Wikipedia's public page counts.",
+  hosts: ["query.wikidata.org", "wikimedia.org"], browser: true,
+  async run(a, ctx) {
+    const d = (a.domain ?? "").toLowerCase().replace(/[^a-z0-9.-]/g, "").replace(/^www\./, "");
+    if (!d) return {};
+    const q = `SELECT DISTINCT ?a WHERE { VALUES ?s { ${siteForms(d)} } ?i wdt:P856 ?s . ?a schema:about ?i ; schema:isPartOf <https://en.wikipedia.org/> }`;
+    const j = (await cachedJson(ctx, `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { headers: { accept: "application/sparql-results+json" } })) as Pages;
+    const pages = (j?.results.bindings ?? []).flatMap((b) => (b.a ? [b.a.value] : []));
+    // A company and its founder or product can share a website. Then there is no telling which one people read.
+    if (pages.length !== 1) return {};
+    const now = new Date(), month = (back: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1)).toISOString().slice(0, 10).replace(/-/g, "");
+    const title = encodeURIComponent(decodeURIComponent(pages[0]!.split("/wiki/")[1] ?? ""));
+    const v = (await cachedJson(ctx, `https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/${title}/monthly/${month(5)}/${month(0)}`)) as { items?: { timestamp: string; views: number }[] } | null;
+    // Whole months only, oldest first.
+    const all = (v?.items ?? []).filter((x) => x.timestamp.slice(0, 6) < month(0).slice(0, 6)).sort((x, y) => x.timestamp.localeCompare(y.timestamp)), last = all.at(-1), before = all.slice(0, -1);
+    // An article renamed or written lately has only a part of its readers counted.
+    if (!last || before.length < 3) return {};
+    const usual = before.reduce((s, x) => s + x.views, 0) / before.length, grew = last.views / (usual || 1);
+    return { fields: { wiki_views: last.views, ...(usual >= 100 ? { wiki_trend: grew >= 1.3 ? "Going up" : grew <= 1 / 1.3 ? "Going down" : "Steady" } : {}) } };
+  },
+};
+
+/* ---------- code packages ---------- */
+
+type Npm = { objects?: { downloads?: { weekly?: number }; package: { name: string; links?: { homepage?: string }; publisher?: { email?: string }; maintainers?: { email?: string }[] } }[] } | null;
+
+export const npmSource: Source = {
+  id: "npm", label: "Developer packages", emoji: "📦",
+  blurb: "How many code packages they publish on npm and how often developers download the top one. For selling to software companies.",
+  sends: "The company's web name (like 'acme'), to npm's public search.",
+  hosts: ["registry.npmjs.org"], browser: true,
+  async run(a, ctx) {
+    const d = rootDomain(a.domain ?? ""), brands = slugGuesses(a).map((s) => s.replace(/[^a-z0-9]/g, "")).filter((s) => s.length > 2);
+    if (!d || !brands.length) return {};
+    const j = (await cachedJson(ctx, `https://registry.npmjs.org/-/v1/search?${new URLSearchParams({ text: a.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ")[0]!, size: "100" })}`)) as Npm;
+    // Theirs when it carries their name and points to their website, or someone with their email address publishes it.
+    const theirs = (j?.objects ?? []).filter(({ package: p }) => brands.some((b) => p.name.replace(/[^a-z0-9]/g, "").includes(b))
+      && (rootDomain(p.links?.homepage ?? "") === d || [p.publisher, ...(p.maintainers ?? [])].some((m) => rootDomain(m?.email?.split("@")[1] ?? "") === d)));
+    const top = [...theirs].sort((x, y) => (y.downloads?.weekly ?? 0) - (x.downloads?.weekly ?? 0))[0];
+    return top ? { fields: { npm_packages: theirs.length, npm_top: top.package.name, ...(top.downloads?.weekly ? { npm_weekly: top.downloads.weekly } : {}) } } : {};
+  },
+};
+
+/* ---------- consumer product recalls ---------- */
+
+type Firm = { Name?: string }[] | null;
+type Unsafe = { RecallID?: number; RecallDate?: string; Title?: string; Manufacturers?: Firm; Importers?: Firm; Distributors?: Firm }[] | null;
+
+export const productRecallsSource: Source = {
+  id: "cpsc", label: "Product recalls", emoji: "🛑",
+  blurb: "US recalls of things people buy, like toys, bikes and kitchen tools, in the last three years.",
+  sends: "The company name, to the US Consumer Product Safety Commission.",
+  hosts: ["www.saferproducts.gov"], browser: true,
+  async run(a, ctx) {
+    const name = plainName(a);
+    if (name.length < 4 || isCommon(name)) return {};
+    const got = new Map<string, { date: string; title: string }>();
+    for (const by of ["RecallTitle", "Importer", "Manufacturer"]) {
+      const j = (await cachedJson(ctx, `https://www.saferproducts.gov/RestWebServices/Recall?${new URLSearchParams({ format: "json", [by]: name, RecallDateStart: day(3 * 365) })}`)) as Unsafe;
+      for (const r of Array.isArray(j) ? j : []) {
+        // "Acme Recalls Toy Trucks Due to…" and "Acme Inc., of Ohio" both name the company.
+        const who = [(r.Title ?? "").split(/\s+recall(?:s|ed)?\b/i)[0]!, ...[r.Manufacturers, r.Importers, r.Distributors].flatMap((l) => (l ?? []).map((f) => (f.Name ?? "").split(/,?\s+of\s+/)[0]!))];
+        if (r.Title && r.RecallDate && who.some((w) => norm(w) === norm(name))) got.set(r.Title, { date: r.RecallDate.slice(0, 10), title: r.Title });
+      }
+    }
+    const list = [...got.values()].sort((x, y) => y.date.localeCompare(x.date));
+    return list.length ? { fields: { product_recalls_3y: list.length, last_product_recall: list[0]!.date }, lists: { product_recalls: list.slice(0, 5).map((r) => `${r.title} (${r.date})`) } } : {};
   },
 };
 

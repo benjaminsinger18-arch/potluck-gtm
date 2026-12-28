@@ -175,7 +175,7 @@ export function Scoring() {
                 <span className="flex items-center gap-2"><TierBadge tier={t} /> cutoff</span>
                 <span className="font-mono font-bold tabular-nums">≥ {round2(draft.tiers[t])}</span>
               </span>
-              <input type="range" min={0} max={Math.max(120, Math.ceil(draft.tiers.A))} step={stepFor(draft.tiers[t])} value={draft.tiers[t]} aria-label={`Tier ${t} cutoff`}
+              <input type="range" min={0} max={Math.max(120, Math.ceil(draft.tiers.A))} step={stepFor(draft.tiers[t])} value={draft.tiers[t]} aria-label={`Group ${t} cutoff`}
                 onChange={(e) => setCut(t, Number(e.target.value))} className="w-full" />
             </label>
           ))}

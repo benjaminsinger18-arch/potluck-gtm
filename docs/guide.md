@@ -143,7 +143,7 @@ After setup, a short tour points at the five parts of the menu:
 ![Tour](img/tour.png)
 
 **What a pack contains:**
-- **Scoring rules** and tier cut-offs. Tier A starts at 55% of the highest score one company can reach, tier B at 35%. Only rules that are on count, and number ranges that can't both match (say 10-49 and 50-1,000 staff) count once. Picking a pack sets the cut-offs; after that they stay where you put them.
+- **Scoring rules** and group cut-offs. Group A starts at 55% of the highest score one company can reach, group B at 35%. Only rules that are on count, and number ranges that can't both match (say 10-49 and 50-1,000 staff) count once. Picking a pack sets the cut-offs; after that they stay where you put them.
 - **Email templates** and a 5-step sequence.
 - **How deals happen** in that world: channels that work, the buyers to reach, rules to follow, and the free data sources worth turning on. All of this is on the **Playbook** screen.
 
@@ -287,13 +287,13 @@ Your own companies.
 
 **Icons** (hosted site) shows each company's own icon, read from its website through Potluck's server. Companies without a website, or whose site gives none, keep their letters. Turn it off in Settings → Data sources.
 
-**The table** shows each account's tier and score. Click a website to open it in a new tab. Click **Group**, **Company** or **Score** to sort; click again to reverse, a third time to go back to the default order. Click a row to see every rule that matched, with its points, and how close it is to your customers if you've used [Similar](#similar).
+**The table** shows each account's group and score. Click a website to open it in a new tab. Click **Group**, **Company** or **Score** to sort; click again to reverse, a third time to go back to the default order. Click a row to see every rule that matched, with its points, and how close it is to your customers if you've used [Similar](#similar).
 
 **Edit or delete one company:** open it, then **Edit** (name, domain and fields; Save) or **Delete** (click twice). **Exclude** keeps it but never drafts it.
 
 ![One company opened](img/company.png)
 
-**Export** gives you a CSV with tier, score and reasons for the companies on screen: the open group, type, search and sort. Clear them to export everything. Cells that start with `=`, `+`, `-` or `@` are escaped so spreadsheets can't run them as formulas.
+**Export** gives you a CSV with group, score and reasons for the companies on screen: the open group, type, search and sort. Clear them to export everything. Cells that start with `=`, `+`, `-` or `@` are escaped so spreadsheets can't run them as formulas.
 
 ## Free data sources (Find info)
 
@@ -314,12 +314,16 @@ The table says exactly what each source sends, and to whom. Results are cached, 
 | Government contracts | US federal contracts of the last two years, and which agencies | The company name, to api.usaspending.gov | Browser |
 | Website age | The year the web address was registered | The company domain, to the public registry for .com, .net and .org | Browser |
 | Website rank | How busy the website is, and if that is going up or down | The company domain, to Tranco | Browser |
+| Wikipedia interest | How many people read about them last month, and if that jumped | The company domain, to Wikidata, then the article's name, to Wikipedia's page counts | Browser |
 | French companies | Staff size, yearly sales, founding year, open offices | The company name, to the French register, only for companies in France | Browser |
 | Norwegian companies | Exact number of employees, founding year, town | The company name, to the Norwegian register, only for companies in Norway | Browser |
+| Finnish companies | Line of business, founding year, town | The company name, to the Finnish register, only for companies in Finland | Browser |
 | FDA recalls | Drug, device and food recalls of the last three years | The company name, to api.fda.gov. Only for health and food companies | Browser |
+| Product recalls | US recalls of consumer products of the last three years | The company name, to saferproducts.gov | Browser |
 | Clinical trials | Trials running now | The company name, to ClinicalTrials.gov. Only for health companies | Browser |
 | Nonprofit money | Yearly income and assets of US nonprofits | The name, to ProPublica's nonprofit search. Others are skipped | Helper app |
 | GitHub | Public repos, languages, recent activity | A guessed org name, to the public GitHub API (60 lookups an hour) | Browser |
+| Developer packages | Packages on npm, and weekly downloads of the top one | The company's web name (like `acme`), to npm's public search | Browser |
 | Hacker News | Launches and mentions | The company domain, to the public HN Algolia search API | Browser |
 | Networks (PeeringDB) | Network type, exchanges, data centers, fast ports, and each new port with its place and month | Only a request for PeeringDB's public lists; your companies are matched in your browser | Browser |
 | New web pages | New subdomains, often a sign of a launch | The company domain, to crt.sh (slow: one company at a time, asked last) | Browser |
@@ -337,7 +341,7 @@ Sources that search by name skip names too common to trust, like "First State Ba
 
 ![Ranking](img/scoring.png)
 
-Every account gets points from rules. The total sets the tier.
+Every account gets points from rules. The total sets the group.
 
 The **score** in Companies, Dashboard and Find runs from 0 to 99: A is 80 to 99, B is 50 to 79, C is below 50. It starts from the points. Companies with the same points are then told apart by the amounts behind your rules, such as how many sites or staff, and by how much is known about them, and placed against each other. Two companies with the same facts get the same score. Adding companies can move a score by a few, never the group. Open a company to see its points and the reasons.
 
@@ -375,10 +379,10 @@ If you picked **Telecom, ISPs & data centers** in setup, [Find](#find) ranks net
 
 ### Change rules by hand
 
-- **Drag a weight** and every account re-scores right away. Tier counts animate as they change.
+- **Drag a weight** and every account re-scores right away. Group counts animate as they change.
 - **Turn rules on or off** with the switch next to each one.
-- **Tier cut-offs** (A and B) are sliders.
-- **Every change is logged with its date** in the Playbook log, so you can see later why a tier moved.
+- **Group cut-offs** (A and B) are sliders.
+- **Every change is logged with its date** in the Playbook log, so you can see later why a company moved.
 
 ▶ **Move a cut-off or a rule's points and watch companies change group:**
 
@@ -404,7 +408,7 @@ A rule looks like this:
 ```
 Negative points push an account down.
 
-**Override tiers** pull accounts out of A/B/C into their own lane:
+**Override groups** pull accounts out of A/B/C into their own lane:
 - **Customer**: matches your customer list. Listed in A, B or C by score, with a tag. Never drafted.
 - **Check**: might be a customer (a fuzzy name match). Also listed by score. A human decides.
 - **Excluded**: on your exclude list. Never drafted.
@@ -441,11 +445,11 @@ It shows what changed between two points in time.
 
 1. **Save today**: press it to save today's view of every account.
 2. **Find info later**: in a few days or weeks, run Find info again.
-3. **Compare**: every difference becomes a dated event: new account, removed, score up or down, new tier, new jobs, new tech, new subdomains.
+3. **Compare**: every difference becomes a dated event: new account, removed, score up or down, new group, new jobs, new tech, new subdomains. Numbers that move a little every day, like website rank or downloads, count only when they move by a quarter or more.
 
 ![Changes after Save today](img/signals-saved.png)
 
-The **Act now** tab lists new triggers on tier A and B accounts that don't have a draft yet. That's your best next batch.
+The **Act now** tab lists new triggers on group A and B accounts that don't have a draft yet. That's your best next batch.
 
 ## Drafts
 
@@ -453,7 +457,7 @@ The **Act now** tab lists new triggers on tier A and B accounts that don't have 
 
 Three tabs, one for each way to reach out: **Email**, **LinkedIn** and **Call**. Each has its own drafts and templates.
 
-Press **Draft** (or ⌘K → Write drafts). Potluck picks the next batch: tier A first, then B, one per domain, skipping customers, exclusions and anything already drafted on that tab, up to **Drafts at a time** (Settings → Backup & data). You can also open one company and press **Email**, **LinkedIn** or **Call**.
+Press **Draft** (or ⌘K → Write drafts). Potluck picks the next batch: group A first, then B, one per domain, skipping customers, exclusions and anything already drafted on that tab, up to **Drafts at a time** (Settings → Backup & data). You can also open one company and press **Email**, **LinkedIn** or **Call**.
 
 **How should it sound?** Say it in plain words, such as "Short and friendly. Ask one question." and press **Make template**. Your AI writes one template for everyone, with blanks that Potluck fills in for each company. With no AI connected, copy the request into any chat app and paste the answer back. **Use the standard one** on the Templates tab brings the original back.
 

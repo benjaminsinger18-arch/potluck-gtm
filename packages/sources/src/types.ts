@@ -44,6 +44,9 @@ export async function cachedJson(ctx: SourceContext, url: string, init?: Request
   return j;
 }
 
+/** Every way Wikidata may have written a website, as search terms. Exact addresses: searching inside every one takes about a minute. */
+export const siteForms = (d: string) => ["https://", "http://"].flatMap((p) => ["www.", ""].flatMap((w) => ["/", ""].map((e) => `<${p}${w}${d}${e}>`))).join(" ");
+
 /** "acme-robotics.com" → ["acmerobotics", "acme-robotics", "acme"]: board/org slug guesses. */
 export function slugGuesses(a: Account): string[] {
   const base = (a.domain ?? "").split(".")[0] ?? "";

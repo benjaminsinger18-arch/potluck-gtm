@@ -157,7 +157,7 @@ test("ranking", async ({ page }) => {
   await page.waitForTimeout(1200);
   const rec = new Recorder(page);
   rec.start();
-  const slider = page.getByLabel("Tier A cutoff");
+  const slider = page.getByLabel("Group A cutoff");
   await click(page, slider);
   for (let i = 0; i < 6; i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(350); }
   await page.waitForTimeout(600);

@@ -54,6 +54,32 @@ describe("a long lookup", () => {
     expect((await run("norway", acct("Nordfisk", "nordfisk.no"), () => list)).fields).toEqual({ employees: 210, founded: 1972, city: "Stavanger" });
     expect(await run("norway", acct("Nordfisk", "other.no"), () => list)).toEqual({});
   });
+  it("counts Wikipedia readers in whole months, for one sure article", async () => {
+    const ym = (back: number) => { const n = new Date(); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - back, 1)).toISOString().slice(0, 7).replace("-", "") + "0100"; };
+    const wiki = (pages: string[], views: number[]) => (u: string) => (u.includes("sparql") ? { results: { bindings: pages.map((p) => ({ a: { value: `https://en.wikipedia.org/wiki/${p}` } })) } } : { items: views.map((v, i) => ({ timestamp: ym(views.length - 1 - i), views: v })) });
+    // The last number is this month, which is not over yet.
+    expect((await run("wikipedia", acct("Acme"), wiki(["Acme"], [1000, 1000, 1000, 1500, 40]))).fields).toEqual({ wiki_views: 1500, wiki_trend: "Going up" });
+    expect(await run("wikipedia", acct("Acme"), wiki(["Acme"], [1000, 1500, 40]))).toEqual({});
+    expect(await run("wikipedia", acct("Acme"), wiki(["Acme", "Acme_founder"], [1000, 1000, 1000, 1500, 40]))).toEqual({});
+  });
+  it("counts a code package only when the company publishes it", async () => {
+    const p = (name: string, weekly: number, homepage?: string, email?: string) => ({ downloads: { weekly }, package: { name, links: { homepage }, maintainers: [{ email }] } });
+    const objects = [p("acme-node", 50, "https://docs.acme.com/x"), p("@acme/ui", 900, undefined, "dev@acme.com"), p("acme-fan", 9999, "https://fan.io", "x@gmail.com"), p("left-pad", 9999, undefined, "dev@acme.com")];
+    expect((await run("npm", acct("Acme"), () => ({ objects }))).fields).toEqual({ npm_packages: 2, npm_top: "@acme/ui", npm_weekly: 900 });
+  });
+  it("counts a product recall once, and only the company's own", async () => {
+    const r = (Title: string, firm?: string) => ({ Title, RecallDate: "2026-05-02T00:00:00", Importers: firm ? [{ Name: firm }] : [] });
+    const all = [r("Acme Recalls Toy Trucks Due to Choking Hazard"), r("Zed Recalls Lamps", "Acme Inc., of Akron, Ohio"), r("Acmeville Recalls Hats"), r("Zed Recalls Helmets for Acme")];
+    const got = await run("cpsc", acct("Acme"), () => all);
+    expect(got.fields).toEqual({ product_recalls_3y: 2, last_product_recall: "2026-05-02" }); expect(got.lists!.product_recalls).toHaveLength(2);
+  });
+  it("reads the Finnish register for Finnish companies", async () => {
+    const co = (name: string, url?: string) => ({ names: [{ name }], website: url ? { url } : null, businessId: { registrationDate: "2010-05-14" }, mainBusinessLine: { descriptions: [{ languageCode: "3", description: "Computer Games" }] }, addresses: [{ type: 1, postOffices: [{ city: "HELSINGFORS", languageCode: "2" }, { city: "HELSINKI", languageCode: "1" }] }], companySituations: [] });
+    const data = { companies: [co("Pelikone Oy", "www.pelikone.fi"), co("Pelikone Oy")] };
+    expect((await run("finland", acct("Pelikone", "pelikone.fi"), () => data)).fields).toEqual({ industry: "computer games", founded: 2010, city: "Helsinki" });
+    expect(await run("finland", acct("Pelikone", "other.fi"), () => data)).toEqual({});
+    expect(await run("finland", acct("Pelikone", "pelikone.com"), () => data)).toEqual({});
+  });
   it("adds what each slow source found without undoing the others", () => {
     const base = acct("A", "a.com", { x: 1, y: 1 }), one = { ...base, fields: { x: 2, y: 1 } }, two = { ...base, fields: { x: 3, y: 1, z: 1 }, lists: { h: ["n"] } };
     expect(addNew(addNew(base, base, one), base, two)).toMatchObject({ fields: { x: 2, y: 1, z: 1 }, lists: { h: ["n"] } });

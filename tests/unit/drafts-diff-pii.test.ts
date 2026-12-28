@@ -143,6 +143,10 @@ describe("found by running odd inputs", () => {
     const d = (a: unknown, b: unknown) => pii.diffSnapshots([{ id: "1", name: "A", fields: { x: a } }] as never, [{ id: "1", name: "A", fields: { x: b } }] as never, "2026-01-01").map((e) => e.kind);
     expect([d("1,000", "1000"), d("yes", "Yes "), d("1,000", "1,200"), d("Ohio", "Iowa"), d("05", "5")]).toEqual([[], [], ["increased"], ["changed"], ["changed"]]);
   });
+  it("leaves out daily drift, and knows a lower website rank is better", () => {
+    const d = (f: string, a: unknown, b: unknown) => pii.diffSnapshots([{ id: "1", name: "A", fields: { [f]: a } }] as never, [{ id: "1", name: "A", fields: { [f]: b } }] as never, "2026-01-01").map((e) => e.kind);
+    expect([d("wiki_views", 1000, 1100), d("wiki_views", 1000, 1500), d("web_rank", 900, 950), d("web_rank", 900, 400), d("web_rank", 400, 900), d("employees", 100, 101), d("filing_year", 2024, 2025)]).toEqual([[], ["increased"], [], ["increased"], ["decreased"], ["increased"], []]);
+  });
   it("reads quoted words to avoid", () => expect(pii.avoidList({ avoid: "leverage; 'pain point', \"circle back\"" } as never)).toEqual(["leverage", "pain point", "circle back"]));
 });
 
