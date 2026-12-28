@@ -7,7 +7,9 @@ import { SOURCES, type Source } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { bridgeAlive, bridgeToken } from "@/lib/bridge";
 import { canRun, findInfo, minutesFor } from "@/lib/find-info";
-import { CHANNEL_ICON, keyOf, startDraft } from "@/lib/draft";
+import { CHANNEL_ICON, CHANNEL_SAY, keyOf, startDraft } from "@/lib/draft";
+import { Ways } from "@/components/Ways";
+import { buyerOf } from "@/lib/reach";
 import { Mine } from "@/components/Mine";
 import { download, sayDay, today, cn } from "@/lib/utils";
 import { SHEET_TYPES, readSheet } from "@/lib/sheet";
@@ -150,7 +152,7 @@ function EnrichModal({ open, onClose, targets: all }: { open: boolean; onClose: 
     abort.current = ctl;
     setRunning(true);
     setProg({ done: 0, total: targets.length, label: "Starting…" });
-    const { accounts, errors, failed } = await findInfo(targets, runnable, ctl.signal, (done, total, label) => setProg({ done, total, label }));
+    const { accounts, errors, failed } = await findInfo(targets, runnable, ctl.signal, (done, total, label) => setProg({ done, total, label }), buyerOf(ws));
     setRunning(false);
     abort.current = null;
     if (failed) toast(`Stopped: ${failed}`, "info");
@@ -267,7 +269,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
     if (!use.length) { toast("Pick where to look first: press Find info above the list.", "info"); return; }
     const ctl = look.current = new AbortController();
     setLooking("Looking");
-    const { accounts: [got], errors, failed } = await findInfo([a], use, ctl.signal);
+    const { accounts: [got], errors, failed } = await findInfo([a], use, ctl.signal, undefined, buyerOf(ws));
     if (ctl.signal.aborted) return;
     setLooking("");
     if (got && got !== a) update((w) => ({ ...w, accounts: w.accounts.map((x) => (x.id === a.id ? got : x)) }));
@@ -288,14 +290,15 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
 
   return (
     <CompanyPanel s={s} onClose={onClose}>
+        <div className="mb-4"><H3>Who to reach</H3><Ways a={a} /></div>
         <div className="mb-6 grid grid-cols-2 gap-2">
-          {CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; return <ShimmerButton key={c.id} variant="ghost" onClick={() => startDraft(update, ws, s, c.id)}><Icon size={16} /> {c.label}</ShimmerButton>; })}
+          {CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; return <ShimmerButton key={c.id} variant="ghost" onClick={() => startDraft(update, ws, s, c.id)}><Icon size={16} /> {CHANNEL_SAY[c.id]}</ShimmerButton>; })}
           <ShimmerButton onClick={() => void find()} disabled={!a.domain || !!looking}><Radar size={16} className={cn(looking && "animate-spin")} /> {looking || "Find info"}</ShimmerButton>
         </div>
         {ws.drafts.some((d) => d.accountId === a.id && d.sent) && (
           <div className="mb-5"><H3>So far</H3>
             <ul className="space-y-1 text-sm">{ws.drafts.filter((d) => d.accountId === a.id && d.sent).sort((x, y) => x.sent!.localeCompare(y.sent!)).map((d) => (
-              <li key={keyOf(d)}>{channelOf(d) === "call" ? "Called" : channelOf(d) === "email" ? "Emailed" : "LinkedIn message"} {sayDay(d.sent!)}{d.replied && <b className="text-rind">, replied {sayDay(d.replied)}</b>}</li>
+              <li key={keyOf(d)}>{channelOf(d) === "call" ? "Called" : channelOf(d) === "email" ? "Emailed" : "LinkedIn message"} {sayDay(d.sent!)}{d.replied ? <b className="text-rind">, replied {sayDay(d.replied)}</b> : <button type="button" className="tap ml-2 font-semibold text-rind hover:underline" onClick={() => { update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) ? { ...x, replied: today() } : x)) })); toast("Nice. No more follow-ups for them."); }}>They replied</button>}</li>
             ))}</ul>
           </div>
         )}
@@ -417,7 +420,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
 
   return (
     <div>
-      <SectionTitle title={prospects ? "Prospects" : "Companies"} doc={prospects ? "prospects" : "companies"} sub={has ? `${mine.length.toLocaleString()} total${n("A") ? `, ${n("A")} to contact first` : n("B") ? `, ${n("B")} to contact next` : ""}` : undefined}
+      <SectionTitle title={prospects ? "Prospects" : "Companies"} doc={prospects ? "prospects" : "companies"} sub={has ? `${mine.length.toLocaleString()} total${n("A") ? `, ${n("A")} high potential target${n("A") === 1 ? "" : "s"}` : n("B") ? `, ${n("B")} to contact next` : ""}` : undefined}
         right={has && <div className="flex flex-wrap gap-2">
           <ShimmerButton variant="ghost" onClick={() => setImp(true)}><Upload size={16} /> Add</ShimmerButton>
           <ShimmerButton variant="ghost" onClick={exportCsv} disabled={!sorted.length} aria-label={filtered ? `Export ${sorted.length} shown as CSV` : "Export CSV"} title={filtered ? `Export the ${sorted.length} shown` : "Export CSV"}><Download size={16} /><span className="hidden sm:inline">{filtered ? `Export ${sorted.length}` : "Export"}</span></ShimmerButton>
@@ -456,7 +459,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
             </div>
           </div>
           <div className="overflow-x-auto">
-            <CompanyTable rows={sorted.slice(0, limit)} icons={!!ws.icons} open={sel} onOpen={open} touched={touched}
+            <CompanyTable rows={sorted.slice(0, limit)} onReach={(s, c) => startDraft(update, ws, s, c)} icons={!!ws.icons} open={sel} onOpen={open} touched={touched}
               head={{ sorted: sort, group: <SortBy k="group" label="Group" sort={sort} onSort={toggleSort} />, name: <SortBy k="name" label="Company" sort={sort} onSort={toggleSort} />, score: <SortBy k="score" label="Score" sort={sort} onSort={toggleSort} /> }} />
             {rows.length === 0 && (
               <div className="px-4 py-10 text-center text-sm text-mute">
@@ -480,3 +483,4 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
     </div>
   );
 }
+

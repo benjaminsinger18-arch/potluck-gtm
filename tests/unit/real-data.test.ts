@@ -68,7 +68,7 @@ describe("similar and drafts", () => {
   it("a first email never says the company already uses the product", () => {
     const s = scoreAll([acct()], getPack("financial-services").scoring)[0]!;
     const d = draftFor(s, getPack("financial-services").templates, { company: "P", product: "Parlay", valueProp: "screens loans", senderName: "S", postalAddress: "", optOutLine: "", euWarning: false }, 1, {});
-    expect(d.body).toContain("How does Acme handle that today?");
+    expect(d.body).toMatch(/How does Acme handle that today\?|I ask because Parlay screens loans\./);
     expect(d.body).not.toMatch(/teams like|outcome/i);
   });
 });

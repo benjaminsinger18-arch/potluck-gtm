@@ -21,7 +21,10 @@ const says = (page: Page, content: string) => page.route("https://api.groq.com/*
 test("five things in the menu, and every page is one tab away", async ({ page }) => {
   await start(page);
   const menu = page.getByRole("navigation", { name: "Main", exact: true });
-  await expect(menu.getByRole("button")).toHaveText(["Dashboard", "Find", "Prospects", "Drafts", "Settings"]);
+  const five = ["Dashboard", "Find", "Prospects", "Drafts", "Settings"];
+  await expect(menu.getByRole("button")).toHaveCount(5);
+  // The grey line naming the other pages is for the eye only: the button keeps its short name.
+  for (const [i, name] of five.entries()) await expect(menu.getByRole("button").nth(i)).toHaveAccessibleName(name);
   for (const [hub, tabs] of [["Find", ["Find", "Market", "Similar"]], ["Prospects", ["Prospects", "Companies", "Changes"]], ["Settings", ["Settings", "Playbook", "Ranking"]]] as const) {
     await menu.getByRole("button", { name: hub }).click();
     const nav = page.getByRole("navigation", { name: `${hub} pages` });

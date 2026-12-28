@@ -509,15 +509,18 @@ function initialSection(): SectionId {
 }
 
 export function SettingsScreen() {
+  const { demo } = useWs();
+  // The sample can't be backed up, restored over or erased: this browser may hold someone's real workspace.
+  const nav = NAV.filter((n) => !demo || (n.id !== "data" && n.id !== "danger"));
   const [sec, setSec] = useState<SectionId>(initialSection);
   useEffect(() => sessionStorage.removeItem(SETTINGS_SECTION), []);
-  const View = NAV.find((n) => n.id === sec)!.view;
+  const View = (nav.find((n) => n.id === sec) ?? nav[0]!).view;
   return (
     <div>
       <SectionTitle title="Settings" doc="settings" />
       <div className="grid items-start gap-6 lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-10">
         <nav aria-label="Settings sections" className="-mx-2 flex flex-wrap gap-x-0.5 lg:sticky lg:top-6 lg:mx-0 lg:flex-col lg:gap-1">
-          {NAV.map((n) => {
+          {nav.map((n) => {
             const on = n.id === sec;
             const Icon = n.icon;
             return (

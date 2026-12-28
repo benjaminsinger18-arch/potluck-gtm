@@ -359,7 +359,7 @@ test("new companies imported after Save show as new, once", async ({ page }) => 
   await expect(eventRows(page)).toHaveCount(2);
   await expect(eventRows(page).filter({ hasText: "Zed Test Co" })).toHaveCount(1);
   await expect(eventRows(page).filter({ hasText: "Yak Test Co" })).toHaveCount(1);
-  const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; // local day, as the app shows it
+  const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" }); // local day, as the app shows it
   await expect(eventRows(page).first()).toContainText(today);
   await compare(page);
   await expect(eventRows(page)).toHaveCount(2);
@@ -426,8 +426,8 @@ test.describe("timezone", () => {
     await importCsv(page, `${HEAD}\nZed Test Co,zed.example,300,software,us,,`);
     await compare(page);
     await page.screenshot({ path: `${SHOT}/tz-event-date.png`, fullPage: true });
-    await expect(eventRows(page).first()).toContainText("2026-12-15", { timeout: 2000 });
-    await expect(page.getByText("Last 2026-12-15")).toBeVisible({ timeout: 2000 });
+    await expect(eventRows(page).first()).toContainText("Dec 15", { timeout: 2000 });
+    await expect(page.getByText("Last Dec 15")).toBeVisible({ timeout: 2000 });
   });
 });
 
@@ -441,7 +441,7 @@ test("Changes survives reload: snapshot and events persisted", async ({ page }) 
   await waitSaved(page);
   await unlockAfterReload(page);
   await nav(page, "signals");
-  await expect(page.getByText(/^Last \d{4}-\d{2}-\d{2}$/)).toBeVisible();
+  await expect(page.getByText(/^Last [A-Z][a-z]{2} \d{1,2}$/)).toBeVisible();
   await page.getByRole("tab", { name: /^All \d+/ }).click();
   await expect(eventRows(page)).toHaveCount(1);
 });

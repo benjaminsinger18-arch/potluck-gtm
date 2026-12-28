@@ -8,13 +8,13 @@ import { cn } from "@/lib/utils";
  * until then, and where there is no hardware WebGL, `fallback` shows instead.
  * Mouse only: everything it opens must also be reachable from a normal control on the screen.
  */
-export function CoinPot({ coins, label, onPick, rainbow, fallback, className }: {
-  coins: PotCoin[]; label?: (id: string) => ReactNode; onPick?: (id: string) => void; rainbow?: boolean; fallback: ReactNode; className?: string;
+export function CoinPot({ coins, label, onPick, rainbow, quiet, fallback, className }: {
+  coins: PotCoin[]; label?: (id: string) => ReactNode; onPick?: (id: string) => void; rainbow?: boolean; /** Already full: no coins falling in. */ quiet?: boolean; fallback: ReactNode; className?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null), pot = useRef<PotHandle | null>(null);
   const [state, setState] = useState<"wait" | "on" | "off">("wait");
   const [tip, setTip] = useState<{ id: string; x: number; y: number } | null>(null);
-  const still = !!useReducedMotion();
+  const still = !!useReducedMotion() || !!quiet;
   // Same coins, same pot: don't drop them all again because the list was rebuilt.
   const sig = useMemo(() => coins.map((c) => c.id + c.metal).join("|"), [coins]);
   const latest = useRef(coins); latest.current = coins;

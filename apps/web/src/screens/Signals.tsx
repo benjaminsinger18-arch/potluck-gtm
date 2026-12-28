@@ -6,7 +6,7 @@ import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { startDraft } from "@/lib/draft";
 import { sayChange } from "@/components/Fields";
-import { cn, localDay, today } from "@/lib/utils";
+import { cn, localDay, sayDay, today } from "@/lib/utils";
 import { Chip, Empty, SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
@@ -66,7 +66,7 @@ export function Signals() {
           <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-sm font-bold", last ? "bg-rind/15 text-rind" : "bg-rind text-on-rind")}>1</span>
           <div className="min-w-0 flex-1">
             <div className="font-semibold">Save</div>
-            <div className="truncate text-xs text-mute">{last ? `Last ${localDay(last.at)}` : "Not yet"}</div>
+            <div className="truncate text-xs text-mute">{last ? `Last ${sayDay(localDay(last.at))}` : "Not yet"}</div>
           </div>
           <ShimmerButton size="sm" variant={last ? "ghost" : "melon"} onClick={snapshot}><Camera size={14} /> Save today</ShimmerButton>
         </div>
@@ -96,10 +96,10 @@ export function Signals() {
                 <Icon size={18} className={cn("shrink-0", COLOR[e.kind])} aria-hidden />
                 {e.kind !== "removed" && tierOf.has(e.accountId) ? <TierBadge tier={tierOf.get(e.accountId)!} /> : <span className="w-6 shrink-0" aria-hidden />}
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{e.accountName}</div>
-                  <div className="truncate text-sm text-zinc-400" title={sayChange(e)}>{sayChange(e)}</div>
+                  <div className="line-clamp-2 font-semibold">{e.accountName}</div>
+                  <div className="line-clamp-3 text-sm text-zinc-400" title={sayChange(e)}>{sayChange(e)}</div>
                 </div>
-                <Chip className="hidden shrink-0 tabular-nums sm:inline-flex">{e.at}</Chip>
+                <Chip className="hidden shrink-0 tabular-nums sm:inline-flex">{sayDay(e.at)}</Chip>
                 {tab === "hot" && <ShimmerButton size="sm" variant="ghost" onClick={() => { const s = byId.get(e.accountId); if (s) startDraft(update, ws, s, "email", openerFor(e, sayName(e.accountName))); }} aria-label={`Draft for ${e.accountName}`}><PenLine size={14} /><span className="hidden sm:inline">Draft</span></ShimmerButton>}
               </motion.div>
             );

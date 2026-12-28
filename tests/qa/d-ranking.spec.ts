@@ -138,7 +138,7 @@ test("all rules disabled: no crash, everyone 0 / C", async ({ page, baseURL }) =
 test("rule on a field no company has: marked (no data), 0 hits", async ({ page }) => {
   await setup(page, basic);
   await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("ghost", "revenue", "gte", 5, 10)], overrides: [] });
-  await expect(page.getByText("revenue ≥ 5 (no data)")).toBeVisible();
+  await expect(page.getByText("Revenue: 5 or more (no data)")).toBeVisible();
   await expect(page.getByText("0 hits")).toBeVisible();
 });
 
@@ -212,7 +212,7 @@ test("switch between → ≥ keeps a sensible threshold", async ({ page }) => {
   await setup(page, basic);
   await importRules(page, { name: "t", tiers: { A: 60, B: 40 }, rules: [rule("size", "employees", "between", [50, 1000], 10)], overrides: [] });
   await expect(page.getByText("2 hits")).toBeVisible(); // Acme 250, Ember 600
-  await page.getByRole("button", { name: /employees between/ }).click();
+  await page.getByRole("button", { name: /^Employees: 50 to 1,?000/ }).click();
   await page.getByLabel("Test").selectOption("gte");
   await page.waitForTimeout(500);
   await page.screenshot({ path: OUT + "between-to-gte.png", fullPage: true });
@@ -332,7 +332,7 @@ test("Similar: each match says what it shares, customers kept out of matches", a
   const g = guard(page, new URL(baseURL!).origin);
   await runSimilar(page);
   await page.screenshot({ path: OUT + "similar-results.png", fullPage: true });
-  const names = await page.locator("ol li div.truncate.font-semibold").allInnerTexts();
+  const names = await page.locator("ol li div.line-clamp-2.font-semibold").allInnerTexts();
   expect(names.length).toBeGreaterThan(0);
   expect(names).not.toContain("Acme Widgets");
   const shared = await page.locator("ol li span.tabular-nums.text-rind").allInnerTexts();

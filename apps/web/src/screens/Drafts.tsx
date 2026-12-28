@@ -1,13 +1,14 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Check, Copy, Download, ExternalLink, Eye, Mail, Pencil, PenLine, Phone, Reply, RotateCcw, Send, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Copy, Download, Eye, Mail, Pencil, PenLine, Reply, RotateCcw, Send, Trash2 } from "lucide-react";
 import { CALL, CHANNELS, LINKEDIN, channelOf, contextFrom, draftFor, emailsFor, factsOf, followUpsOf, footer, markFigures, nextBatch, outbox, sayName, sequenceFor, templateFrom, toCsv, toEml, toPlain, type Draft, type OutreachChannel, type ScoredAccount, type SenderProfile, voiceText, wordsToAvoid, type Brand } from "@potluck/core";
 import { personalPrompt, templatePrompt, withVoice } from "@potluck/ai";
 import { useWs } from "@/lib/store";
 import { runPrompt, previewPrompt, splitSubject } from "@/lib/ai";
 import { download, sayDay, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
-import { CHANNEL_ICON, clearOpen, keyOf, takeOpen, templatesFor } from "@/lib/draft";
+import { Ways } from "@/components/Ways";
+import { CHANNEL_ICON, CHANNEL_SAY, clearOpen, keyOf, takeOpen, templatesFor } from "@/lib/draft";
 import { AskAi, copyText } from "@/components/AskAi";
 import { Card, Chip, Empty, Modal, SectionTitle, Switch, Textarea, TierBadge } from "@/components/ui";
 import { TemplateBox } from "@/components/TemplateBox";
@@ -75,10 +76,9 @@ function DraftLetter({ d, onSent }: { d: Draft; onSent: () => void }) {
   const [armDelete, setArmDelete] = useState(false);
   useEffect(() => { if (!armDelete) return; const t = setTimeout(() => setArmDelete(false), 3000); return () => clearTimeout(t); }, [armDelete]);
 
-  const s = scored.find((x) => x.account.id === d.accountId), channel = channelOf(d), email = channel === "email", f = s?.account.fields ?? {};
+  const s = scored.find((x) => x.account.id === d.accountId), channel = channelOf(d), email = channel === "email", a = s?.account, f = a?.fields ?? {};
   const set = (patch: Partial<Draft>) => update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) ? { ...x, ...patch } : x)) }));
   const { pack, ctx, given } = personal(d, s, ask, ws.profile, ws.brand);
-  const phone = text(f.phone), page = /^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(text(f.linkedin)) ? text(f.linkedin) : `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(d.accountName)}`;
 
   const checks = countMarks(d);
   const banned = useMemo(() => wordsToAvoid(`${d.subject}\n${d.body}`, ws.brand), [d.subject, d.body, ws.brand]);
@@ -104,18 +104,17 @@ function DraftLetter({ d, onSent }: { d: Draft; onSent: () => void }) {
             className={cn(icon, armDelete ? "w-auto bg-flesh/10 px-2.5 text-xs font-semibold text-flesh hover:bg-flesh/15 hover:text-flesh" : "hover:text-flesh")}>
             {armDelete ? "Delete?" : <Trash2 size={16} />}
           </button>}
-          {channel === "linkedin" && <a href={page} target="_blank" rel="noreferrer noopener" className={cn(icon, "w-auto gap-1.5 px-2.5 text-sm font-medium")}><ExternalLink size={14} /> LinkedIn</a>}
-          {channel === "call" && phone && <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={cn(icon, "w-auto gap-1.5 px-2.5 text-sm font-medium")}><Phone size={14} /> {phone}</a>}
           <ShimmerButton size="sm" className="ml-1.5" onClick={() => copyText(email ? `Subject: ${d.subject}\n\n${d.body}` : d.body)}><Copy size={14} /> Copy</ShimmerButton>
           {!d.sent && <ShimmerButton size="sm" variant="ghost" className="ml-1.5" title={channel === "call" ? "Potluck keeps the date" : "Potluck keeps the date and tells you when a follow-up is due"}
             onClick={() => { set({ sent: today() }); note(`${channel === "call" ? "Called" : "Wrote to"} ${d.accountName}`, "decision"); onSent(); }}><Send size={14} /> {channel === "call" ? "Mark called" : "Mark sent"}</ShimmerButton>}
         </div>
       </header>
+      {a && <div className="border-b border-line px-5 py-3 md:px-10"><Ways a={a} letter={email ? d : undefined} /></div>}
 
       <div className="px-5 py-6 md:px-10 md:py-8">
         {email && <textarea rows={1} readOnly={!!d.sent} value={d.subject} onChange={(e) => set({ subject: e.target.value.replace(/\n/g, " ") })} aria-label="Subject"
           className="field-sizing-content mb-5 w-full resize-none bg-transparent font-display text-xl leading-tight font-bold tracking-tight text-zinc-100 outline-none placeholder:text-zinc-500 md:text-2xl" placeholder="Subject" />}
-        {live !== null ? <div aria-live="polite" className="min-h-40 max-w-[68ch] text-[15px] leading-7 whitespace-pre-wrap break-words text-zinc-200">{live}<span className="animate-pulse text-grape">▍</span></div>
+        {live !== null ? <div aria-live="polite" className="min-h-40 max-w-[68ch] text-[15px] leading-7 whitespace-pre-wrap break-words text-zinc-200">{live}<span className="animate-pulse text-rind">▍</span></div>
           : editing ? <textarea autoFocus value={d.body} onChange={(e) => set({ body: e.target.value })} onBlur={() => setEditing(false)} onKeyDown={(e) => e.key === "Escape" && setEditing(false)} aria-label="Body"
               className="field-sizing-content -m-3 min-h-60 w-[calc(100%+1.5rem)] max-w-[calc(68ch+1.5rem)] resize-none rounded-lg bg-ink-3/60 p-3 text-[15px] leading-7 text-zinc-200 outline-none" />
           : d.sent ? <div className="max-w-[68ch] text-[15px] leading-7 whitespace-pre-wrap break-words text-zinc-200">{channel === "call" ? script(d.body) : marked(d.body)}</div>
@@ -183,6 +182,8 @@ export function Drafts() {
   // After a delete, stay where you were in the list instead of jumping to the top.
   const spot = useRef(0), box = outbox(mine, today()), when = new Map(box.todo.map((t) => [keyOf(t.draft), t]));
   const list = tab === "sent" ? box.sent : box.todo.map((t) => t.draft), found = list.findIndex((d) => keyOf(d) === sel), now = box.todo.filter((t) => t.state !== "later").length;
+  // What the Dashboard calls "To send", split by kind.
+  const ready = new Map(CHANNELS.map((c) => [c.id, outbox(ws.drafts.filter((d) => channelOf(d) === c.id), today()).todo.filter((t) => t.state !== "later").length]));
   const current = list[found >= 0 ? found : Math.min(sel ? spot.current : 0, Math.max(0, list.length - 1))];
   if (found >= 0) spot.current = found;
   // Emails written before you added your name or address get them now.
@@ -285,7 +286,7 @@ export function Drafts() {
         right={<ShimmerButton variant="ghost" onClick={exportCsv} disabled={!ws.drafts.length}><Download size={16} /> Export CSV</ShimmerButton>} />
 
       <FluidTabs active={channel} onChange={setChannel} className="mb-5"
-        tabs={CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; return { id: c.id, label: c.label, icon: <Icon size={16} aria-hidden /> }; })} />
+        tabs={CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; return { id: c.id, label: ready.get(c.id) ? `${CHANNEL_SAY[c.id]} ${ready.get(c.id)}` : CHANNEL_SAY[c.id], icon: <Icon size={16} className="max-sm:hidden" aria-hidden /> }; })} />
 
       <Card className={cn("mb-6", slim ? "space-y-3 py-3.5" : "space-y-5")}>
         {!slim && sound}
@@ -296,7 +297,7 @@ export function Drafts() {
                 : <span className="font-display text-xl font-bold">{mine.length ? "All drafted" : "No one to write to yet"}</span>}
             </div>
             {batch.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">{batch.slice(0, 4).map((s) => <Chip key={s.account.id} className="max-w-48 truncate">{s.account.name}</Chip>)}{batch.length > 4 && <Chip>+{batch.length - 4}</Chip>}</div>
+              <div className="mt-2 flex flex-wrap gap-1.5">{batch.slice(0, 4).map((s) => <Chip key={s.account.id}>{sayName(s.account.name)}</Chip>)}{batch.length > 4 && <Chip>+{batch.length - 4}</Chip>}</div>
             )}
           </div>
           {!slim && more > 0 && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={seq} onChange={setSeq} label={`${more}-step sequence`} /> Follow-ups</label>}
@@ -307,9 +308,9 @@ export function Drafts() {
             : <ShimmerButton size="lg" onClick={() => void make()} disabled={!batch.length}><PenLine size={18} /> Draft {batch.length || ""}</ShimmerButton>}
         </div>
         {missing.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-peach/30 bg-peach/5 px-3 py-2 text-sm text-peach">
-            <AlertTriangle size={14} className="shrink-0" /> Missing {missing.join(" and ")}
-            <button className="-my-1 ml-auto px-2 py-1 font-semibold underline underline-offset-2" onClick={openProfile}>Add</button>
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-ink-3 px-3 py-2 text-sm text-zinc-300">
+            <AlertTriangle size={14} className="shrink-0 text-peach" /> Missing {missing.join(" and ")}
+            <button className="-my-1 ml-auto px-2 py-1 font-semibold text-rind hover:underline" onClick={openProfile}>Add</button>
           </div>
         )}
       </Card>
@@ -322,7 +323,7 @@ export function Drafts() {
           <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
             <div className="panel min-w-0 rounded-2xl p-1.5">
               <div className="flex items-center justify-between px-3 pt-1.5 pb-2 text-xs text-mute">
-                <span>{plural(list.length, tab === "sent" ? "message" : "draft")}</span>
+                <span>{tab !== "sent" && now < list.length ? `${now} to ${channel === "call" ? "call" : "send"}, ${list.length - now} later` : plural(list.length, tab === "sent" ? "message" : "draft")}</span>
                 <span>{tab === "sent" ? `${list.filter((d) => d.replied).length} replied` : toCheck ? <span className="mark">{toCheck} to check</span> : "All ready"}</span>
               </div>
               <ul className="max-h-[40vh] overflow-y-auto lg:max-h-[68vh]" aria-label="Drafts">
@@ -332,17 +333,17 @@ export function Drafts() {
                   const n = d.sent ? 0 : countMarks(d), t = when.get(k);
                   return (
                     <li key={k}>
-                      <button onClick={() => setSel(k)} aria-current={on ? "true" : undefined} className={cn("relative w-full rounded-xl px-3 py-2.5 text-left", on ? "text-seed" : "hover:bg-ink-3")}>
-                        {on && <motion.span layoutId="draft-sel" className="absolute inset-0 rounded-xl bg-lime" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+                      <button onClick={() => setSel(k)} aria-current={on ? "true" : undefined} className={cn("relative w-full rounded-xl px-3 py-2.5 text-left", on ? "text-fg" : "hover:bg-ink-3")}>
+                        {on && <motion.span layoutId="draft-sel" className="absolute inset-0 rounded-xl bg-rind/10 shadow-[inset_3px_0_0_var(--rind)]" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
                         <span className="relative flex items-center justify-between gap-2">
                           <span className="truncate font-semibold" title={d.accountName}>{sayName(d.accountName)}</span>
-                          {d.sent ? <span className={cn("shrink-0 text-xs font-semibold", on ? "" : d.replied ? "text-rind" : "text-mute")}>{d.replied ? "Replied" : sayDay(d.sent)}</span>
-                            : t?.state === "due" ? <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] font-semibold", on ? "bg-seed/10" : "bg-lime text-seed")}>Due</span>
-                            : t?.on ? <span className={cn("shrink-0 text-xs font-semibold", on ? "" : "text-mute")}>{sayDay(t.on)}</span>
-                            : n ? <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] font-semibold tabular-nums", on ? "bg-seed/10" : "bg-peach/15 text-peach")}>{n}</span>
-                            : <Check size={14} className={cn("shrink-0", on ? "" : "text-rind")} aria-label="Ready" />}
+                          {d.sent ? <span className={cn("shrink-0 text-xs font-semibold", d.replied ? "text-rind" : "text-mute")}>{d.replied ? "Replied" : sayDay(d.sent)}</span>
+                            : t?.state === "due" ? <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] font-semibold", "bg-rind/12 text-rind")}>Due</span>
+                            : t?.on ? <span className="shrink-0 text-xs font-semibold text-mute">{sayDay(t.on)}</span>
+                            : n ? <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] font-semibold tabular-nums", "bg-ink-3 text-zinc-300")}>{n}</span>
+                            : <Check size={14} className="shrink-0 text-rind" aria-label="Ready" />}
                         </span>
-                        <span className={cn("relative block truncate text-sm", on ? "opacity-80" : "text-mute")}>{d.step > 1 ? `${d.step}. ` : ""}{email ? d.subject : channel === "call" ? listLine(scored, d) : d.body.replace(/\s+/g, " ").slice(0, 80)}</span>
+                        <span className={cn("relative block truncate text-sm", on ? "text-zinc-300" : "text-mute")}>{d.step > 1 ? `${d.step}. ` : ""}{email ? d.subject : channel === "call" ? listLine(scored, d) : d.body.replace(/\s+/g, " ").slice(0, 80)}</span>
                       </button>
                     </li>
                   );

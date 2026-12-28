@@ -11,7 +11,9 @@ import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
 /** "employees=50-199" → "employees 50-199". */
-const nice = (f: string) => { const [k = "", v = ""] = f.split(/=(.*)/s); return `${nameOf(k)}: ${CHARTER[v.toUpperCase()] && k === "charter_type" ? CHARTER[v.toUpperCase()] : v.replace(/\d{5,}/g, (n) => Number(n).toLocaleString("en-US", { notation: "compact" }))}`; };
+/** Different for every company, or about the record and not the company: nothing to share. */
+const NOT_TRAITS = new Set(["place_id", "phone", "address", "email", "contact", "contact_source", "about", "linkedin", "careers_page", "acquired", "legal_name", "bank_facts_date", "fdic_cert", "trigger", "trigger_date", "email_subject", "email_body", "app_name", "app_updated", "npm_top", "github_org"]);
+const nice = (f: string) => { const [k = "", v = ""] = f.split(/=(.*)/s); return `${nameOf(k)}: ${CHARTER[v.toUpperCase()] && k === "charter_type" ? CHARTER[v.toUpperCase()] : (/^[a-z]{2}$/.test(v) ? v.toUpperCase() : k === "core_provider" ? v.replace(/^./, (c) => c.toUpperCase()).replace(/ ./g, (c) => c.toUpperCase()) : v).replace(/\d{5,}/g, (n) => Number(n).toLocaleString("en-US", { notation: "compact" }))}`; };
 const times = (lift: number) => { const x = Math.exp(lift); return x >= 10 ? `${Math.round(x)}×` : `${x.toFixed(1)}×`; };
 
 /** CSV only when the first line has a header-like cell (no dot). "a.com, b.io" stays a domain list. */
@@ -30,7 +32,7 @@ export function Lookalike() {
 
   const candidates = useMemo(() => {
     const out: FeatureDef[] = [];
-    const keys = new Set(ws.accounts.flatMap((a) => Object.keys(a.fields)).filter((k) => !k.startsWith("_src_") && !["place_id", "phone", "address"].includes(k)));
+    const keys = new Set(ws.accounts.flatMap((a) => Object.keys(a.fields)).filter((k) => !k.startsWith("_src_") && !NOT_TRAITS.has(k)));
     for (const k of [...keys].sort()) {
       const vals = ws.accounts.map((a) => a.fields[k]).filter((v) => v !== "" && v != null);
       if (!vals.length) continue;
@@ -164,8 +166,8 @@ export function Lookalike() {
                   <li key={s.account.id} className="flex items-center gap-3 py-2">
                     <TierBadge tier={s.tier} />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold" title={s.account.name}>{sayName(s.account.name)}</div>
-                      <div className="truncate text-xs text-mute">{shares(s).slice(0, 3).map(nice).join(", ") || "Nothing in common yet"}</div>
+                      <div className="line-clamp-2 font-semibold" title={s.account.name}>{sayName(s.account.name)}</div>
+                      <div className="line-clamp-3 text-xs text-mute">{shares(s).slice(0, 5).map(nice).join(", ") || "Nothing in common yet"}</div>
                     </div>
                     <span className="shrink-0 text-sm font-semibold text-rind tabular-nums">{shares(s).length} shared</span>
                   </li>

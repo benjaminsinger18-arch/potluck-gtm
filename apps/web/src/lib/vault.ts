@@ -19,6 +19,10 @@ let key: CryptoKey | null = null;
 /** Salt of the key in use. After a reset elsewhere it no longer matches, and nothing is written with the old key. */
 let keySalt = "";
 
+/** Looking around with sample data: nothing is read from or written to this device. */
+export const demo = { on: false, /** This browser also holds a real workspace. */ saved: false };
+/** The last line of defence: whatever a screen offers, the demo can't change what is stored here. */
+const real = () => { if (demo.on) throw new Error("This is the sample. Nothing here is saved."); };
 export const isUnlocked = () => key !== null;
 
 export async function hasVault(): Promise<boolean> {
@@ -30,6 +34,7 @@ export class VaultExists extends Error { constructor() { super("Vault exists"); 
 
 /** Creates the key record. Never overwrites an existing one: if a vault already exists, throws VaultExists. */
 export async function createVault(passphrase: string) {
+  real();
   const salt = randomBytes(16);
   const k = await deriveKey(passphrase, salt);
   const row: Row = { id: "meta", salt: b64(salt), iterations: PBKDF2_ITERATIONS, data: await seal(k, { check: "potluck" }) };
@@ -62,6 +67,7 @@ export async function unlock(passphrase: string): Promise<boolean> {
 export function lock() { key = null; onLock.forEach((f) => f()); sourceCache.mem = new Map(); sourceCache.loaded = false; }
 
 export async function save(id: string, value: unknown) {
+  real();
   if (!key) throw new Error("Locked");
   const data = await seal(key, value);
   // Skip if the vault was deleted (e.g. in another tab): never write rows without a key record.
@@ -102,6 +108,7 @@ export async function resetHint(): Promise<string | null> { return (await db.row
 
 /** Turns reset emails on. False when the password is wrong. */
 export async function setReset(passphrase: string, email: string): Promise<boolean> {
+  real();
   const meta = await db.rows.get("meta");
   if (!meta?.salt) return false;
   for (const form of passwordForms(passphrase)) {
@@ -115,7 +122,7 @@ export async function setReset(passphrase: string, email: string): Promise<boole
   return false;
 }
 
-export const clearReset = () => db.rows.delete("reset");
+export const clearReset = async () => { real(); await db.rows.delete("reset"); };
 
 export async function sendReset() {
   const row = await db.rows.get("reset");
@@ -150,6 +157,7 @@ export async function resetPassword(typed: string, passphrase: string): Promise<
 
 /** Delete every byte this app stored on the device. */
 export async function nuke() {
+  real();
   key = null;
   db.close();
   await Dexie.delete("potluck-gtm");
@@ -165,7 +173,7 @@ export const sourceCache = {
   mem: new Map<string, { at: number; v: unknown }>(),
   loaded: false,
   async ensure() {
-    if (this.loaded) return;
+    if (this.loaded || demo.on) return; // looking around keeps lookups in memory only
     const saved = (await load<[string, { at: number; v: unknown }][]>("cache")) ?? [];
     this.mem = new Map(saved.filter(([, e]) => Date.now() - e.at < 7 * 864e5));
     this.loaded = true;
@@ -179,5 +187,5 @@ export const sourceCache = {
   async old(k: string) { await this.ensure(); return this.mem.get(k)?.v; },
   async set(k: string, v: unknown) { await this.ensure(); this.mem.set(k, { at: Date.now(), v }); },
   async flush() { if (this.loaded) await save("cache", [...this.mem.entries()].slice(-3000)); },
-  async clear() { this.mem.clear(); this.loaded = true; await save("cache", []); },
+  async clear() { this.mem.clear(); if (demo.on) return; this.loaded = true; await save("cache", []); },
 };

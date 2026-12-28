@@ -5,6 +5,8 @@ export interface SourceContext {
   /** Simple cache (24h by default) so re-runs don't hammer free APIs. */
   cache?: { get(k: string): Promise<unknown | undefined>; set(k: string, v: unknown): Promise<void>; /** The last answer, up to a week old, for when the source won't answer now. */ old?(k: string): Promise<unknown | undefined> };
   signal?: AbortSignal;
+  /** The job you sell to, like "Chief Lending Officer". A company's own site is read for that person, their number and their address. */
+  buyer?: string;
 }
 
 export interface SourceResult {

@@ -2,15 +2,19 @@
 
 [![CI](https://github.com/benjaminsinger18-arch/potluck-gtm/actions/workflows/ci.yml/badge.svg)](https://github.com/benjaminsinger18-arch/potluck-gtm/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/potluck-gtm)](https://www.npmjs.com/package/potluck-gtm) [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Use it:** [in your browser](https://potluck-gtm.vercel.app) (nothing to install; install it as an app from the address bar) · on your computer: `npx potluck-gtm serve` · [read the guide](docs/guide.md)
+**Potluck finds companies worth selling to, shows who to call first, and writes the first email.** Free, open source and private: your data stays on your device.
 
-**Potluck helps anyone who reaches out to organizations decide who to contact, when, and what to say.** Free, open source, and private: your data stays on your device.
+### [Look around with sample data](https://potluck-gtm.vercel.app/#demo)
 
-![Potluck: companies ranked into groups A, B and C](docs/img/accounts.png)
+No password, no signup. Or [start your own](https://potluck-gtm.vercel.app), run it on your computer with `npx potluck-gtm serve`, or [read the guide](docs/guide.md).
 
-▶ [See it in action](docs/guide.md#getting-started): from password to ranked list in under 20 seconds.
+![Dashboard: seven companies worth a call, best first](docs/img/demo-dashboard.png)
 
-![Video: getting started](docs/img/video-getting-started.gif)
+| Why this one | What to say |
+|:---|:---|
+| ![One company: the score, the reasons behind it, and who to ask for](docs/img/demo-company.png) | ![An email that opens with a real fact about them](docs/img/demo-email.png) |
+
+The banks and people in these pictures are made up.
 
 ## What you can use it for
 
@@ -38,9 +42,9 @@ Plus packs for 13 industries you might sell to. More in the [guide's About secti
 | **Draft** | Emails, LinkedIn messages and call scripts. Say how they should sound in plain words. Anything to check is highlighted. Never sent. [Drafts](docs/guide.md#drafts) |
 | **Any AI or none** | Claude, OpenAI, Gemini, OpenRouter, Groq, Mistral, Ollama, LM Studio, any OpenAI-compatible URL, copy-paste, or rules only. [AI](docs/guide.md#ai-providers) |
 
-![Find: companies that would buy from you, best first](docs/img/find.png)
+![Changes: who just started hiring loan staff](docs/img/demo-changes.png)
 
-![Draft studio](docs/img/drafts-letter.png)
+▶ [Watch it from the start](docs/guide.md#getting-started): from password to ranked list in under 20 seconds.
 
 ## Privacy
 - No account, no tracking, no database. Everything is stored in your browser, encrypted with AES-GCM-256 (PBKDF2, 600k iterations).

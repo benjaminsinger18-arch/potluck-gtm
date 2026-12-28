@@ -13,11 +13,14 @@ const list = (a: Account, k: string) => (a.lists?.[k] ?? []).filter((x) => typeo
 const money = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(1).replace(/\.0$/, "")}B` : n >= 1e6 ? `$${Math.round(n / 1e6)}M` : `$${Math.round(n).toLocaleString("en-US")}`);
 const stop = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 
+/** "Moved to a new core system" on its own reads like a note. As an opener it needs to say who. */
+const told = (t: string) => (/^(?:Moved|Opened|Won|Bought|Merged|Launched|Raised|Hired|Closed|Signed|Acquired|Added|Announced|Expanded|Switched|Joined|Grew|Started|Named|Got|Received|Sold|Built|Began|Became)\b/.test(t) ? `Saw {{name}} ${t.charAt(0).toLowerCase()}${t.slice(1)}` : t);
+
 /** What is known about a company, in plain sentences, strongest reason to write first. `hook` is how you would open with it. */
 export function factsOf(a: Account): { fact: string; hook?: string }[] {
   const out: { fact: string; hook?: string }[] = [], add = (fact: string, hook?: string) => out.push(hook ? { fact, hook } : { fact });
   const why = text(a, "trigger");
-  if (why) add(why, stop(why));
+  if (why) add(why, stop(told(why)));
   const merged = num(a, "months_since_merger"), loans = num(a, "loan_growth_pct"), deposits = num(a, "deposit_growth_pct"), share = num(a, "business_loan_share_pct");
   if (merged !== undefined && merged >= 0 && merged <= 24) add(`Merged${text(a, "acquired") ? ` with ${text(a, "acquired")}` : ""} ${merged < 1 ? "this month" : `${Math.round(merged)} month${Math.round(merged) === 1 ? "" : "s"} ago`}`, text(a, "acquired") ? `Saw {{name}} merged with ${text(a, "acquired")}.` : `Saw {{name}} went through a merger recently.`);
   if (loans !== undefined && loans >= 5) add(`Loans grew ${Math.round(loans)}% in a year`, `Saw {{name}} grew loans ${Math.round(loans)}% in the last year.`);
@@ -53,6 +56,14 @@ export function hookFor(a: Account, channel: OutreachChannel = "email"): string 
   return factsOf(a).find((f) => f.hook && !(channel === "email" && f.fact.startsWith("Hiring:")))?.hook?.replace(/\{\{name\}\}/g, a.name) ?? "";
 }
 
+/** A question that follows from the opening fact, so the email doesn't jump from the news to the pitch. It only asks; it claims nothing. */
+const ASKS: [RegExp, string][] = [
+  [/\b(?:merged|acquired|bought)\b/i, "Are both teams working the same way yet?"], [/\bgrew (?:loans|deposits)\b/i, "Is the team keeping up with the extra work?"],
+  [/\bgrew from\b/i, "Is everyone working the same way yet?"], [/\b(?:branch|branches|locations?|office)\b/i, "Is the new team up to speed yet?"],
+  [/\b(?:hiring|new opening)\b/i, "Is the team stretched until they start?"], [/\blending goes to businesses\b/i, "How much paperwork is that for the team?"], [/\bworks with\b/i, "How much of the team's week does that take?"],
+];
+export const askFor = (hook: string) => (hook ? ASKS.find(([re]) => re.test(hook))?.[1] ?? "How is that going so far?" : "");
+
 export const factsText = (s: ScoredAccount) => {
   const phone = text(s.account, "phone"), who = [text(s.account, "contact"), text(s.account, "contact_title")].filter(Boolean).join(", ");
   return [who, phone, ...factsOf(s.account).map((f) => f.fact).slice(0, 5)].filter(Boolean).map((l) => `- ${l}`).join("\n");
@@ -62,8 +73,10 @@ export const factsText = (s: ScoredAccount) => {
 export const PERSONAL_EMAIL: Template = {
   id: "personal", label: "Something real about them", when: { hook: true },
   subject: "Question for {{name}}",
-  body: "Hi {{first_name | there}},\n\n{{hook}}\n\n{{product}} {{valueProp}}.\n\nHow does {{name}} handle that today?",
+  body: "Hi {{first_name | there}},\n\n{{hook}} {{ask | }}\n\nI ask because {{product}} {{valueProp}}.\n\nWorth 15 minutes to see if it fits {{name}}?",
 };
+/** How it read before v0.1.24. Workspaces that never changed it get the new one. */
+const OLD_PERSONAL = "Hi {{first_name | there}},\n\n{{hook}}\n\n{{product}} {{valueProp}}.\n\nHow does {{name}} handle that today?";
 const HOOK = "{{hook | [verify: something real about them]}}";
 export const LINKEDIN: Template[] = [
   { id: "li1", label: "First message", subject: "", body: `Hi {{first_name | there}}, thanks for connecting.\n\n${HOOK}\n\nI work on {{product}}. It {{valueProp}}.\n\nHow does {{name}} handle that today?` },
@@ -98,12 +111,13 @@ Hi {{first_name | there}}, {{sender}} from {{company}}. ${HOOK} I have an idea o
 
 /** Older workspaces still have the first three email templates only. */
 export function withPersonal(templates: Template[]): Template[] {
-  return templates.map((t) => t.id).join() === "hiring,stack,default" ? [PERSONAL_EMAIL, ...templates] : templates;
+  return templates.map((t) => t.id).join() === "hiring,stack,default" ? [PERSONAL_EMAIL, ...templates] : templates.map((t) => (t.id === "personal" && t.body === OLD_PERSONAL ? { ...t, body: PERSONAL_EMAIL.body } : t));
 }
 
 const BLANKS: [RegExp, string][] = [
   [/^(?:their |the )?first ?name$/, "{{first_name | there}}"], [/^(?:their |the )?(?:company|bank|business)(?: ?name)?$/, "{{name}}"],
   [/^(?:something|an?|one)? ?(?:real|true|specific|personal|interesting)? ?(?:detail|fact|thing)?s?(?: (?:about|on) (?:them|it|(?:the|this|their) company))?$|^(?:hook|reason to write|reason|why now|why them)$/, HOOK],
+  [/^an? question about it$/, "{{ask | }}"],
   [/^(?:my|your|our|the) product(?: name)?$|^product$/, "{{product}}"], [/^what (?:it|we|my product|our product|the product) do(?:es)?$/, "{{valueProp}}"],
   [/^(?:my|your|sender'?s?) ?name$/, "{{sender}}"], [/^(?:my|your|our) company(?: name)?$/, "{{company}}"],
   [/^(?:their )?(?:open )?jobs$/, "{{list:jobs | [verify: open jobs]}}"], [/^(?:their )?(city|state|industry)$/, "{{$1}}"], [/^(?:the |their )?(?:problem|pain)$/, "{{pain | [verify: the problem you fix]}}"], [/^(?:the |their )?facts$/, "{{facts | - nothing yet, press Find info}}"],
@@ -127,6 +141,6 @@ export function templateFrom(answer: string): { subject: string; body: string } 
 }
 /** The same text the other way, for showing a template to an AI. */
 export function toPlain(t: string): string {
-  const say: Record<string, string> = { first_name: "first name", name: "company", hook: "something real about them", product: "my product", valueProp: "what it does", sender: "my name", company: "my company", pain: "the problem", facts: "the facts", why: "reason to write", "list:jobs": "open jobs" };
+  const say: Record<string, string> = { first_name: "first name", name: "company", hook: "something real about them", ask: "a question about it", product: "my product", valueProp: "what it does", sender: "my name", company: "my company", pain: "the problem", facts: "the facts", why: "reason to write", "list:jobs": "open jobs" };
   return t.replace(/\{\{([^{}|]*)(?:\|(?:[^{}]*))?\}\}/g, (_, k: string) => `[${say[k.trim()] ?? k.trim().replace(/^list:/, "").replace(/_/g, " ")}]`);
 }

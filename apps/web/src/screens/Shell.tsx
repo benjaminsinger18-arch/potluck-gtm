@@ -1,3 +1,5 @@
+import { demo as demoState } from "@/lib/vault";
+import { toast } from "@/components/watermelon/toast";
 import { applyBrand } from "@/lib/brand";
 import { SETTINGS_SECTION } from "@/lib/openOn";
 import { AnimatePresence, motion } from "motion/react";
@@ -93,11 +95,11 @@ function Nav({ active, onPick }: { active: Route; onPick?: () => void }) {
           return (
             <li key={h.id}>
               <button type="button" data-nav={h.id} aria-current={on ? (active === h.id ? "page" : "true") : undefined} onClick={() => { open(h.id); onPick?.(); }}
-                className={cn("relative isolate flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium transition-colors",
+                className={cn("relative isolate flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[15px] font-medium transition-colors",
                   on ? "text-zinc-100" : "text-zinc-400 hover:bg-ink-3 hover:text-zinc-100")}>
                 {on && <motion.span layoutId={id} className="absolute inset-0 -z-10 rounded-lg bg-ink-3 shadow-[inset_3px_0_0_var(--rind)]" transition={{ type: "spring", stiffness: 480, damping: 38 }} aria-hidden />}
                 <Icon size={18} className={cn("shrink-0", on && "text-rind")} />
-                {h.label}
+                <span className="min-w-0 text-left leading-tight">{h.label}{h.pages.length > 1 && <span className="mt-0.5 block text-xs font-normal text-mute" aria-hidden>{h.pages.slice(1).map((p) => p.label).join(", ")}</span>}</span>
               </button>
             </li>
           );
@@ -135,7 +137,7 @@ function PageTabs({ active }: { active: Route }) {
 function BottomBar({ active }: { active: Route }) {
   const hub = hubOf(active), open = useOpenHub();
   return (
-    <nav aria-label="Main, bottom" className="band rainbow-top relative z-30 shrink-0 pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav aria-label="Main, bottom" className="band edge-top relative z-30 shrink-0 pb-[env(safe-area-inset-bottom)] lg:hidden">
       <ul className="grid grid-cols-5">
         {HUBS.map((h) => {
           const on = hub === h, Icon = ICONS[h.id];
@@ -155,7 +157,7 @@ function BottomBar({ active }: { active: Route }) {
 const openStyle = () => { try { sessionStorage.setItem(SETTINGS_SECTION, "style"); } catch { /* storage off */ } go("settings"); };
 
 function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () => void; onLock: () => void; saving: boolean }) {
-  const { ws } = useWs();
+  const { ws, demo } = useWs();
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto px-3 py-4">
       <div className="px-2"><Brand />
@@ -177,7 +179,7 @@ function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () =
           <IconButton label="Lock" onClick={onLock}><Lock size={15} /></IconButton>
         </div>
         <div className="flex items-center justify-between px-3 pt-1 text-[11px] text-zinc-500">
-          <span className="inline-flex items-center gap-1.5"><ShieldCheck size={12} className="text-rind" /> {saving ? "Saving…" : "Private"}</span>
+          <span className="inline-flex items-center gap-1.5"><ShieldCheck size={12} className="text-rind" /> {demo ? "Sample" : saving ? "Saving…" : "Private"}</span>
           <a href={REPO_URL} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 hover:text-zinc-100"><Github size={12} /> v{VERSION}</a>
         </div>
       </div>
@@ -206,7 +208,7 @@ function MobileMenu({ open, onClose, children }: { open: boolean; onClose: () =>
 }
 
 export function Shell() {
-  const { ws, lockNow, saving } = useWs();
+  const { ws, lockNow, saving, demo } = useWs();
   const [route] = useRoute();
   const [mobile, setMobile] = useState(false);
   const main = useRef<HTMLElement>(null);
@@ -250,7 +252,8 @@ export function Shell() {
 
   return (
     <div className="flex h-full">
-      <Tour ready={ws.onboarded && r !== "onboarding"} />
+      {demo && <SampleLinks />}
+      <Tour ready={ws.onboarded && r !== "onboarding"} quiet={demo} />
       {!firstRun && (
         <aside className="band hidden w-56 shrink-0 border-r border-line lg:block">
           <Side active={r} onLock={lockNow} saving={saving} />
@@ -273,7 +276,13 @@ export function Shell() {
             <IconButton label="Lock" onClick={() => lockNow()}><Lock size={16} /></IconButton>
           </div>
         </header>
-        <main ref={main} tabIndex={-1} className="relative outline-none min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+        {demo && (
+          <div role="note" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-line bg-ink-3 px-4 py-1.5 text-sm text-zinc-300">
+            <span>Sample data. The banks and people are made up, and nothing is saved.</span>
+            <button type="button" onClick={() => lockNow()} className="tap font-semibold text-rind hover:underline">{demoState.saved ? "Back to yours" : "Start your own"}</button>
+          </div>
+        )}
+        <main ref={main} tabIndex={-1} className="relative min-w-0 flex-1 !outline-none overflow-x-hidden overflow-y-auto">
           <div className="overflow-x-clip px-4 pt-5 pb-16 md:px-8 md:pt-7">
             {r !== "onboarding" && <div className="tabs-wrap mx-auto max-w-7xl"><PageTabs active={r} /></div>}
             <Broken key={r}><Suspense fallback={null}><div data-screen={r} className="mx-auto max-w-7xl">{SCREENS[r]()}</div></Suspense></Broken>
@@ -284,4 +293,19 @@ export function Shell() {
       <CommandPalette items={commands} />
     </div>
   );
+}
+
+/** Made-up people have no phone or profile. Say so instead of opening a page that finds nothing. */
+function SampleLinks() {
+  useEffect(() => {
+    const f = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a");
+      if (!a || !(a.hasAttribute("data-reach") || a.hostname.endsWith(".bank"))) return;
+      e.preventDefault(); e.stopPropagation();
+      toast("This one is made up. With your own companies it opens the real thing.", "info");
+    };
+    for (const t of ["click", "auxclick"] as const) document.addEventListener(t, f, true);
+    return () => { for (const t of ["click", "auxclick"] as const) document.removeEventListener(t, f, true); };
+  }, []);
+  return null;
 }

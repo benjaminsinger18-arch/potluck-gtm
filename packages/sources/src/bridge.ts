@@ -1,8 +1,10 @@
-import { norm, rootDomain } from "@potluck/core";
+import { norm, rootDomain, type Account } from "@potluck/core";
 import type { Source, SourceResult } from "./types";
 import { cachedJson } from "./types";
 import { cleanPhone } from "./discover/util";
 import { peopleFrom, rankOf } from "./people";
+import { reachFor } from "./contacts";
+import { crawl } from "./crawl";
 
 const strip = (html: string) => html.replace(/<script\b[\s\S]*?<\/script[^>]*>|<style\b[\s\S]*?<\/style[^>]*>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&amp;|&#\d+;/g, " ").replace(/\s+/g, " ");
 
@@ -59,18 +61,27 @@ export function linksFrom(html: string, base: string): Link[] {
 const TEAM = /\b(?:team|leadership|our-people|management|officers|executives?|staff)\b/i, NOT_TEAM = /mortgage|lending|loan|treasury|cash|wealth|property|\.(?:pdf|jpe?g|png)$/i;
 const PAGES = { about: /\b(about|company|who-we-are)/i, careers: /\b(careers?|jobs?|join-us|join-our-team)\b/i, contact: /\bcontact/i };
 
+/** You already have someone there: their title, number and address must not turn into somebody else's. */
+function keepYours(a: Account, r: SourceResult): SourceResult {
+  const mine = String(a.fields.contact ?? "").trim(), f = r.fields ?? {};
+  if (!mine || a.fields._src_contact || mine === f.contact) return r;
+  const { contact, contact_title: _t, contact_source: _s, contact_backup: _b, email_likely: _l, ...rest } = f;
+  for (const k of ["phone", "email"]) if (rest[`${k}_for`] === contact) { delete rest[k]; delete rest[`${k}_for`]; }
+  return { ...r, fields: rest };
+}
+
 export const websiteSource: Source = {
   id: "website",
   label: "Their website",
   emoji: "🌐",
-  blurb: "Reads their homepage, about, team, careers and contact pages: who runs it, what they do, phone, LinkedIn page, news and hiring.",
+  blurb: "Reads their homepage, about, team, careers, contact and department pages: who to ask for, their number and address, what they do, LinkedIn page, news and hiring.",
   sends: "The company's web address. The pages are read by Potluck's server, or by your computer when the helper runs.",
   hosts: ["(company websites)"],
   browser: false,
   async run(a, ctx) {
     if (!a.domain) return {};
-    const key = `site2:${a.domain}`, had = await ctx.cache?.get(key);
-    if (had) return had as SourceResult;
+    const buyer = (ctx.buyer ?? "").trim(), key = `site4:${a.domain}:${buyer.toLowerCase()}`, had = await ctx.cache?.get(key);
+    if (had) return keepYours(a, had as SourceResult);
     const base = `https://${a.domain}/`;
     const load = async (path: string, dead?: () => void) => {
       try { const r = await ctx.fetch(`https://${a.domain}/${path}`, { signal: ctx.signal ? AbortSignal.any([ctx.signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000), headers: { accept: "text/html" } }); if (r.status === 502 || r.status === 504) dead?.(); return r.ok ? (await r.text()).slice(0, 400_000) : ""; }
@@ -82,30 +93,29 @@ export const websiteSource: Source = {
     if (down) throw new Error("Website did not answer"); // the other pages would each wait just as long
     if (robotsBlocks(robots, "/")) return { notes: ["Website asks not to be scanned"] };
     const home = await load(""), links = linksFrom(home, base), own = (u: URL) => rootDomain(u.hostname) === rootDomain(a.domain);
-    // The site's own menu says where its pages are; the usual address is the fallback.
-    const rest = Object.entries(PAGES).map(([k, re]) => links.find((l) => l.url.hostname.replace(/^www\./, "") === a.domain!.replace(/^www\./, "") && re.test(l.url.pathname))?.url.pathname.slice(1) || k);
-    const team = links.filter((l) => own(l.url)).map((l) => l.url.pathname.slice(1)).find((p) => TEAM.test(p) && !NOT_TEAM.test(p) && p.length < 100 && !robotsBlocks(robots, `/${p}`));
-    const [teamHtml, ...pages] = await Promise.all([team ? load(team) : "", ...[...new Set(rest)].filter((p) => p !== team && !robotsBlocks(robots, `/${p}`)).map((p) => load(p))]);
-    const people = peopleFrom(teamHtml!), boss = people.find((p) => rankOf(p.title) < 6);
-    const html = [home, teamHtml, ...pages].join(" ");
+    const all = await crawl(a.domain, home, robots, buyer, load), teamHtml = all.filter((p) => TEAM.test(p.path.replace(/[-_]/g, " ")) && !NOT_TEAM.test(p.path)).map((p) => p.html).join(" ");
+    const people = peopleFrom(teamHtml), boss = people.find((p) => rankOf(p.title) < 6), html = all.map((p) => p.html).join(" ");
     if (!html.trim()) throw new Error("Website did not answer");
     const text = strip(html);
     const roleEmails = [...new Set((html.match(/\b(?:info|sales|hello|contact|partners|support|noc|ops)@[a-z0-9.-]+\.[a-z]{2,}\b/gi) ?? []).map((e) => e.toLowerCase()))].sort();
     const linkedin = html.match(/https?:\/\/(?:www\.)?linkedin\.com\/company\/[A-Za-z0-9_%-]+/)?.[0];
-    const phone = phoneFrom(html), about = aboutFrom(home);
+    const main = phoneFrom(html), about = aboutFrom(home);
     const jobs = links.find((l) => PAGES.careers.test(l.url.href) || /^(careers|jobs)$/i.test(l.text))?.url.href;
     // Nearly every site has a Careers link, so that alone says nothing.
     const hiring = /we(?:'|’)re hiring|join (?:our|the) team|open (?:roles|positions)/i.test(text);
     const news = [...new Set(links.filter((l) => own(l.url) && /\/(news|press|press-releases|blog|newsroom|insights)\/[^/]+/i.test(l.url.pathname) && l.text.length >= 25 && l.text.length <= 140).map((l) => l.text))].slice(0, 5);
     const kw = String(a.fields.keywords ?? "").split(/[,;]/).map((k) => k.trim().toLowerCase()).filter(Boolean);
     const hits = kw.filter((k) => text.toLowerCase().includes(k));
+    // With no buyer to look for, the person in charge.
+    const got = reachFor(all, a.domain, buyer, main), who = got.contact ?? (buyer ? undefined : boss), from = who && all.find((p) => p.html.includes(who.name.split(" ").at(-1)!) && p.html.includes(who.title.split(/[,/&]/)[0]!.trim().slice(0, 12)))?.path;
+    const form = links.find((l) => own(l.url) && PAGES.contact.test(l.url.pathname))?.url.href;
     const out: SourceResult = {
-      fields: { ...(about ? { about } : {}), ...(phone ? { phone } : {}), ...(linkedin ? { linkedin } : {}), ...(jobs ? { careers_page: jobs } : {}), ...(hiring ? { site_hiring: true } : {}), ...(boss ? { contact: boss.name, contact_title: boss.title, contact_source: base + team } : {}) },
+      fields: { ...(about ? { about } : {}), ...(got.phone ? { phone: got.phone, phone_for: got.phone_for! } : {}), ...(got.email ? { email: got.email, email_for: got.email_for! } : {}), ...(got.likely ? { email_likely: got.likely } : {}), contact_backup: got.stand_in ?? "", ...(form ? { contact_page: form } : {}), ...(linkedin ? { linkedin } : {}), ...(jobs ? { careers_page: jobs } : {}), ...(hiring ? { site_hiring: true } : {}), ...(who ? { contact: who.name, contact_title: who.title, contact_source: base + (from ?? "") } : {}) },
       lists: { ...(people.length ? { people: people.map((p) => `${p.name}, ${p.title}`) } : {}), news, role_emails: roleEmails, keyword_hits: hits },
       notes: roleEmails.length ? ["Role inboxes found: use only for a first touch you'd be happy to defend; never market to NOC/support."] : [],
     };
     await ctx.cache?.set(key, out);
-    return out;
+    return keepYours(a, out);
   },
 };
 

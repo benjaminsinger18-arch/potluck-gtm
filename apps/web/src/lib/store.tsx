@@ -18,6 +18,8 @@ interface Ctx {
   note: (text: string, kind?: "decision" | "note" | "open") => void;
   lockNow: () => void;
   saving: boolean;
+  /** Looking around with sample data. Nothing is saved. */
+  demo: boolean;
 }
 
 const C = createContext<Ctx | null>(null);
@@ -47,7 +49,7 @@ export function allowedHosts(ws: Workspace): string[] {
   return [...hosts].filter((h) => !h.startsWith("("));
 }
 
-export function WorkspaceProvider({ initial, children, onLock, onElsewhere }: { initial: Workspace; children: ReactNode; onLock: () => void; onElsewhere?: () => void }) {
+export function WorkspaceProvider({ initial, demo = false, children, onLock, onElsewhere }: { initial: Workspace; demo?: boolean; children: ReactNode; onLock: () => void; onElsewhere?: () => void }) {
   const [ws, setWs] = useState<Workspace>(() => openWorkspace(initial));
   const [saving, setSaving] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -80,11 +82,12 @@ export function WorkspaceProvider({ initial, children, onLock, onElsewhere }: { 
   useEffect(() => {
     latest.current = ws;
     setAllowedHosts(allowedHosts(ws));
+    if (demo) return;
     dirty.current = true;
     setSaving(true);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void flush(), 50);
-  }, [ws, flush]);
+  }, [ws, flush, demo]);
 
   // Save before the page goes away or into the background, so a reload or close right after an edit keeps it.
   useEffect(() => {
@@ -133,5 +136,5 @@ export function WorkspaceProvider({ initial, children, onLock, onElsewhere }: { 
   const setConfig = useCallback((c: ScoringConfig) => update((w) => ({ ...w, config: c, log: [...w.log, ...diffConfig(w.config, c, today())] })), [update]);
   const note = useCallback((text: string, kind: "decision" | "note" | "open" = "note") => update((w) => ({ ...w, log: [...w.log, { at: today(), kind, text }] })), [update]);
 
-  return <C.Provider value={{ ws, scored, update, setConfig, note, lockNow, saving }}>{children}</C.Provider>;
+  return <C.Provider value={{ ws, scored, update, setConfig, note, lockNow, saving, demo }}>{children}</C.Provider>;
 }

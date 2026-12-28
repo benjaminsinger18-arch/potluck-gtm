@@ -146,6 +146,7 @@ export function Hunt() {
         </form>
         {(chat || !ready) ? (
           <div className="mt-4 space-y-2 border-t border-line pt-4">
+            <p className="text-sm text-mute">Optional: ask your own chat app. It opens with the question filled in. Paste its answer here.</p>
             <ChatApps label="Search with" prompt={asPlainPrompt(findPrompt({ seller: { product: ws.profile.product ?? "", value: ws.profile.valueProp ?? "" }, types: on.map((t) => t.label), where: where || "the United States", each: 8 }))} onOpen={() => setErr("")} />
             <Textarea value={answer} disabled={h.busy} onChange={(e) => void paste(e.target.value)} aria-label="Paste companies" placeholder="Paste answer" className="min-h-16 font-mono text-xs" />
           </div>

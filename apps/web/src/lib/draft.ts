@@ -4,6 +4,8 @@ import type { Workspace } from "./workspace";
 import { go } from "./router";
 
 export const CHANNEL_ICON = { email: Mail, linkedin: MessageSquare, call: Phone } as const;
+/** What each kind of message is called on its button. */
+export const CHANNEL_SAY = { email: "Cold email", linkedin: "LinkedIn", call: "Call script" } as const;
 export const keyOf = (x: Draft) => `${x.accountId}#${channelOf(x)}#${x.step}`;
 export const templatesFor = (ws: Workspace, c: OutreachChannel): Template[] => (c === "email" ? ws.templates : ws[c]);
 
@@ -12,6 +14,8 @@ const OPEN = "potluck:draft-open";
 export function takeOpen(): { channel?: OutreachChannel; key?: string; sent?: boolean } {
   try { const v = sessionStorage.getItem(OPEN); return v ? JSON.parse(v) : {}; } catch { return {}; }
 }
+/** Opens Drafts on what you already sent, where you mark a reply. */
+export const openSent = (d: Draft) => { try { sessionStorage.setItem(OPEN, JSON.stringify({ channel: channelOf(d), key: keyOf(d), sent: true })); } catch { /* storage off */ } go("drafts"); };
 export const clearOpen = () => { try { sessionStorage.removeItem(OPEN); } catch { /* storage off */ } };
 /** Opens this company's message, writing it first if there isn't one. `opener`: the news to start from. */
 export function startDraft(update: (fn: (w: Workspace) => Workspace) => void, ws: Workspace, s: ScoredAccount, channel: OutreachChannel, opener = "") {

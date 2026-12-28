@@ -1,6 +1,6 @@
 import type { Account, ScoredAccount } from "./types";
 import { getField } from "./rules";
-import { factsText, hookFor, type OutreachChannel } from "./outreach";
+import { askFor, factsText, hookFor, type OutreachChannel } from "./outreach";
 
 export interface Template {
   id: string;
@@ -141,7 +141,8 @@ export function draftFor(s: ScoredAccount, templates: Template[], p: SenderProfi
   const tr = (x?: string) => x?.trim() ?? "";
   const own = email && step === 1 ? fieldText(s.account, "email_body") : "";
   const t = own ? { id: "own", label: "Own", subject: "", body: "" } : pickTemplate(s.account, templates);
-  const extra = { product: tr(p.product), company: tr(p.company), valueProp: tr(p.valueProp), sender: tr(p.senderName), why: whyNow(s.account), hook: hookFor({ ...s.account, name: sayName(s.account.name) }, channel), facts: factsText(s), name: sayName(s.account.name) };
+  const hook = hookFor({ ...s.account, name: sayName(s.account.name) }, channel);
+  const extra = { ask: askFor(hook), product: tr(p.product), company: tr(p.company), valueProp: tr(p.valueProp), sender: tr(p.senderName), why: whyNow(s.account), hook, facts: factsText(s), name: sayName(s.account.name) };
   const first = firstName(s.account);
   const defaults = { ...contextFrom(context), ...(first ? { first_name: first } : {}) };
   // An email written for this company is used as it is.

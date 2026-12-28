@@ -59,7 +59,7 @@ The menu has five parts. The other pages are tabs at the top of the page they be
 
 | Menu | Pages |
 |:---|:---|
-| **Dashboard** | Your pot, the numbers, and what to do next |
+| **Dashboard** | Who is worth a call, the numbers, and what to do next |
 | **Find** | Find, [Market](#market), [Similar](#similar) |
 | **Prospects** | Prospects, [Companies](#companies), [Changes](#changes) |
 | **Drafts** | Email, LinkedIn, Call |
@@ -268,7 +268,7 @@ Federal contractors, Health providers and Nonprofits search the town only, whate
 
 Companies you want to win: everything you save from [Find](#find), plus lists you add here with **Add**. They are scored and drafted like the rest, but stay out of [Companies](#companies).
 
-The four stacks are your groups: **Gold** (A), **Silver** (B), **Copper** (C) and **Unsorted** (the rest). Press one to see only that group. Press it again, or **Show all**, to go back.
+The four stacks are your groups: gold for A (**High potential targets**), silver for B (**Contact next**), copper for C (**Not a fit yet**) and rock for **Other**. Press one to see only that group. Press it again, or **Show all**, to go back.
 
 Won one? Open it and press **Mark as customer**. It moves to Companies and gets no more drafts. A company on your customer list is never shown as a prospect.
 
@@ -303,7 +303,7 @@ The table says exactly what each source sends, and to whom. Results are cached, 
 
 | Source | What you get | What it sends, and where | Runs in |
 |:---|:---|:---|:---|
-| Their website | What they do, phone, LinkedIn page, careers page, news, shared inboxes, and the people named on their team page, unless its `robots.txt` says no | The company's web address, to Potluck's server, which reads the pages and keeps nothing. With `npx potluck-gtm serve`, your computer reads them instead | Browser, or helper app |
+| Their website | The person who holds the job you sell to, with the number and address printed for them, what they do, LinkedIn page, careers page, news, shared inboxes, and the people named on their team page, unless its `robots.txt` says no | The company's web address, to Potluck's server, which reads the pages and keeps nothing. With `npx potluck-gtm serve`, your computer reads them instead | Browser, or helper app |
 | US bank facts (FDIC) | Assets, deposits, profit, late loans, business loans, staff, growth, branches opened and closed, and banks they bought, for US banks | Up to four words of the name, to api.fdic.gov. Only for companies that look like banks | Browser |
 | Open jobs | Open jobs from public job boards | A guessed company slug (like `acme`), to the public Greenhouse, Lever and Ashby APIs | Browser |
 | Tools they use | Email provider and SaaS tools, from public DNS records | The company domain, to Cloudflare's public DNS-over-HTTPS resolver | Browser |
@@ -455,7 +455,11 @@ The **Act now** tab lists new triggers on group A and B accounts that don't have
 
 ![Drafts](img/drafts-letter.png)
 
-Three tabs, one for each way to reach out: **Email**, **LinkedIn** and **Call**. Each has its own drafts and templates.
+**Who to reach** sits on top of every company and every draft: a name and job title, a phone number, an email address and LinkedIn. Press **Find the ... on their website** and Potluck reads the company's own pages for whoever holds the job you sell to (the first buyer in your playbook). The number is theirs when the site prints one, else the department's line, else the main line, and it says which. Fax, lost-card and phone banking lines are never used.
+
+When the best answer isn't there, Potluck uses the next best one and marks it **Backup**: a senior person who can point you on, the main line, a shared inbox, their contact form, or a search. A **likely address** is worked out only when at least two colleagues' printed addresses follow one pattern, and it is marked as not confirmed. LinkedIn opens a people search for that person at that company; Potluck doesn't read LinkedIn.
+
+Three tabs, one for each way to reach out: **Cold email**, **LinkedIn** and **Call script**. Each has its own drafts and templates.
 
 Press **Draft** (or ⌘K → Write drafts). Potluck picks the next batch: group A first, then B, one per domain, skipping customers, exclusions and anything already drafted on that tab, up to **Drafts at a time** (Settings → Backup & data). You can also open one company and press **Email**, **LinkedIn** or **Call**.
 
@@ -477,6 +481,7 @@ Under each letter you see how many are left to check.
 - Press **They replied** and that company's follow-ups go away.
 - Pressed one by mistake? **Not sent** and **Undo reply** take it back.
 - Companies and Prospects show **Contacted** with the date, or **Replied**, next to the name. A menu there shows only who you have not contacted, who has not replied, or who did.
+- **They replied** is in two places: on the message under **Sent**, and on the company itself. **No reply yet** on the Dashboard takes you there.
 - **To send** on the Dashboard counts what is ready or due today. The CSV export has both dates.
 
 **Templates:**

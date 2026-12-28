@@ -59,10 +59,13 @@ export function diffSnapshots(prev: Account[], next: Account[], at = localDate()
       const xs = new Set(p.lists?.[f] ?? []), ys = new Set(a.lists?.[f] ?? []);
       const added = [...ys].filter((v) => !xs.has(v)).sort();
       const removed = [...xs].filter((v) => !ys.has(v)).sort();
-      if (added.length) out.push({ at, accountId: a.id, accountName: a.name, kind: "list_added", field: f, detail: `New ${f}: ${added.slice(0, 5).join(", ")}${added.length > 5 ? ` +${added.length - 5}` : ""}` });
+      if (added.length) out.push({ at, accountId: a.id, accountName: a.name, kind: "list_added", field: f, detail: `New ${f.replace(/^new_/, "")}: ${added.slice(0, 5).join(", ")}${added.length > 5 ? ` +${added.length - 5}` : ""}` });
       if (removed.length) out.push({ at, accountId: a.id, accountName: a.name, kind: "list_removed", field: f, detail: `Gone ${f}: ${removed.slice(0, 5).join(", ")}` });
     }
   }
+  // The number of open jobs says nothing the list of new jobs doesn't.
+  const listed = new Set(out.filter((e) => e.field === "jobs").map((e) => e.accountId));
+  for (let i = out.length - 1; i >= 0; i--) if (out[i]!.field === "open_roles" && listed.has(out[i]!.accountId)) out.splice(i, 1);
   for (const p of prev) if (!after.has(p.id)) out.push({ at, accountId: p.id, accountName: p.name, kind: "removed", detail: "Removed" });
   return out.sort((a, b) => a.accountName.localeCompare(b.accountName) || a.kind.localeCompare(b.kind) || (a.field ?? "").localeCompare(b.field ?? ""));
 }

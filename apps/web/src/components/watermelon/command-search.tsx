@@ -74,8 +74,8 @@ export function CommandPalette({ items }: { items: CommandItem[] }) {
                     return (
                       <button key={x.id} id={`cmd-${x.id}`} data-idx={idx} role="option" aria-selected={on} tabIndex={-1} type="button"
                         onMouseMove={() => idx !== cur && setI(idx)} onClick={() => run(x)}
-                        className={cn("relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm", on ? "text-seed" : "text-zinc-300")}>
-                        {on && <motion.div layoutId="cmd-active" className="absolute inset-0 rounded-lg bg-lime" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                        className={cn("relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm", on ? "text-fg" : "text-zinc-300")}>
+                        {on && <motion.div layoutId="cmd-active" className="absolute inset-0 rounded-lg bg-rind/12" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
                         <span className="relative">{x.icon}</span>
                         <span className="relative flex-1">{x.title}</span>
                         {x.hint && <span className="relative text-xs opacity-70">{x.hint}</span>}

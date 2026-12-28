@@ -41,7 +41,7 @@ export function AskAi({ value, onChange, label, placeholder, button, pack, ctx =
     <>
       <form className="flex min-w-0 gap-2 max-sm:flex-col" onSubmit={(e) => { e.preventDefault(); if (!busy) void run(); }}>
         <Input value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} placeholder={placeholder} maxLength={1000} />
-        <ShimmerButton type="submit" variant="ghost" disabled={busy} aria-label={label === button ? button : `${button} with AI`} className="shrink-0"><Wand2 size={16} className={cn("text-grape", busy && "animate-spin motion-reduce:animate-none")} /> {button}</ShimmerButton>
+        <ShimmerButton type="submit" variant="ghost" disabled={busy} aria-label={label === button ? button : `${button} with AI`} className="shrink-0"><Wand2 size={16} className={cn("text-rind", busy && "animate-spin motion-reduce:animate-none")} /> {button}</ShimmerButton>
       </form>
       <Modal open={byHand} onClose={() => setByHand(false)} title="Use any chat app" wide>
         <ol className="space-y-4 text-sm">

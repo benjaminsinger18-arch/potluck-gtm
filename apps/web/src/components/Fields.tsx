@@ -1,10 +1,11 @@
 import { Fragment } from "react";
-import type { Account, SignalEvent } from "@potluck/core";
+import type { Account, Rule, SignalEvent } from "@potluck/core";
 import { SOURCES } from "@potluck/sources";
+import { sayDay } from "@/lib/utils";
 
 /** Plain names for known columns. Any other column keeps the name you gave it. */
 export const NAMES: Record<string, string> = {
-  contact: "Contact", contact_title: "Title", contact_source: "Contact from", email: "Email", phone: "Phone", linkedin: "LinkedIn", about: "About", trigger: "Why now", trigger_date: "When", source: "Source", careers_page: "Careers", site_hiring: "Hiring", employees: "Employees", industry: "Industry", segment: "Type", need: "Need",
+  contact: "Contact", contact_title: "Title", contact_source: "Contact from", phone_for: "Phone is for", email_for: "Email is for", contact_page: "Contact page", email_likely: "Likely email, not confirmed", email: "Email", phone: "Phone", linkedin: "LinkedIn", about: "About", trigger: "Why now", trigger_date: "When", source: "Source", careers_page: "Careers", site_hiring: "Hiring", employees: "Employees", industry: "Industry", segment: "Type", need: "Need",
   net_type: "Network type", city: "City", state: "State", country: "Country", asn: "ASN", ix_count: "Exchanges", fac_count: "Data centers", data_centers: "Own data centers", footprint: "Sites", max_port_g: "Fastest port (G)", total_port_g: "All fast ports (G)", new_ports: "New ports", traffic: "Traffic",
   school_buyers: "School buyers", optics_sold: "Transceivers sold", third_party_optics: "Third-party ones", third_party_buyers: "Third-party buyers", units_sold: "Units sold", sells_in: "Sells in", strength: "Proof, 0 to 4", found_in: "Found in",
   people: "People", total_assets_usd: "Assets", deposits_usd: "Deposits", offices: "Branches", loan_growth_pct: "Loan growth, 1 year %", deposit_growth_pct: "Deposit growth, 1 year %", cost_to_income_pct: "Cost to income %", roa_pct: "Return on assets %", business_loans_usd: "Business loans", business_loan_share_pct: "Business share of loans %", months_since_merger: "Months since merger", focus: "Focus", charter_type: "Charter", bank_facts_date: "Bank facts as of", fdic_cert: "FDIC number",
@@ -17,11 +18,12 @@ export const NAMES: Record<string, string> = {
 /** A column's name for people: ours when we know it, else yours with a capital and no underscores. */
 export const nameOf = (k: string) => NAMES[k] ?? k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 /** A change with the column's plain name. */
-export const sayChange = (e: SignalEvent) => (!e.field ? e.detail : e.detail.startsWith(`${e.field}:`) ? nameOf(e.field) + e.detail.slice(e.field.length) : e.detail.replace(e.field, nameOf(e.field).toLowerCase()));
+export const sayChange = (e: SignalEvent) => sayRaw(e).replace(/\b\d{4}-\d{2}-\d{2}\b/g, sayDay);
+const sayRaw = (e: SignalEvent) => (!e.field ? e.detail : e.detail.startsWith(`${e.field}:`) ? nameOf(e.field) + e.detail.slice(e.field.length) : e.detail.replace(e.field, nameOf(e.field).toLowerCase()));
 const FIRST = ["trigger", "trigger_date", "source", "contact", "contact_title", "email", "phone", "contact_source", "segment", "about", "need", "linkedin", "careers_page", "site_hiring"];
 const rank = (k: string) => { const i = FIRST.indexOf(k); return i < 0 ? FIRST.length : i; };
 /** Kept with the company, but not worth a line: an id, a tick, and the email text, which has its own place in Drafts. */
-const HIDDEN = new Set(["place_id", "email_subject", "email_body", "site_checked", "fdic_cert"]);
+const HIDDEN = new Set(["place_id", "email_subject", "email_body", "site_checked", "fdic_cert", "contact_backup"]);
 const link = (v: unknown) => (typeof v === "string" && /^https?:\/\/\S+$/.test(v) ? v : null);
 
 /** The FDIC's letters for who watches over a bank. */
@@ -36,4 +38,22 @@ export function FieldList({ a }: { a: Account }) {
         {link(v) ? <a href={link(v)!} target="_blank" rel="noreferrer noopener" className="text-rind hover:underline">{link(v)!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a> : show(k, v)}</dd></Fragment>)}
     </dl>
   );
+}
+
+const big = (v: unknown) => { const n = Number(v); return v !== "" && v !== null && typeof v !== "boolean" && Number.isFinite(n) ? n.toLocaleString("en-US", Math.abs(n) >= 1e5 ? { notation: "compact" } : { maximumFractionDigits: 2, useGrouping: Math.abs(n) >= 1e4 }) : String(v ?? ""); };
+/** A ranking rule the way you would say it: "Assets: 250M to 3B", not the column code. */
+export function sayRule(r: Rule): string {
+  const name = nameOf(r.field), all = (Array.isArray(r.value) ? r.value : [r.value]).map(big), any = all.join(" or ");
+  switch (r.op) {
+    case "between": return `${name}: ${all[0]} to ${all[1] ?? "?"}`;
+    case "gte": return `${name}: ${any} or more`;
+    case "lte": return `${name}: ${any} or less`;
+    case "eq": case "in": return `${name}: ${any}`;
+    case "neq": return `${name}: not ${any}`;
+    case "contains": case "listHas": return `${name}: mentions ${any}`;
+    case "listCount": return `${name}: ${any} or more listed`;
+    case "exists": return `${name}: known`;
+    case "missing": return `${name}: not known`;
+    case "truthy": return `${name}: yes`;
+  }
 }

@@ -4,7 +4,7 @@ import { getPack, playbookMarkdown } from "@potluck/core";
 import { icpPrompt } from "@potluck/ai";
 import { useWs } from "@/lib/store";
 import { runPrompt } from "@/lib/ai";
-import { download, today, cn } from "@/lib/utils";
+import { download, sayDay, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
 import { PlanBox } from "@/components/PlanBox";
 import { Card, Chip, Input, SectionTitle, Select } from "@/components/ui";
@@ -109,7 +109,7 @@ export function Playbook() {
           <ul className="max-h-[460px] space-y-2 overflow-y-auto text-sm">
             {rows.map(({ l, i }) => (
               <li key={i} className="flex gap-3">
-                <span className="w-20 shrink-0 font-mono text-xs leading-5 text-mute tabular-nums">{l.at}</span>
+                <span className="w-14 shrink-0 text-xs leading-5 text-mute tabular-nums" title={l.at}>{sayDay(l.at.slice(0, 10))}</span>
                 {l.kind === "open" && (
                   <button onClick={() => markDone(i)} className="tap-icon group grid h-4 w-4 shrink-0 translate-y-0.5 place-items-center rounded border border-peach hover:bg-peach/15" aria-label={`Mark done: ${l.text}`}>
                     <Check size={10} className="opacity-0 group-hover:opacity-100" />

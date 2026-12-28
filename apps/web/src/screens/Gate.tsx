@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { Eye, EyeOff, Gift, ShieldCheck, Cpu, ListOrdered, Radar, PenLine, Info } from "lucide-react";
+import { Eye, EyeOff, Gift, ShieldCheck, Cpu, Info } from "lucide-react";
 import { FaGithub as Github } from "react-icons/fa";
 import { passwordOk, strength } from "@potluck/core";
 import * as vault from "@/lib/vault";
@@ -9,16 +9,10 @@ import { Input, Modal, field } from "@/components/ui";
 import { toast } from "@/components/watermelon/toast";
 import { cn } from "@/lib/utils";
 import { PotOfGold } from "./PotOfGold";
-import { Lucky } from "@/components/Lucky";
 import { CoinPot } from "@/components/CoinPot";
 import type { PotCoin } from "@/components/CoinPotScene";
 import { CAN_RESET, REPO_URL, docUrl } from "@/lib/meta";
 
-const USES = [
-  { icon: ListOrdered, text: "Rank who to contact" },
-  { icon: Radar, text: "Spot who's ready" },
-  { icon: PenLine, text: "Draft the first email" },
-];
 const FACTS = [
   { icon: Gift, text: "Free" },
   { icon: ShieldCheck, text: "Stays on your device" },
@@ -27,11 +21,12 @@ const FACTS = [
 const SHOW: PotCoin[] = Array.from({ length: 78 }, (_, i) => ({ id: String(i), metal: i < 56 ? "gold" : i < 70 ? "silver" : "copper" }));
 const STRENGTH = ["bg-flesh", "bg-[#f5933a]", "bg-[#f6c443]", "bg-rind"];
 
-export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locked"; onOpen: () => Promise<void> | void; onNuked: () => void; onExists?: () => void }) {
+export function Gate({ mode, onOpen, onLook, onNuked, onExists }: { mode: "new" | "locked"; onOpen: () => Promise<void> | void; onLook: () => Promise<void> | void; onNuked: () => void; onExists?: () => void }) {
   const [pass, setPass] = useState("");
   const [pass2, setPass2] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [looking, setLooking] = useState(false);
   const [err, setErr] = useState("");
   const [shake, setShake] = useState(0);
   const [nukeOpen, setNukeOpen] = useState(false);
@@ -54,6 +49,9 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
   const submit = async () => {
     if (busy) return;
     setErr("");
+    // A password the browser filled in can be in the box before React hears about it.
+    const typedIn = box.current?.value || pass;
+    if (!isNew && !typedIn) { box.current?.focus(); return fail("Type your password"); }
     if (isNew) {
       if (!passwordOk(pass)) return fail("8+ characters");
       if (pass !== pass2) return fail("Passwords don't match");
@@ -65,7 +63,7 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
         if (email.trim()) await vault.setReset(pass, email).catch((e: Error) => toast(`Reset email not saved: ${e.message}`, "err"));
         await onOpen();
       }
-      else if (await vault.unlock(pass)) await onOpen();
+      else if (await vault.unlock(typedIn)) await onOpen();
       else fail("Wrong password");
     } catch (e) {
       if (e instanceof vault.VaultExists) { setPass(""); setPass2(""); onExists?.(); return; }
@@ -82,18 +80,14 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
 
   return (
     <div className="band relative min-h-full overflow-x-hidden">
-      <Lucky bow className="pointer-events-none absolute bottom-8 left-[max(1.25rem,calc(50%-35rem))] hidden h-24 w-24 lg:[@media(min-height:760px)]:block" />
-      <div className="mx-auto grid min-h-full max-w-6xl items-center gap-10 px-5 py-10 md:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+      <div className="mx-auto grid min-h-full max-w-6xl items-center gap-10 px-5 py-10 md:py-16 lg:[@media(max-height:760px)]:py-6 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
         <div className="text-center lg:text-left">
-          <h1 className="font-brand text-6xl leading-[0.92] font-extrabold tracking-[-0.035em] md:text-8xl">
+          <h1 className="font-brand text-6xl leading-[0.92] font-extrabold tracking-[-0.035em] md:text-7xl xl:text-8xl">
             Find your pot of gold.
           </h1>
-          <ul className="mt-7 flex flex-col items-center gap-2.5 text-lg font-semibold lg:items-start" aria-label="What it does">
-            {USES.map((f) => (
-              <li key={f.text} className="inline-flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-rind/10"><f.icon size={17} className="text-rind" /></span> {f.text}</li>
-            ))}
-          </ul>
-          <ul className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-mute lg:justify-start" aria-label="About">
+          <p className="mx-auto mt-5 max-w-[34ch] text-lg text-zinc-300 lg:mx-0">Find companies worth selling to, see who to call first, and write the first email.</p>
+          {<div className="mt-8 flex flex-col items-center gap-2 sm:flex-row sm:gap-4 lg:justify-start"><ShimmerButton size="lg" type="button" variant={isNew ? "melon" : "ghost"} disabled={looking} onClick={() => { setLooking(true); void Promise.resolve(onLook()).finally(() => setLooking(false)); }}>{looking ? "Opening…" : isNew ? "Look around first" : "See the sample"}</ShimmerButton><span className="text-sm text-mute">{isNew ? "Sample data. No password." : "Yours stays locked."}</span></div>}
+          <ul className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-mute lg:justify-start" aria-label="About">
             {FACTS.map((f) => (
               <li key={f.text} className="inline-flex items-center gap-1.5"><f.icon size={15} className="text-rind" /> {f.text}</li>
             ))}
@@ -102,14 +96,14 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
         </div>
 
         <div className="mx-auto w-full max-w-sm">
-          <CoinPot rainbow coins={SHOW} className="-mx-4 mb-2 h-60 md:h-72" fallback={<PotOfGold className="h-auto w-56 md:w-64" />} />
+          <CoinPot rainbow coins={SHOW} className="-mx-4 mb-2 h-60 md:h-72 lg:[@media(max-height:760px)]:h-44" fallback={<PotOfGold className="h-auto w-56 md:w-64" />} />
           <motion.div key={shake} animate={shake ? { x: [0, -8, 8, -5, 5, 0] } : {}} transition={{ duration: 0.35 }}
             className="panel relative rounded-3xl p-6">
             <h2 className="font-display text-2xl font-bold">{isNew ? "Set a password" : "Welcome back"}</h2>
             {isNew && !CAN_RESET && <p className="mt-1 text-sm text-mute">No reset. Write it down.</p>}
             <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="mt-5 space-y-3" noValidate>
               <div className="relative">
-                <input ref={box} type={show ? "text" : "password"} autoFocus autoComplete={isNew ? "new-password" : "current-password"} placeholder="Password"
+                <input ref={box} type={show ? "text" : "password"} autoFocus={!isNew || matchMedia("(min-width: 64rem)").matches /* on a phone, focus would scroll a first visit past what this is */} autoComplete={isNew ? "new-password" : "current-password"} placeholder="Password"
                   value={pass} onChange={(e) => { setPass(e.target.value); setErr(""); }} aria-label="Password" aria-invalid={!!err} aria-describedby={err ? "gate-err" : undefined} className={cn(field, "pr-10")} />
                 <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-mute hover:text-zinc-100" aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
               </div>
@@ -124,8 +118,8 @@ export function Gate({ mode, onOpen, onNuked, onExists }: { mode: "new" | "locke
                   </div>
                 </>
               )}
-              <p id="gate-err" role="alert" className={cn("min-h-5 text-sm text-flesh", !err && "invisible")}>{err || "."}</p>
-              <ShimmerButton type="submit" size="lg" className="w-full" disabled={busy || !pass || (isNew && !pass2)}>
+              <p id="gate-err" role="alert" className={err ? "text-sm text-flesh" : "sr-only"}>{err}</p>
+              <ShimmerButton type="submit" size="lg" className="w-full" disabled={busy || (isNew && (!pass || !pass2))}>
                 {busy ? "Opening…" : isNew ? "Create" : "Unlock"}
               </ShimmerButton>
             </form>

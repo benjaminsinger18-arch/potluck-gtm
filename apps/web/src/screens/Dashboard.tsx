@@ -10,6 +10,7 @@ import { Breakdown } from "@/components/Breakdown";
 import { CoinPot } from "@/components/CoinPot";
 import { sayChange } from "@/components/Fields";
 import { CompanyTable } from "@/components/CompanyTable";
+import { openSent, startDraft } from "@/lib/draft";
 import { SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { PotOfGold } from "./PotOfGold";
@@ -40,7 +41,7 @@ function Tick({ done }: { done: boolean }) {
 }
 
 export function Dashboard() {
-  const { ws, update, scored: everyone } = useWs();
+  const { ws, update, scored: everyone, demo } = useWs();
   const prospects = everyone.filter(isProspect), scored = everyone.filter((s) => !isProspect(s));
   const showing = prospects.length ? prospects : scored, list = prospects.length ? "prospects" : "accounts";
   // Same groups as Companies: customers sit in A, B or C by score.
@@ -62,12 +63,16 @@ export function Dashboard() {
   ];
   const done = steps.filter((s) => s.done).length;
 
+  // Sent and not answered yet: one per company, the latest message.
+  const waiting = [...touches(ws.drafts)].filter(([, t]) => !t.replied).length, lastSent = ws.drafts.filter((d) => d.sent && !d.replied && !touches(ws.drafts).get(d.accountId)?.replied).sort((a, b) => b.sent!.localeCompare(a.sent!))[0];
   const stats: { label: string; v: number; run: () => void }[] = [
     { label: "Prospects", v: prospects.length, run: () => openAccounts("all", undefined, "prospects") },
+    // Prospects are who you might sell to. These are the ones you already have.
+    { label: scored.length && scored.every((s) => s.tier === "CUSTOMER") ? "Customers" : "Companies", v: scored.length, run: () => openAccounts("all") },
     { label: "To write", v: undrafted, run: () => go("drafts") },
     { label: "To send", v: toSend, run: () => go("drafts") },
-    { label: "New changes", v: hot, run: () => go("signals") },
-    { label: "Companies", v: scored.length, run: () => openAccounts("all") },
+    { label: "No reply yet", v: waiting, run: () => (lastSent ? openSent(lastSent) : go("drafts")) },
+    { label: "Changes to act on", v: hot, run: () => go("signals") },
   ];
 
   const byId = useMemo(() => new Map(showing.map((s) => [s.account.id, s])), [everyone]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -78,45 +83,46 @@ export function Dashboard() {
   const left = showing.filter((s) => ["A", "B"].includes(groupOf(s)) && !touched.has(s.account.id)).length;
 
   // Everything lives in this browser. Once there is something to lose, say so, about once a month.
-  const day = today(), risky = (touched.size > 0 || ws.accounts.length >= 25) && (!ws.backedUp || addDays(ws.backedUp, 30) <= day) && (!ws.backupLater || ws.backupLater <= day);
+  const day = today(), risky = !demo && (touched.size > 0 || ws.accounts.length >= 25) && (!ws.backedUp || addDays(ws.backedUp, 30) <= day) && (!ws.backupLater || ws.backupLater <= day);
 
   return (
     <div>
       <SectionTitle title="Dashboard" doc="about" right={<ShimmerButton onClick={() => go("find")}>Find prospects</ShimmerButton>} />
       <section className="band bleed lamp -mt-6 mb-6" aria-label="Your pot">
         <span className="glow" aria-hidden />
-        <div className="grid items-center gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-          <div className="pb-4 lg:pb-8">
-            <p className="max-w-[14ch] font-display text-5xl leading-[0.98] font-extrabold tracking-[-0.03em] text-balance md:text-6xl">
+        <div className="grid items-center gap-x-8 sm:grid-cols-[minmax(0,1fr)_15rem] lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="pb-4">
+            <p className="max-w-[18ch] font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-balance md:text-5xl">
               {coins.length && !inPot ? "No one worth a call yet." : coins.length && !left ? "You reached everyone." : coins.length ? <>{left.toLocaleString()} {left === 1 ? "company" : "companies"} worth a call.</> : "Your pot is empty."}
             </p>
             {coins.length ? (
-              <ul className="mt-6 max-w-sm" aria-label="Groups in the pot">
-                {([["A", "Contact first"], ["B", "Contact next"], ["C", "Not a fit yet"]] as const).map(([t, what]) => (
+              <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1" aria-label="Groups in the pot">
+                {([["A", "High potential targets"], ["B", "Contact next"], ["C", "Not a fit yet"]] as const).map(([t, what]) => (
                   <li key={t}>
-                    <button type="button" onClick={() => openAccounts(t, undefined, list)} className="-mx-2 flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-ink-2">
-                      <TierBadge static tier={t} /><span className="flex-1">{what}</span><span className="font-display text-xl font-bold tabular-nums">{(counts.get(t) ?? 0).toLocaleString()}</span>
+                    <button type="button" onClick={() => openAccounts(t, undefined, list)} className="-mx-2 flex items-center gap-2 rounded-lg px-2 py-1 text-left hover:bg-ink-2">
+                      <TierBadge static tier={t} /><span className="font-display text-lg font-bold tabular-nums">{(counts.get(t) ?? 0).toLocaleString()}</span><span className="text-sm text-mute">{what}</span>
                     </button>
                   </li>
                 ))}
+                {left > 0 && left < inPot && <li className="basis-full text-sm text-mute">{(inPot - left).toLocaleString()} of these {inPot.toLocaleString()} {inPot - left === 1 ? "is" : "are"} already contacted.</li>}
               </ul>
             ) : <p className="mt-4 max-w-xs text-mute">Every company you add becomes a coin. The best ones land on top.</p>}
           </div>
-          <CoinPot rainbow className="-mx-4 h-72 md:h-80 lg:mx-0 lg:h-[25rem]" coins={coins} fallback={<PotOfGold coins={coins.length} className="h-56 w-auto md:h-72" />} onPick={(id) => openAccounts("all", id, list)}
+          <CoinPot rainbow quiet className="-mt-10 hidden h-48 sm:block" coins={coins} fallback={<PotOfGold coins={coins.length} className="h-40 w-auto" />} onPick={(id) => openAccounts("all", id, list)}
             label={(id) => { const s = byId.get(id); return s && <span className="flex items-center gap-2.5"><TierBadge static tier={groupOf(s)} /><span className="min-w-0"><span className="line-clamp-2 font-semibold">{s.account.name}</span><span className="text-mute">Score {s.fit}</span></span></span>; }} />
         </div>
-        <div className="grid grid-cols-2 border-t border-line sm:grid-cols-5">
+        <div className="grid grid-cols-3 border-t border-line md:grid-cols-6">
           {stats.map((s) => (
-            <button key={s.label} type="button" onClick={s.run} className="py-3.5 pr-3 text-left last:col-span-2 hover:text-rind sm:last:col-span-1">
+            <button key={s.label} type="button" onClick={s.run} className="py-2.5 pr-3 text-left hover:text-rind">
               <span className="block font-display text-2xl font-bold tabular-nums">{s.v.toLocaleString()}</span>
-              <span className="block truncate text-sm text-mute" title={s.label}>{s.label}</span>
+              <span className="block text-sm leading-tight text-mute">{s.label}</span>
             </button>
           ))}
         </div>
       </section>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <Panel flush title={list === "prospects" ? "Top prospects" : "Top companies"} to={ws.accounts.length ? () => openAccounts("all", undefined, list) : undefined}>
-          {top.length ? <CompanyTable rows={top} icons={!!ws.icons} touched={touched} onOpen={(id) => openAccounts("all", id, list)} />
+          {top.length ? <CompanyTable rows={top} onReach={(s, c) => startDraft(update, ws, s, c)} icons={!!ws.icons} touched={touched} onOpen={(id) => openAccounts("all", id, list)} />
             : <div className="flex flex-col items-center gap-3 px-4 py-12 text-sm text-mute">None yet.{!ws.accounts.length && <ShimmerButton variant="ghost" onClick={() => openOn("potluck:import")}>Add companies</ShimmerButton>}</div>}
         </Panel>
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-1">
@@ -148,7 +154,7 @@ export function Dashboard() {
           )}
           {ws.events.length > 0 && (
             <Panel title="Latest changes" to={() => go("signals")}>
-              <ul className="space-y-1.5 text-sm">{ws.events.slice(0, 6).map((e, i) => <li key={`${e.accountId}-${i}`} className="truncate"><span className="font-medium">{e.accountName}</span> <span className="text-mute">{sayChange(e)}</span></li>)}</ul>
+              <ul className="space-y-1.5 text-sm">{ws.events.slice(0, 6).map((e, i) => <li key={`${e.accountId}-${i}`} className="line-clamp-2"><span className="font-medium">{e.accountName}</span> <span className="text-mute">{sayChange(e)}</span></li>)}</ul>
             </Panel>
           )}
         </div>

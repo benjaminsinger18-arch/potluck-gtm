@@ -73,6 +73,7 @@ export function AiRules({ config, onRules }: { config: ScoringConfig; onRules: (
       </div>
       <Textarea value={want} onChange={(e) => setWant(e.target.value)} disabled={busy} aria-label="What makes a good customer" placeholder="What makes a good customer?" className="min-h-16" />
       {ready && <ShimmerButton onClick={() => void make()} disabled={busy}>{busy ? <RefreshCw size={16} className="animate-spin" /> : <Wand2 size={16} />} {busy ? "Writing" : "Make rules"}</ShimmerButton>}
+      <p className="text-sm text-mute">{ready ? "Or use" : "Say who buys, then pick"} your own chat app. It opens with the question filled in, and you paste its answer back here.</p>
       <ChatApps prompt={handoff.text} onOpen={() => { setSent(handoff.map); setErr(""); }} />
       {sent && <Textarea value={answer} onChange={(e) => paste(e.target.value)} aria-label="Paste answer" placeholder="Paste answer" className="min-h-16 font-mono text-xs" />}
       {err && <p role="alert" className="text-sm text-flesh">{err}</p>}

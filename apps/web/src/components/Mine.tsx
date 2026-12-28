@@ -29,12 +29,12 @@ export function OreArt({ tier, className }: { tier: Seam; className?: string }) 
   );
 }
 
-const SEAMS: { id: Seam; label: string }[] = [{ id: "A", label: "Gold" }, { id: "B", label: "Silver" }, { id: "C", label: "Copper" }, { id: "other", label: "Unsorted" }];
+const SEAMS: { id: Seam; label: string }[] = [{ id: "A", label: "High potential targets" }, { id: "B", label: "Contact next" }, { id: "C", label: "Not a fit yet" }, { id: "other", label: "Other" }];
 
 /** The Prospects header: one stack of metal per group. Press one to see what is in it, press again for everything. */
 export function Mine({ counts, tab, onTab }: { counts: Record<Seam, number>; tab: string; onTab: (t: string) => void }) {
   return (
-    <div className="mine relative isolate mb-6 overflow-hidden rounded-2xl bg-[#0b2118]">
+    <div className="mine relative isolate mb-6 overflow-hidden rounded-2xl bg-(--rock)">
       {/* Layers in the rock, drawn like a survey map. */}
       <svg className="absolute inset-0 -z-10 h-full w-full" viewBox="0 0 1200 160" preserveAspectRatio="none" aria-hidden>
         <g fill="none" stroke="#d3a144" strokeWidth="1" vectorEffect="non-scaling-stroke">
@@ -45,10 +45,10 @@ export function Mine({ counts, tab, onTab }: { counts: Record<Seam, number>; tab
         {SEAMS.map((s, i) => {
           const on = tab === s.id;
           return (
-            <button key={s.id} type="button" aria-pressed={on} aria-label={`${s.label}, ${s.id === "other" ? "other" : `group ${s.id}`}: ${counts[s.id]}`} onClick={() => onTab(on ? "all" : s.id)}
+            <button key={s.id} type="button" aria-pressed={on} aria-label={`${s.label}, ${s.id === "other" ? "no group" : `group ${s.id}`}: ${counts[s.id]}`} onClick={() => onTab(on ? "all" : s.id)}
               className={cn("relative flex min-w-0 items-center justify-between gap-3 px-4 py-4 text-left text-white transition-colors outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-[#e3b04b] focus-visible:ring-inset sm:px-5 sm:py-5",
                 i % 2 && "border-l border-white/10", i === 2 && "sm:border-l sm:border-white/10", i > 1 && "border-t border-white/10 sm:border-t-0", on && "bg-white/8", tab !== "all" && !on && "opacity-60 hover:opacity-100")}>
-              <span className="min-w-0"><span className="block font-display text-3xl leading-none font-bold tabular-nums">{counts[s.id]}</span><span className="mt-1.5 block truncate text-sm text-[#e9d9b4]">{s.label}</span></span>
+              <span className="min-w-0"><span className="block font-display text-3xl leading-none font-bold tabular-nums">{counts[s.id]}</span><span className="mt-1.5 block text-sm leading-tight text-[#e9d9b4]">{s.label}</span></span>
               <OreArt tier={s.id} className="w-16 shrink-0 sm:w-14 lg:w-20" />
               {on && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[#e3b04b]" />}
             </button>

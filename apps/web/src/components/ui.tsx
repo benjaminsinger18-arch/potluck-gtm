@@ -40,7 +40,7 @@ const TIER: Record<string, string> = {
   CUSTOMER: "bg-sky/12 text-sky border-sky/30",
   CHECK: "bg-peach/12 text-peach border-peach/30",
   EXCLUDED: "bg-ink-3 text-mute border-transparent line-through",
-  ENTERPRISE: "bg-grape/12 text-grape border-grape/30",
+  ENTERPRISE: "bg-grape/12 text-rind border-grape/30",
   OFFSHORE: "bg-ink-3 text-zinc-300 border-transparent",
 };
 

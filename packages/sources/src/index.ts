@@ -9,6 +9,7 @@ import { appSource, contractsSource, domainAgeSource, finlandSource, franceSourc
 
 export * from "./types";
 export { peopleFrom } from "./people";
+export { jobFit, reachFor, readContacts } from "./contacts";
 export { fdicSource } from "./fdic";
 export { detectTech, TXT_SIGNATURES } from "./dns";
 

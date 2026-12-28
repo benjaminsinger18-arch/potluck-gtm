@@ -67,9 +67,26 @@
   --z100: #eef7f0; --z200: #dbe8de; --z300: #c3d4c8; --z400: #9bb0a2; --z500: #768b7d; --z600: #586c5f; --z700: #39493f; --z800: #26332b;
 }
 
+/* Your own color carries the whole screen: the greys lean to it too, so nothing green is left to clash. */
+:root[data-brand] {
+  --ink: oklch(from var(--brand) 0.977 min(c, .005) h); --ink-3: oklch(from var(--brand) 0.95 min(c, .01) h); --line: oklch(from var(--brand) 0.905 min(c, .012) h);
+  --fg: oklch(from var(--brand) 0.23 min(c, .035) h); --mute: oklch(from var(--brand) 0.5 min(c, .025) h);
+  --z100: oklch(from var(--brand) 0.23 min(c, .035) h); --z200: oklch(from var(--brand) 0.29 min(c, .035) h); --z300: oklch(from var(--brand) 0.37 min(c, .03) h); --z400: oklch(from var(--brand) 0.47 min(c, .028) h);
+  --z500: oklch(from var(--brand) 0.6 min(c, .025) h); --z600: oklch(from var(--brand) 0.74 min(c, .02) h); --z700: oklch(from var(--brand) 0.87 min(c, .015) h); --z800: oklch(from var(--brand) 0.935 min(c, .012) h);
+}
+.dark[data-brand] {
+  --ink: oklch(from var(--brand) 0.18 min(c, .018) h); --ink-2: oklch(from var(--brand) 0.225 min(c, .022) h); --ink-3: oklch(from var(--brand) 0.27 min(c, .026) h); --line: oklch(from var(--brand) 0.33 min(c, .03) h);
+  --fg: oklch(from var(--brand) 0.965 min(c, .01) h); --mute: oklch(from var(--brand) 0.74 min(c, .022) h);
+  --z100: oklch(from var(--brand) 0.965 min(c, .01) h); --z200: oklch(from var(--brand) 0.91 min(c, .012) h); --z300: oklch(from var(--brand) 0.84 min(c, .016) h); --z400: oklch(from var(--brand) 0.74 min(c, .022) h);
+  --z500: oklch(from var(--brand) 0.6 min(c, .025) h); --z600: oklch(from var(--brand) 0.5 min(c, .025) h); --z700: oklch(from var(--brand) 0.38 min(c, .028) h); --z800: oklch(from var(--brand) 0.3 min(c, .028) h);
+}
 /* Your own color. The hue is yours; the lightness is held where text on it stays readable. */
 :root[data-brand] { --rind: oklch(from var(--brand) min(l, 0.5) min(c, 0.2) h); --rind-2: oklch(from var(--brand) 0.6 min(c, 0.18) h); --on-rind: #ffffff; }
 .dark[data-brand] { --rind: oklch(from var(--brand) max(l, 0.76) min(c, 0.15) h); --rind-2: oklch(from var(--brand) 0.84 min(c, 0.12) h); --on-rind: #10140f; }
+
+/* The rock behind the ore on Prospects. */
+:root { --rock: #0b2118; }
+:root[data-brand] { --rock: oklch(from var(--brand) 0.22 min(c, .05) h); }
 
 /* The green baize: side menu, page head and sign-in. Its own small palette, the same in light and dark. */
 .band {
@@ -81,31 +98,28 @@
   --z100: #f4faf2; --z200: #e2f0e4; --z300: #cfe3d4; --z400: #c0d9ca; --z500: #a3c5b3; --z600: #7da491; --z700: #3f7d61; --z800: #1d5e42;
   background: var(--ink); color: var(--fg);
 }
-:root[data-brand] .band { --ink: oklch(from var(--brand) 0.3 min(c, 0.09) h); --ink-2: oklch(from var(--brand) 0.35 min(c, 0.1) h); --ink-3: oklch(from var(--brand) 0.4 min(c, 0.1) h); --line: oklch(from var(--brand) 0.46 min(c, 0.1) h); --mute: oklch(from var(--brand) 0.85 min(c, 0.04) h); }
+:root[data-brand] .band { --ink: oklch(from var(--brand) 0.3 min(c, 0.09) h); --ink-2: oklch(from var(--brand) 0.35 min(c, 0.1) h); --ink-3: oklch(from var(--brand) 0.4 min(c, 0.1) h); --line: oklch(from var(--brand) 0.46 min(c, 0.1) h); --mute: oklch(from var(--brand) 0.85 min(c, 0.04) h);
+  --fg: oklch(from var(--brand) 0.975 min(c, .01) h); --rind: oklch(from var(--brand) 0.92 min(c, .05) h); --rind-2: oklch(from var(--brand) 0.96 min(c, .03) h); --on-rind: oklch(from var(--brand) 0.25 min(c, .09) h); --peach: oklch(from var(--brand) 0.85 min(c, .09) h);
+  --z100: oklch(from var(--brand) 0.975 min(c, .01) h); --z200: oklch(from var(--brand) 0.94 min(c, .02) h); --z300: oklch(from var(--brand) 0.9 min(c, .03) h); --z400: oklch(from var(--brand) 0.86 min(c, .04) h);
+  --z500: oklch(from var(--brand) 0.79 min(c, .05) h); --z600: oklch(from var(--brand) 0.7 min(c, .06) h); --z700: oklch(from var(--brand) 0.55 min(c, .09) h); --z800: oklch(from var(--brand) 0.44 min(c, .1) h); }
 .dark .band { --ink: #08291b; --ink-2: #0d3624; --ink-3: #13452f; --line: #1b523a; }
 /* Runs edge to edge under a centred page. The page frame clips what sticks out, so nothing scrolls sideways. */
 .bleed { position: relative; isolation: isolate; }
 .bleed::before { content: ""; position: absolute; z-index: -1; inset: 0 -100vmax; background: var(--ink); }
 
-/* Lamplight. Each screen has its own colour of light; it comes on once when the screen opens, and a small light follows the pointer. */
+/* Lamplight. One gold light on every screen, or your own color; it comes on once when the screen opens, and a small light follows the pointer. */
 [data-screen] { --lamp: #ffcf4a; }
-[data-screen="market"] { --lamp: #ff9d6c; }
-[data-screen="find"] { --lamp: #6cc6ff; }
-[data-screen="accounts"] { --lamp: #8fe0b0; }
-[data-screen="drafts"] { --lamp: #b9a2ff; }
-[data-screen="scoring"] { --lamp: #ffcf4a; }
-[data-screen="lookalike"] { --lamp: #ff9bc4; }
-[data-screen="signals"] { --lamp: #ffb347; }
-[data-screen="playbook"] { --lamp: #7fe0d2; }
+:root[data-brand] [data-screen], :root[data-brand] .band { --lamp: oklch(from var(--brand) 0.72 min(c, .14) h); }
 .bleed::after {
   content: ""; position: absolute; z-index: -1; inset: 0 -100vmax; pointer-events: none;
   background: radial-gradient(38rem 15rem at calc(50% + 14rem) 0, color-mix(in srgb, var(--lamp, #ffcf4a) 30%, transparent), transparent 72%),
-    var(--rainbow) center bottom / 72rem 3px repeat-x;
+    linear-gradient(var(--edge-line), var(--edge-line)) center bottom / 100% 2px no-repeat;
   animation: lamp-on .7s cubic-bezier(.2, .8, .3, 1) both;
 }
-/* The rainbow line: under every page title, and on top of the phone's bottom bar. */
-:root { --rainbow: linear-gradient(90deg, #e5484d, #f5933a, #f5c542, #2fa86a, #3b82d6, #7c5cd6, #e5484d); }
-.rainbow-top::before { content: ""; position: absolute; inset: -3px 0 auto; height: 3px; background: var(--rainbow); }
+/* One thin line under every page title and on top of the phone's bottom bar: gold, or a lighter shade of your color. */
+:root { --edge-line: #d9a92e; }
+:root[data-brand] { --edge-line: oklch(from var(--brand) 0.62 min(c, .16) h); }
+.edge-top::before { content: ""; position: absolute; inset: -2px 0 auto; height: 2px; background: var(--edge-line); }
 /* Page tabs and the title under them are one band with one lamp. */
 .page-tabs::after { display: none; }
 .tabs-wrap:has(.page-tabs) + * .bleed:first-child::after { top: -4rem; }
@@ -122,7 +136,7 @@
 
 /* Things you can pick up lift a little and catch the light. */
 .lift { transition: transform .18s cubic-bezier(.2, .8, .3, 1), box-shadow .18s, border-color .18s; }
-.lift:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--rind) 45%, var(--line)); box-shadow: 0 10px 22px -14px rgb(15 36 25 / .45); }
+.lift:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--rind) 45%, var(--line)); box-shadow: 0 10px 22px -14px rgb(20 24 28 / .45); }
 .lift:active { transform: translateY(0); box-shadow: none; }
 
 /* Score bars fill once, in the metal of their group. */
@@ -151,8 +165,8 @@ body { @apply bg-ink text-zinc-100 font-sans antialiased; font-feature-settings:
 
 /* panel: a sheet on the page, lit from above. pop: something that floats over it. */
 @layer components {
-  .panel { background: var(--ink-2); border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(15 36 25 / .04), 0 14px 28px -24px rgb(15 36 25 / .3); }
-  .pop { background: var(--ink-2); border: 1px solid var(--line); box-shadow: 0 12px 32px -8px rgb(15 36 25 / .22); }
+  .panel { background: var(--ink-2); border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(20 24 28 / .04), 0 14px 28px -24px rgb(20 24 28 / .3); }
+  .pop { background: var(--ink-2); border: 1px solid var(--line); box-shadow: 0 12px 32px -8px rgb(20 24 28 / .22); }
 }
 
 /* The highlighter: things a human must check before sending. */

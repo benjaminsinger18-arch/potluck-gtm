@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, RotateCcw, Undo2, Download, ArrowLeftRight, ChevronDown } from "lucide-react";
-import { autoCuts, describeRule, getField, getPack, groupOf, round2, ruleMatches, scoreAll, validateConfig, MAX_POINTS, type Op, type Rule, type ScoringConfig } from "@potluck/core";
+import { autoCuts, getField, getPack, groupOf, round2, ruleMatches, scoreAll, validateConfig, MAX_POINTS, type Op, type Rule, type ScoringConfig } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { session } from "@/lib/session";
 import { download, today, cn } from "@/lib/utils";
+import { sayRule } from "@/components/Fields";
 import { Card, Chip, Empty, Input, Modal, SectionTitle, Select, Switch, Textarea, TierBadge } from "@/components/ui";
 import { LookUp } from "@/components/LookUp";
 import { AiRules } from "@/components/AiRules";
@@ -148,7 +149,7 @@ export function Scoring() {
       <Card className="mb-6">
         <div className="mb-3 flex items-baseline justify-between gap-2">
           <h2 className="font-display font-bold">How they score</h2>
-          <span className="flex items-center gap-3 text-xs text-mute">{preview.length} companies
+          <span className="flex items-center gap-3 text-xs text-mute">All {preview.length} companies{ws.customers.length ? ", customers too" : ""}
             {cuts && <ShimmerButton size="sm" variant="ghost" aria-label="Auto cutoffs" disabled={cuts.A === draft.tiers.A && cuts.B === draft.tiers.B} onClick={() => setDraft((d) => ({ ...d, tiers: cuts }))}>Auto</ShimmerButton>}
           </span>
         </div>
@@ -209,7 +210,7 @@ export function Scoring() {
                     <button onClick={() => setEditing(open ? null : r.id)} aria-expanded={open}
                       className={cn("flex min-w-0 items-center gap-1 text-xs hover:text-fg", fieldsFound(r.field) ? "text-mute" : "text-peach")}>
                       <ChevronDown size={13} className={cn("shrink-0 transition-transform", open && "rotate-180")} />
-                      <span className="truncate">{describeRule(r)}{fieldsFound(r.field) ? "" : " (no data)"}</span>
+                      <span className="truncate">{sayRule(r)}{fieldsFound(r.field) ? "" : " (no data)"}</span>
                     </button>
                     <button onClick={() => setDraft((d) => ({ ...d, rules: d.rules.filter((x) => x.id !== r.id) }))} className="ml-auto shrink-0 rounded-md p-1 text-mute hover:text-flesh" aria-label={`Delete ${r.label}`}><Trash2 size={14} /></button>
                   </div>
@@ -243,7 +244,7 @@ export function Scoring() {
           <Card>
             <h2 className="mb-3 font-display font-bold">Always</h2>
             <ul className="space-y-2 text-sm">
-              {draft.overrides.map((o, i) => <li key={i} className="flex items-start gap-2"><TierBadge tier={o.tier} /><span className="text-zinc-300">{o.label || describeRule(o.rule)}</span></li>)}
+              {draft.overrides.map((o, i) => <li key={i} className="flex items-start gap-2"><TierBadge tier={o.tier} /><span className="text-zinc-300">{o.label || sayRule({ id: "", label: "", points: 0, ...o.rule })}</span></li>)}
               <li className="flex items-start gap-2"><TierBadge tier="CUSTOMER" /><span className="text-zinc-300">On customer list</span></li>
               <li className="flex items-start gap-2"><TierBadge tier="CHECK" /><span className="text-zinc-300">Maybe a customer</span></li>
               <li className="flex items-start gap-2"><TierBadge tier="EXCLUDED" /><span className="text-zinc-300">Excluded ({ws.excludes.length})</span></li>
