@@ -39,7 +39,7 @@ export function CoinPot({ coins, label, onPick, rainbow, fallback, className }: 
   };
   return (
     <div className={cn("relative", className)} aria-hidden>
-      <div className="rays pointer-events-none absolute -inset-y-6 inset-x-0" />
+      <div className="pointer-events-none absolute -inset-y-6 inset-x-0 bg-[radial-gradient(closest-side,rgb(226_166_60/0.13),transparent)]" />
       {state !== "on" && <div className={cn("absolute inset-0 grid place-items-center transition-opacity", state === "wait" && "opacity-0")}>{fallback}</div>}
       {state !== "off" && <canvas key={sig} ref={canvas} className={cn("absolute inset-0 h-full w-full", tip && onPick && "cursor-pointer")}
         onPointerMove={move} onPointerLeave={() => { pot.current?.leave(); setTip(null); }} onClick={() => tip && onPick?.(tip.id)} />}

@@ -98,7 +98,7 @@ function LocalFind() {
     if (!ws.finders.some((id) => DISCOVERERS.some((d) => d.id === id))) { setAskOn(true); return; }
     run.current?.abort();
     const ctl = new AbortController();
-    run.current = ctl;
+    run.current = ctl; setScan(null);
     const current = () => run.current === ctl && !ctl.signal.aborted;
     setBusy(true); setPicked(new Set()); setSource(""); setOnly({ phone: false, website: false, independent: false, fresh: false });
     try {
@@ -225,7 +225,7 @@ function LocalFind() {
       }
     };
     try { await withFeature("find", () => Promise.all(Array.from({ length: 4 }, worker))); }
-    finally { if (run.current === ctl) run.current = null; setScan(null); }
+    finally { if (!run.current || run.current === ctl) { run.current = null; setScan(null); } }
     if (!ctl.signal.aborted) toast(`${phones} phones found`, phones ? "ok" : "info");
   };
 

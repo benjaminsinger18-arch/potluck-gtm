@@ -1,93 +1,55 @@
+import { useId } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
-const EDGE = "#c98a06";
-const FACE = "#f6c443";
-const SHINE = "#fff1b8";
-const POT = "#0b7d47";
-const POT_DARK = "#075a33";
 const BANDS = ["#e5484d", "#f5933a", "#f5c542", "#2fa86a", "#3b82d6", "#7c5cd6"];
-
-function Coin({ x, y, r = 5 }: { x: number; y: number; r?: number }) {
-  return (
-    <g>
-      <ellipse cx={x} cy={y + 1.2} rx={r} ry={r * 0.42} fill={EDGE} />
-      <ellipse cx={x} cy={y} rx={r} ry={r * 0.42} fill={FACE} />
-      <ellipse cx={x - r * 0.3} cy={y - r * 0.08} rx={r * 0.35} ry={r * 0.12} fill={SHINE} opacity={0.9} />
-    </g>
-  );
-}
-
-/** A three-leaf shamrock centered on (x, y). */
-function Shamrock({ x, y, s = 1, fill = FACE }: { x: number; y: number; s?: number; fill?: string }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${s})`} fill={fill}>
-      <circle cx="0" cy="-3.2" r="2.6" /><circle cx="-2.9" cy="0.6" r="2.6" /><circle cx="2.9" cy="0.6" r="2.6" />
-      <path d="M0 0 Q0.8 4 2.6 6.4" stroke={fill} strokeWidth="1.1" fill="none" strokeLinecap="round" />
-    </g>
-  );
-}
-
 /** Coins from the rim up. Drawn top first, so lower ones sit in front. */
-const PILE: [number, number][] = [[31, 22.5], [21, 22.5], [41, 22], [12, 23], [51, 23], [29, 18], [40, 17.5], [18, 18.5], [48, 19], [25, 14], [36, 13.5], [31, 10]];
+const PILE: [number, number][] = [[31, 22.5], [21, 22.5], [41, 22], [12, 23], [51, 23], [29, 18.5], [40, 18], [18, 19], [48, 19.500], [25, 15], [36, 14.500], [31, 11.500]];
 
-/** The pot itself, drawn in a 64 x 58 box, holding `coins` coins (13 is full). */
-function Pot({ glint, coins }: { glint: boolean; coins: number }) {
-  const full = coins > PILE.length;
+/** The Potluck mark: a pot of gold, in gold. */
+export function PotMark({ className }: { className?: string }) {
+  const id = useId();
   return (
-    <g>
-      {!full && <ellipse cx="32" cy="25" rx="25.5" ry="3.6" fill="#3b2412" />}
-      {PILE.slice(0, coins).reverse().map(([x, y]) => <Coin key={`${x} ${y}`} x={x} y={y} />)}
-      {full && <>
-        <circle cx="33" cy="6.5" r="5" fill={EDGE} />
-        <circle cx="32.4" cy="6.2" r="4.6" fill={FACE} />
-        <circle cx="32.4" cy="6.2" r="2.9" fill="none" stroke={EDGE} strokeWidth="0.9" />
-      </>}
-      <rect x="15" y="50" width="7" height="6" rx="2" fill={POT_DARK} />
-      <rect x="42" y="50" width="7" height="6" rx="2" fill={POT_DARK} />
-      <path d="M9 28 C7 44 17 53 32 53 C47 53 57 44 55 28 Z" fill={POT} />
-      <path d="M14 33 C14 40 18 45 24 47.5" fill="none" stroke="#fff" strokeOpacity=".28" strokeWidth="2.4" strokeLinecap="round" />
-      <Shamrock x={36} y={39} s={1.25} />
-      <rect x="5" y="24.5" width="54" height="7" rx="3.5" fill={POT_DARK} />
-      <rect x="5" y="24.5" width="54" height="2.6" rx="1.3" fill="#2a9a68" />
-      {glint && full && (
-        <motion.path d="M38 1.5 L39 4.5 L42 5.5 L39 6.5 L38 9.5 L37 6.5 L34 5.5 L37 4.5 Z" fill="#fff"
-          // Motion sets SVG transform-origin from the element's own box; its centre is the star's centre.
-          initial={{ scale: 0, opacity: 0 }}
-          animate={{ scale: [0, 1, 0], opacity: [0, 1, 0], rotate: [0, 45, 90] }}
-          transition={{ duration: 0.9, repeat: 3, repeatDelay: 3.2, ease: "easeInOut", delay: 1.4 }} />
-      )}
-    </g>
+    <svg viewBox="0 0 64 58" className={className} aria-hidden focusable="false">
+      <defs><linearGradient id={id} x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stopColor="#f7dd97" /><stop offset=".5" stopColor="#e0ad4a" /><stop offset="1" stopColor="#b9822f" /></linearGradient></defs>
+      <g fill={`url(#${id})`}>
+        {/* a neat pile of coins, seen from the side */}
+        <rect x="24" y="2" width="16" height="4.600" rx="2.300" /><rect x="15.500" y="8" width="16" height="4.600" rx="2.300" /><rect x="33" y="8" width="16" height="4.600" rx="2.300" />
+        <rect x="8" y="14" width="15" height="4.600" rx="2.300" /><rect x="24.500" y="14" width="15" height="4.600" rx="2.300" /><rect x="41" y="14" width="15" height="4.600" rx="2.300" />
+        <rect x="4" y="20.500" width="56" height="5" rx="2.500" />
+        <path fillRule="evenodd" d="M8.500 28.500h47c3.200 9.500.3 18-7.300 22.300l1.400 5.700h-4.400l-1.700-3.700c-6.800 2.200-16.200 2.200-23 0l-1.700 3.700h-4.400l1.400-5.700C8.200 46.500 5.300 38 8.500 28.500ZM32 33.300a3.300 3.300 0 0 0-2.800 5 3.300 3.300 0 1 0 1.900 5.300l-.9 3.200h3.600l-.9-3.200a3.300 3.300 0 1 0 1.900-5.300 3.300 3.300 0 0 0-2.800-5Z" />
+      </g>
+    </svg>
   );
 }
 
-function Cloud({ x, y }: { x: number; y: number }) {
-  return (
-    <g transform={`translate(${x} ${y})`} fill="#fff" stroke="#d6e3d1" strokeWidth="0.8">
-      <circle cx="-6" cy="2" r="5" /><circle cx="0" cy="-1" r="6.5" /><circle cx="7" cy="2" r="5" />
-      <rect x="-11" y="2" width="23" height="5" rx="2.5" stroke="none" />
-    </g>
-  );
-}
-
-/** The Potluck mark: a pot of gold. With `rainbow`, a rainbow draws itself in once and lands in the pot. */
-export function PotOfGold({ className, rainbow, coins = 13 }: { className?: string; rainbow?: boolean; coins?: number }) {
-  const still = !!useReducedMotion();
-  if (!rainbow) return <svg viewBox="0 0 64 58" className={className} aria-hidden focusable="false"><Pot glint={!still} coins={coins} /></svg>;
+/** The flat picture of the pot, for computers that can't draw the 3D one: same iron, brass and soft light. Holds `coins` coins (13 is full). */
+export function PotOfGold({ className, coins = 13 }: { className?: string; coins?: number }) {
+  const still = !!useReducedMotion(), id = useId();
   return (
     <svg viewBox="0 0 140 96" className={className} aria-hidden focusable="false">
-      {BANDS.map((c, i) => {
-        const r = 60 - i * 6;
-        return (
-          <motion.path key={c} d={`M ${70 - r} 72 A ${r} ${r} 0 0 1 ${70 + r} 72`} fill="none" stroke={c} strokeWidth="6.2"
-            initial={{ pathLength: still ? 1 : 0 }} animate={{ pathLength: 1 }}
-            transition={{ duration: 1.1, delay: still ? 0 : 0.15 + i * 0.07, ease: [0.22, 1, 0.36, 1] }} />
-        );
-      })}
-      <Cloud x={13} y={70} />
-      <Cloud x={127} y={70} />
-      <g transform="translate(38 38)"><Pot glint={!still} coins={coins} /></g>
-      <Shamrock x={16} y={88} s={0.9} fill="#2fa86a" />
-      <Shamrock x={124} y={89} s={0.75} fill="#2fa86a" />
+      <defs>
+        <radialGradient id={`${id}i`} cx=".36" cy=".22" r=".9"><stop offset="0" stopColor="#4a6257" /><stop offset=".4" stopColor="#1d3129" /><stop offset="1" stopColor="#0a1510" /></radialGradient>
+        <linearGradient id={`${id}c`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fbe6ab" /><stop offset=".5" stopColor="#dfab47" /><stop offset="1" stopColor="#a8752a" /></linearGradient>
+        <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stopColor="#fff" /><stop offset="1" stopColor="#000" /></linearGradient>
+        <mask id={`${id}m`}><rect width="140" height="76" fill={`url(#${id}f)`} /></mask>
+        <filter id={`${id}b`} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.700" /></filter>
+        <radialGradient id={`${id}s`}><stop offset="0" stopOpacity=".5" /><stop offset="1" stopOpacity="0" /></radialGradient>
+      </defs>
+      <g mask={`url(#${id}m)`} opacity=".8"><g filter={`url(#${id}b)`}>
+        {BANDS.map((c, i) => { const r = 60 - i * 4.500; return (
+          <motion.path key={c} d={`M ${70 - r} 76 V 72 A ${r} ${r} 0 0 1 ${70 + r} 72 V 76`} fill="none" stroke={c} strokeWidth="5"
+            initial={{ pathLength: still ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, delay: still ? 0 : 0.15 + i * 0.05, ease: [0.22, 1, 0.36, 1] }} />
+        ); })}
+      </g></g>
+      <ellipse cx="70" cy="91" rx="38" ry="5" fill={`url(#${id}s)`} />
+      <g transform="translate(38 36)">
+        {[17, 43].map((x) => <path key={x} d={`M${x} 48h5l-1 8h-3Z`} fill="#0a1510" />)}
+        <path d="M9 27C7 43 17 53 32 53s25-10 23-26Z" fill={`url(#${id}i)`} />
+        <ellipse cx="32" cy="26" rx="26" ry="4.200" fill="#120c04" />
+        {PILE.slice(0, coins).reverse().map(([x, y]) => <g key={`${x} ${y}`}><ellipse cx={x} cy={y + 1.100} rx="5.200" ry="2.200" fill="#8a5d17" /><ellipse cx={x} cy={y} rx="5.200" ry="2.200" fill={`url(#${id}c)`} /><ellipse cx={x} cy={y} rx="3.700" ry="1.500" fill="none" stroke="#a8752a" strokeWidth=".4" /></g>)}
+        <path d="M6 26c0 2.600 11.600 4.700 26 4.700S58 28.600 58 26" fill="none" stroke={`url(#${id}c)`} strokeWidth="1.500" strokeLinecap="round" />
+        <g fill={`url(#${id}c)`} transform="translate(32 41)"><circle cy="-2.600" r="2.200" /><circle cx="-2.400" cy="1" r="2.200" /><circle cx="2.400" cy="1" r="2.200" /><path d="m-.5 1h1l.8 4.500h-2.600Z" /></g>
+      </g>
     </svg>
   );
 }

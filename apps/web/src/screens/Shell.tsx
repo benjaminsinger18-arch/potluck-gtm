@@ -13,13 +13,13 @@ import { onEgress, type EgressEvent } from "@/lib/egress";
 import { openOnCompanies } from "@/lib/openOn";
 import { REPO_URL, VERSION, GUIDE_URL } from "@/lib/meta";
 import { Tour, startTour } from "@/components/Tour";
-import { LuckyScene } from "@/components/Lucky";
+import { Lucky } from "@/components/Lucky";
 import { Broken } from "@/components/Broken";
 import { followPointer } from "@/lib/lamp";
 import { cn } from "@/lib/utils";
 import { CommandPalette, type CommandItem } from "@/components/watermelon/command-search";
 import { IconButton, Kbd, modKey, useFocusTrap } from "@/components/ui";
-import { PotOfGold } from "./PotOfGold";
+import { PotMark } from "./PotOfGold";
 import { Dashboard } from "./Dashboard";
 import { Onboarding } from "./Onboarding";
 
@@ -71,7 +71,7 @@ function EgressPulse() {
 function Brand({ small }: { small?: boolean }) {
   return (
     <button type="button" onClick={() => go("dashboard")} className="flex items-center gap-2 rounded-lg" aria-label="Potluck home">
-      <PotOfGold className={small ? "h-7 w-8" : "h-8 w-9"} />
+      <PotMark className={small ? "h-7 w-8" : "h-8 w-9"} />
       <span className={cn("font-brand font-bold tracking-tight", small ? "text-xl" : "text-[22px]")}>potluck<span className="text-peach">.</span></span>
     </button>
   );
@@ -166,7 +166,7 @@ function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () =
         <Search size={15} /> <span className="flex-1 text-left">Search</span> <Kbd>{modKey}K</Kbd>
       </button>
       <Nav active={active} onPick={onPick} />
-      <div className="mt-auto hidden [@media(min-height:640px)]:block"><LuckyScene job={hubOf(active).id} /></div>
+      <div className="mt-auto hidden [@media(min-height:640px)]:block"><Lucky bow className="mx-auto mb-5 h-24 w-24" /></div>
       <div className="-mt-5 flex flex-col gap-1 border-t border-line pt-3 [@media(max-height:639px)]:mt-auto">
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => { onPick?.(); startTour(); }} className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><Compass size={15} /> Tour</button>

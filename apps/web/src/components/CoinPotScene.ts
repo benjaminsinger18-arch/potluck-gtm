@@ -1,7 +1,7 @@
 import {
-  AmbientLight, BufferGeometry, CanvasTexture, CircleGeometry, Color, Curve, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage,
-  ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D,
-  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, Scene, Shape, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage,
+  ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFSoftShadowMap,
+  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, RepeatWrapping, RingGeometry, Scene, ShaderMaterial, ShadowMaterial, Shape, SRGBColorSpace, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
@@ -10,9 +10,9 @@ export type Metal = "gold" | "silver" | "copper";
 export interface PotCoin { id: string; metal: Metal }
 export interface PotHandle { hover: (clientX: number, clientY: number) => string | null; leave: () => void; resize: () => void; dispose: () => void }
 
-const METAL: Record<Metal, string> = { gold: "#ffb31a", silver: "#aebdbb", copper: "#b8602c" };
+const METAL: Record<Metal, string> = { gold: "#e2a63c", silver: "#b9c0c2", copper: "#a8623f" };
 const RAINBOW = ["#e5484d", "#f5933a", "#f5c542", "#2fa86a", "#3b82d6", "#7c5cd6"];
-const COIN_R = 0.24, COIN_H = 0.07, RIM_Y = 0.62, RIM_R = 1.16, FLOOR_Y = -1.12;
+const COIN_R = 0.24, COIN_H = 0.046, RIM_Y = 0.62, RIM_R = 1.05, FLOOR_Y = -1.12;
 /** More coins than this and they only hide each other. */
 export const MAX_COINS = 420;
 
@@ -33,7 +33,7 @@ function place(coins: PotCoin[]): Spot[] {
       const slope = r / RIM_R;
       const y = RIM_Y - 0.06 + tall * (1 - slope * slope) + rand(i, 1) * 0.05;
       // Lean outward with the slope of the heap, plus some mess.
-      const lean = 0.2 + slope * 0.62 + (rand(i, 2) - 0.5) * 0.55;
+      const lean = 0.2 + slope * 0.62 + (rand(i, 2) - 0.5) * 0.42;
       return { pos: new Vector3(Math.cos(t) * r, y, Math.sin(t) * r), tilt: [Math.sin(t) * lean, rand(i, 3) * 6.3, -Math.cos(t) * lean], delay: 0.35 + (1 - n / Math.max(1, inside)) * 0.9 + rand(i, 4) * 0.12 };
     }
     const n = b++, t = n * GOLDEN + 0.6, k = Math.sqrt((n + 0.5) / Math.max(1, outside));
@@ -42,11 +42,36 @@ function place(coins: PotCoin[]): Spot[] {
   });
 }
 
-/** A coin with a raised edge and a slight dish, so the light has something to catch. */
+/** A coin with a raised edge. The faces are mapped flat, so the stamp sits on them; the edge reads the grooves at the rim of the picture. */
 function coinGeometry(): BufferGeometry {
   const r = COIN_R, h = COIN_H / 2;
-  const p: [number, number][] = [[0, -h * 0.55], [r * 0.78, -h * 0.55], [r * 0.84, -h], [r * 0.96, -h], [r, -h * 0.6], [r, h * 0.6], [r * 0.96, h], [r * 0.84, h], [r * 0.78, h * 0.55], [0, h * 0.55]];
-  return new LatheGeometry(p.map(([x, y]) => new Vector2(x, y)), 28);
+  const p: [number, number][] = [[0, -h * 0.6], [r * 0.86, -h * 0.6], [r * 0.89, -h], [r * 0.97, -h], [r, -h * 0.7], [r, h * 0.7], [r * 0.97, h], [r * 0.89, h], [r * 0.86, h * 0.6], [0, h * 0.6]];
+  const g = new LatheGeometry(p.map(([x, y]) => new Vector2(x, y)), 40), at = g.getAttribute("position"), uv: number[] = [];
+  for (let i = 0; i < at.count; i++) uv.push(0.5 + at.getX(i) / (2 * r), 0.5 + at.getZ(i) / (2 * r));
+  g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  return g;
+}
+
+/** The stamp on a coin: a ring of beads and a shamrock, as light and dark heights. */
+function stamp(): CanvasTexture {
+  const n = 256, c = document.createElement("canvas"); c.width = c.height = n;
+  const g = c.getContext("2d")!; g.fillStyle = "#777"; g.fillRect(0, 0, n, n); g.translate(n / 2, n / 2);
+  g.fillStyle = "#ddd";
+  for (let i = 0; i < 44; i++) { const a = (i / 44) * Math.PI * 2; g.beginPath(); g.arc(Math.cos(a) * 99, Math.sin(a) * 99, 3.6, 0, 7); g.fill(); }
+  g.filter = "blur(1.5px)"; g.fillStyle = "#fff";
+  for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i * Math.PI * 2) / 3; for (const s of [-1, 1]) { g.beginPath(); g.arc(Math.cos(a) * 36 - Math.sin(a) * 15 * s, Math.sin(a) * 36 + Math.cos(a) * 15 * s, 21, 0, 7); g.fill(); } g.beginPath(); g.arc(Math.cos(a) * 18, Math.sin(a) * 18, 15, 0, 7); g.fill(); }
+  g.strokeStyle = "#fff"; g.lineWidth = 8; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(4, 40, 20, 66); g.stroke();
+  return new CanvasTexture(c);
+}
+
+/** Fine grain for cast iron. */
+function grain(): CanvasTexture {
+  const n = 256, c = document.createElement("canvas"); c.width = c.height = n;
+  const g = c.getContext("2d")!, d = g.createImageData(n, n);
+  for (let i = 0; i < n * n; i++) { const v = 110 + rand(i, 21) * 60; d.data.set([v, v, v, 255], i * 4); }
+  g.putImageData(d, 0, 0); g.filter = "blur(1.2px)"; g.drawImage(c, 0, 0);
+  const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(6, 3);
+  return t;
 }
 
 function shamrock(): BufferGeometry {
@@ -60,14 +85,26 @@ function shamrock(): BufferGeometry {
     s.bezierCurveTo(...at(0.28, -0.01), ...at(0.33, -0.05), ...at(0.28, -0.12));
     s.bezierCurveTo(...at(0.2, -0.22), ...at(0.05, -0.16), 0, 0);
   }
-  return new ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 3, curveSegments: 10 });
+  return new ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, curveSegments: 16 });
 }
 
-/** Half a circle, left to right. A tube is drawn along its length, so it can grow from one end. */
-class Arc extends Curve<Vector3> {
-  constructor(private r: number) { super(); }
-  override getPoint(t: number, out = new Vector3()) { const a = Math.PI * (1 - t); return out.set(Math.cos(a) * this.r, Math.sin(a) * this.r, 0); }
-}
+/** The rainbow as light, not as a thing: colors melt into each other, the edges are soft and both ends fade out. `grow` draws it from left to right. */
+const bow = (inner: number, outer: number) => new ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { grow: { value: 0 }, inner: { value: inner }, outer: { value: outer }, c: { value: RAINBOW.map((x) => new Color(x)) } },
+  vertexShader: "varying vec2 p; void main() { p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: `
+    uniform float grow, inner, outer; uniform vec3 c[6]; varying vec2 p;
+    void main() {
+      float r = clamp((outer - length(p)) / (outer - inner), 0.0, 1.0), k = clamp((r - 0.1) / 0.8, 0.0, 1.0) * 5.0;
+      vec3 col = c[0];
+      for (int i = 0; i < 5; i++) col = mix(col, c[i + 1], smoothstep(0.0, 1.0, k - float(i)));
+      float t = 1.0 - atan(p.y, p.x) / 3.14159265;
+      float a = smoothstep(0.0, 0.16, r) * smoothstep(1.0, 0.8, r) * smoothstep(0.0, 0.42, p.y / outer) * smoothstep(t - 0.12, t + 0.02, grow * 1.14 - 0.02);
+      gl_FragColor = vec4(col, a * 0.72);
+      #include <colorspace_fragment>
+    }`,
+});
 
 function softShadow(): CanvasTexture {
   const c = document.createElement("canvas"); c.width = c.height = 128;
@@ -92,46 +129,50 @@ export function mountPot(canvas: HTMLCanvasElement, coins: PotCoin[], { still = 
   // Some browsers say yes and then draw it on the processor, which freezes the page for seconds.
   const gl = renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info"), by = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(by)) { renderer.dispose(); renderer.forceContextLoss(); throw new Error("No graphics card"); }
-  renderer.outputColorSpace = SRGBColorSpace;
-  const scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.1, 60);
+  renderer.outputColorSpace = SRGBColorSpace; renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFSoftShadowMap;
+  const scene = new Scene(), camera = new PerspectiveCamera(22, 1, 0.1, 60);
   const pmrem = new PMREMGenerator(renderer), room = new RoomEnvironment(), env = pmrem.fromScene(room, 0.04);
-  scene.environment = env.texture; scene.environmentIntensity = 0.75;
-  scene.add(new AmbientLight("#fff3d6", 0.35));
-  const key = new DirectionalLight("#fff0c8", 2.6); key.position.set(3, 6, 4); scene.add(key);
-  const rim = new DirectionalLight("#8fffc0", 1.1); rim.position.set(-5, 2, -3); scene.add(rim);
+  scene.environment = env.texture; scene.environmentIntensity = 0.6;
+  const key = new DirectionalLight("#ffe9c4", 3.4); key.position.set(3.2, 6.5, 4.2); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.012;
+  Object.assign(key.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 1, far: 16 }); scene.add(key);
+  const rim = new DirectionalLight("#bfe6d2", 1.6); rim.position.set(-5, 3, -4); scene.add(rim);
 
   const trash: { dispose: () => void }[] = [env, pmrem, room, renderer];
   const keep = <T extends { dispose: () => void }>(x: T): T => { trash.push(x); return x; };
   const world = new Group(); scene.add(world);
 
-  // The pot: one turned profile, outside then in.
-  const outline: [number, number][] = [[0, -1.02], [0.55, -1.02], [0.95, -0.86], [1.24, -0.5], [1.36, -0.08], [1.31, 0.28], [1.17, 0.48], [1.2, 0.56], [1.34, 0.6], [1.37, 0.68], [1.33, 0.76], [1.2, 0.77], [1.14, 0.7], [1.12, 0.45], [1.2, 0.1]];
-  const glaze = keep(new MeshPhysicalMaterial({ color: "#07502b", roughness: 0.38, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.18, envMapIntensity: 0.7, side: DoubleSide }));
-  world.add(new Mesh(keep(new LatheGeometry(outline.map(([x, y]) => new Vector2(x, y)), 72)), glaze));
-  const dark = keep(new MeshBasicMaterial({ color: "#5a3c06" }));
-  const inside = new Mesh(keep(new CircleGeometry(1.14, 48)), dark); inside.rotation.x = -Math.PI / 2; inside.position.y = RIM_Y - 0.16; world.add(inside);
-  const foot = keep(new CylinderGeometry(0.17, 0.11, 0.34, 20));
-  for (const a of [0.55, 2.6, 4.7]) { const f = new Mesh(foot, glaze); f.position.set(Math.cos(a) * 0.72, -0.98, Math.sin(a) * 0.72); world.add(f); }
-  const goldTrim = keep(new MeshStandardMaterial({ color: METAL.gold, metalness: 1, roughness: 0.28 }));
-  const ring = keep(new TorusGeometry(0.21, 0.045, 14, 36));
-  for (const s of [-1, 1]) { const h = new Mesh(ring, goldTrim); h.position.set(s * 1.44, 0.2, 0.1); h.rotation.y = 0.35 * s; world.add(h); }
-  const leaf = new Mesh(keep(shamrock()), goldTrim); leaf.position.set(0, -0.14, 1.33); leaf.rotation.x = 0.1; leaf.scale.setScalar(1.25); world.add(leaf);
+  // The pot: one turned profile, outside then in, smoothed. Cast iron, with a thin brass lip.
+  const outline: [number, number][] = [[0.001, -1.0], [0.5, -0.99], [0.93, -0.82], [1.22, -0.45], [1.32, -0.04], [1.27, 0.3], [1.14, 0.52], [1.13, 0.62], [1.24, 0.7], [1.26, 0.74], [1.22, 0.76], [1.13, 0.73], [1.09, 0.62], [1.1, 0.45], [1.2, 0.1]];
+  const smooth = new CatmullRomCurve3(outline.map(([x, y]) => new Vector3(x, y, 0)), false, "centripetal").getPoints(110);
+  const rough = keep(grain()), iron = keep(new MeshStandardMaterial({ color: "#17271f", metalness: 0.55, roughness: 0.52, bumpMap: rough, bumpScale: 0.5, side: DoubleSide }));
+  const solid = (g: BufferGeometry, m: MeshStandardMaterial, casts = true) => { const x = new Mesh(keep(g), m); x.castShadow = casts; x.receiveShadow = true; world.add(x); return x; };
+  solid(new LatheGeometry(smooth.map((v) => new Vector2(Math.max(0, v.x), v.y)), 96), iron);
+  const dark = keep(new MeshBasicMaterial({ color: "#1c1206" }));
+  const inside = new Mesh(keep(new CircleGeometry(1.1, 48)), dark); inside.rotation.x = -Math.PI / 2; inside.position.y = RIM_Y - 0.16; world.add(inside);
+  for (const a of [0.55, 2.6, 4.7]) solid(new CylinderGeometry(0.13, 0.07, 0.34, 24), iron).position.set(Math.cos(a) * 0.74, -0.95, Math.sin(a) * 0.74);
+  const brass = keep(new MeshStandardMaterial({ color: "#dba84a", metalness: 0.85, roughness: 0.38 }));
+  const lip = solid(new TorusGeometry(1.235, 0.026, 12, 120), brass); lip.rotation.x = Math.PI / 2; lip.position.y = 0.735;
+  for (const s of [-1, 1]) {
+    const h = solid(new TorusGeometry(0.19, 0.022, 12, 48), brass); h.position.set(s * 1.33, 0.16, 0.12); h.rotation.y = 0.5 * s;
+    solid(new CylinderGeometry(0.05, 0.06, 0.09, 20), brass).position.set(s * 1.27, 0.34, 0.12);
+  }
+  const leaf = solid(shamrock(), brass); leaf.position.set(0, -0.1, 1.312); leaf.rotation.x = 0.06; leaf.scale.setScalar(0.72);
 
   const shade = keep(softShadow()), shadowMat = keep(new MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }));
-  const shadow = new Mesh(keep(new PlaneGeometry(5.4, 4)), shadowMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = FLOOR_Y - 0.005; world.add(shadow);
+  const shadow = new Mesh(keep(new PlaneGeometry(4.6, 3.2)), shadowMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = FLOOR_Y - 0.006; world.add(shadow);
+  const floor = new Mesh(keep(new PlaneGeometry(9, 7)), keep(new ShadowMaterial({ opacity: 0.1, depthWrite: false }))); floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR_Y - 0.004; floor.receiveShadow = true; world.add(floor);
 
-  const arcs: Mesh[] = [];
-  if (rainbow) RAINBOW.forEach((c, i) => {
-    const m = new Mesh(keep(new TubeGeometry(new Arc(3.25 - i * 0.2), 90, 0.1, 10)), keep(new MeshStandardMaterial({ color: c, roughness: 0.55 })));
-    m.position.set(0, FLOOR_Y, -1.5); arcs.push(m); world.add(m);
-  });
+  const light = rainbow ? keep(bow(2.0, 3.3)) : null;
+  if (light) { const m = new Mesh(keep(new RingGeometry(2.0, 3.3, 128, 1, 0, Math.PI)), light); m.position.set(0, FLOOR_Y, -1.5); world.add(m); }
 
   const list = coins.slice(0, MAX_COINS), spots = place(list);
-  const metal = keep(new MeshStandardMaterial({ metalness: 1, roughness: 0.3 }));
+  const metal = keep(new MeshStandardMaterial({ metalness: 1, roughness: 0.27, bumpMap: keep(stamp()), bumpScale: 2.2 }));
   const mesh = new InstancedMesh(keep(coinGeometry()), metal, Math.max(1, list.length));
-  mesh.count = list.length; mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.frustumCulled = false; world.add(mesh);
+  mesh.count = list.length; mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; world.add(mesh);
   const tint = new Color();
-  list.forEach((c, i) => mesh.setColorAt(i, tint.set(METAL[c.metal]).multiplyScalar(0.9 + rand(i, 11) * 0.2)));
+  list.forEach((c, i) => mesh.setColorAt(i, tint.set(METAL[c.metal]).multiplyScalar(0.86 + rand(i, 11) * 0.2)));
 
   const o = new Object3D();
   let hot = -1;
@@ -155,7 +196,7 @@ export function mountPot(canvas: HTMLCanvasElement, coins: PotCoin[], { still = 
     if (dt >= 0.1 && ++slow > 3) { clock = END - 0.001; still = true; wantX = wantY = 0; }
     const falling = clock < END;
     if (falling) { clock = Math.min(END, clock + dt); layAll(); mesh.computeBoundingSphere(); }
-    for (const [i, a] of arcs.entries()) a.geometry.setDrawRange(0, Math.floor((a.geometry.index!.count / 3) * Math.min(1, Math.max(0, clock * 0.9 - i * 0.06))) * 3);
+    if (light) light.uniforms.grow!.value = Math.min(1, clock * 0.6);
     world.rotation.y += (wantX - world.rotation.y) * 0.12; world.rotation.x += (wantY - world.rotation.x) * 0.12;
     renderer.render(scene, camera);
     if (falling || Math.abs(wantX - world.rotation.y) + Math.abs(wantY - world.rotation.x) > 0.002) kick(); else last = 0;

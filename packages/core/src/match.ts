@@ -53,6 +53,8 @@ export function distinctive(n: string): string[] {
   return n.split(" ").filter((t) => t.length >= 3 && !GENERIC.has(t));
 }
 
+const numbers = (n: string) => n.split(" ").filter((t) => /^\d+$/.test(t)).join(" ");
+
 export interface MatchEntry { name: string; domain?: string; aliases?: string[] }
 export interface MatchResult { kind: "exact" | "likely"; entry: MatchEntry }
 
@@ -60,7 +62,7 @@ export interface MatchResult { kind: "exact" | "likely"; entry: MatchEntry }
 export function buildMatcher(entries: MatchEntry[]) {
   const byNorm = new Map<string, MatchEntry>();
   const byDomain = new Map<string, MatchEntry>();
-  const tokens: { toks: string[]; entry: MatchEntry }[] = [];
+  const tokens: { toks: string[]; nums: string; entry: MatchEntry }[] = [];
   for (const e of entries) {
     const names = [e.name, ...(e.aliases ?? [])].map((n) => n.replace(/\s+/g, " ")).flatMap((n) => {
       const whole = norm(n); // "A / B" also matches itself
@@ -72,7 +74,7 @@ export function buildMatcher(entries: MatchEntry[]) {
       if (!k) continue;
       if (!byNorm.has(k)) byNorm.set(k, e);
       const d = distinctive(k);
-      if (d.length) tokens.push({ toks: d, entry: e });
+      if (d.length) tokens.push({ toks: d, nums: numbers(k), entry: e });
     }
     const rd = rootDomain(e.domain);
     if (rd) byDomain.set(rd, e);
@@ -82,10 +84,11 @@ export function buildMatcher(entries: MatchEntry[]) {
     if (rd && byDomain.has(rd)) return { kind: "exact", entry: byDomain.get(rd)! };
     const k = norm(name);
     if (k && byNorm.has(k)) return { kind: "exact", entry: byNorm.get(k)! };
-    const mine = distinctive(k);
+    const mine = distinctive(k), nums = numbers(k);
     if (!mine.length) return null;
     for (const t of tokens) {
       // likely: every distinctive token of the shorter side appears in the other
+      if (nums && t.nums && nums !== t.nums) continue; // "Local 42" is not "Local 43"
       const [a, b] = t.toks.length <= mine.length ? [t.toks, mine] : [mine, t.toks];
       if (a.length && a.every((x) => b.includes(x)) && a.join("").length >= 5) return { kind: "likely", entry: t.entry };
     }
