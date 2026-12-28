@@ -14,6 +14,10 @@ async function start(page: Page) {
   await page.getByRole("button", { name: "Close tour" }).click();
 }
 
+/** The AI answers this, streamed the way Groq does. */
+const says = (page: Page, content: string) => page.route("https://api.groq.com/**/chat/completions", (r) => r.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "text/event-stream",
+  body: `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n` }));
+
 test("five things in the menu, and every page is one tab away", async ({ page }) => {
   await start(page);
   const menu = page.getByRole("navigation", { name: "Main", exact: true });
@@ -49,10 +53,23 @@ test("an empty AI answer leaves the draft as it was", async ({ page }) => {
   await start(page);
   await addSample(page);
   await world(page);
-  await page.route("https://api.groq.com/**/chat/completions", (r) => r.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content: "Subject: Hello" } }] }) }));
+  await says(page, "Subject: Hello");
   await groq(page);
   await page.goto("/#/drafts");
   await page.getByRole("main").getByRole("button", { name: /^Draft \d/ }).click();
   await expect(page.getByText(/AI wrote 0\. The rest use your template/)).toBeVisible();
   await expect(page.getByLabel("Edit body")).toContainText(/Hi /);
+});
+
+test("a number the AI made up is marked to check", async ({ page }) => {
+  await start(page);
+  await addSample(page);
+  await world(page);
+  await says(page, "Subject: Hello\n\nHi there,\n\nBanks like yours cut costs 47% with us. Got 15 minutes?");
+  await groq(page);
+  await page.goto("/#/drafts");
+  await page.getByRole("main").getByRole("button", { name: /^Draft \d/ }).click();
+  const body = page.getByLabel("Edit body");
+  await expect(body.locator("mark", { hasText: "47%" })).toBeVisible();
+  await expect(body.locator("mark", { hasText: "15" })).toHaveCount(0);
 });

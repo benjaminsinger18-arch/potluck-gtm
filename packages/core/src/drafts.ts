@@ -133,7 +133,8 @@ function firstName(a: Account): string {
 }
 
 /** How you would say a company's name: "Acme Bank, National Association" is Acme Bank. */
-export const sayName = (n: string) => n.replace(/(?:,\s*|\s+)(?:national association|n\.\s?a\.|ssb|inc\.?|incorporated|l\.?l\.?c\.?|ltd\.?)\s*$/i, "").trim() || n;
+const ABROAD = /(?:,\s*|\s+)(?:S\.?A\.?S\.?U?|S\.\s?A\.|SA|SARL|ASA|AS|A\/S|AB|GmbH|AG|B\.?V\.?|PLC|plc)$/;
+export const sayName = (n: string) => n.replace(/\s+/g, " ").trim().replace(ABROAD, "").replace(/(?:,\s*|\s+)(?:national association|n\.\s?a\.|ssb|inc\.?|incorporated|l\.?l\.?c\.?|ltd\.?)\s*$/i, "").trim() || n;
 
 export function draftFor(s: ScoredAccount, templates: Template[], p: SenderProfile, step = 1, context: Record<string, string> = {}, channel: OutreachChannel = "email"): Draft {
   const email = channel === "email";
@@ -235,4 +236,24 @@ export function toEml(d: Draft, to = ""): string {
     "",
     quotedPrintable(d.body),
   ].join("\r\n");
+}
+
+const FIGURE = /(?<![\w.,:/-])([$€£]\s?)?(\d+(?:,\d{3})*(?:\.\d+)?)(\s?(?:%|(?:percent|per cent|thousand|million|billion|bn|k|m|b|x)\b))?\+?(?!\w|[:/]\d)/gi;
+const SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9 };
+const figures = (t: string) => [...t.matchAll(FIGURE)].map((m) => figure(m[2]!, m[3]));
+const figure = (digits: string, unit = "") => Number(digits.replace(/,/g, "")) * (SCALE[unit.trim().toLowerCase()] ?? 1);
+
+/**
+ * Marks figures an AI wrote that are in none of the texts it was given, so a made-up "40%" shows up as something to check.
+ * Rounding is fine ("about 1,200" for 1,187). Small counts and call lengths ("2 ideas", "15 minutes") are left alone.
+ */
+export function markFigures(answer: string, given: string[]): string {
+  // A figure still waiting to be checked doesn't count as known.
+  const known = given.flatMap((t) => figures(t.replace(/\[verify:[^\]]*\]/g, " ")));
+  const ok = (n: number, plain: boolean) => known.some((k) => k === n || (n >= 100 && !(plain && n >= 1900 && n <= 2100) && Math.abs(k - n) <= k * 0.05));
+  return answer.split(/(\[[^\]]*\]|https?:\/\/\S+)/).map((part, i) => (i % 2 ? part : part.replace(FIGURE, (all, money: string | undefined, digits: string, unit: string | undefined, at: number) => {
+    const n = figure(digits, unit), plain = !money && !unit;
+    if (plain && (n < 10 || /^[\s-]*(?:min(?:ute)?s?|am|pm|a\.m|p\.m)\b/i.test(part.slice(at + all.length)))) return all;
+    return ok(n, plain) ? all : `[verify: ${all}]`;
+  }))).join("");
 }

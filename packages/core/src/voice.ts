@@ -15,7 +15,7 @@ export interface Brand {
 }
 export const NO_BRAND: Brand = { samples: "", sound: "", avoid: "", say: "", color: "", logo: "" };
 
-const listOf = (t: string) => [...new Set(t.split(/[\n,;]/).map((x) => x.replace(/^[-*•]\s*/, "").replace(/^["“']|["”']$/g, "").trim()).filter((x) => x.length > 1))].slice(0, 60);
+const listOf = (t: string) => [...new Set(t.split(/[\n,;]/).map((x) => x.trim().replace(/^[-*•]\s*/, "").replace(/^["“'‘]|["”'’]$/g, "").trim()).filter((x) => x.length > 1))].slice(0, 60);
 export const avoidList = (b: Pick<Brand, "avoid">) => listOf(b.avoid);
 
 const letters = /[\p{L}\p{N}]/u;

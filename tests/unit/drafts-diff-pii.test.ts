@@ -1,3 +1,4 @@
+import * as pii from "@potluck/core";
 import { describe, expect, it } from "vitest";
 import { diffSnapshots, draftFor, getPack, localDate, quotedPrintable, render, scoreAll, sequenceFor, shield, toEml, unshield, type Account } from "@potluck/core";
 
@@ -123,4 +124,30 @@ describe("changes", () => {
     const d = new Date(2026, 11, 15, 0, 30);
     expect(localDate(d)).toBe("2026-12-15");
   });
+});
+
+describe("found by running odd inputs", () => {
+  it("hides phone numbers and emails from other countries", () => {
+    for (const x of ["+33 6 12 34 56 78", "+47 22 12 34 56", "+49 (0)30 1234567", "+44 20 7946 0958", "0033 6 12 34 56 78", "contact@société.fr"]) {
+      const r = pii.shield(`Reach me at ${x}, thanks`);
+      expect(r.text).toMatch(/^Reach me at ⟦(PHONE|EMAIL)_1⟧, thanks$/);
+      expect(Object.values(r.map)).toEqual([x]);
+    }
+    for (const x of ["In 2024 we sold 12 34 units", "Sales of €311,448,000", "Grew +40% in 2025"]) expect(pii.shield(x).text).toBe(x);
+  });
+  it("says a company's name without its foreign ending or extra spaces", () => {
+    expect(["Equinor ASA", "Société Générale S.A.", "DOCTOLIB SAS", "Siemens AG", "  Acme   Bank, National Association ", "Texas AS One", "SAS"].map(pii.sayName))
+      .toEqual(["Equinor", "Société Générale", "DOCTOLIB", "Siemens", "Acme Bank", "Texas AS One", "SAS"]);
+  });
+  it("doesn't call a new way of writing the same thing a change", () => {
+    const d = (a: unknown, b: unknown) => pii.diffSnapshots([{ id: "1", name: "A", fields: { x: a } }] as never, [{ id: "1", name: "A", fields: { x: b } }] as never, "2026-01-01").map((e) => e.kind);
+    expect([d("1,000", "1000"), d("yes", "Yes "), d("1,000", "1,200"), d("Ohio", "Iowa"), d("05", "5")]).toEqual([[], [], ["increased"], ["changed"], ["changed"]]);
+  });
+  it("reads quoted words to avoid", () => expect(pii.avoidList({ avoid: "leverage; 'pain point', \"circle back\"" } as never)).toEqual(["leverage", "pain point", "circle back"]));
+});
+
+it("a line break in a subject or address can't add a header to an email file", () => {
+  const eml = pii.toEml({ subject: "Hello\r\nBcc: victim@evil.example", body: "Hi" } as never, "a@b.example\nCc: victim@evil.example"), head = eml.split("\r\n\r\n")[0]!;
+  expect(head).not.toMatch(/^\s*(?:Bcc|Cc):/im);
+  expect(head.split(/\r\n(?![ \t])/).map((l) => l.split(":")[0])).toEqual(["X-Unsent", "To", "Subject", "MIME-Version", "Content-Type", "Content-Transfer-Encoding"]);
 });

@@ -66,7 +66,7 @@ export function LookUp() {
       if (searches) {
         const ai = marketAi(ws, ctl.signal);
         for (let i = 0; i < left.length; i += SEARCH) {
-          setBusy(`${i} of ${left.length}`);
+          setBusy(`${Math.min(i + 1, left.length)} of ${left.length}`);
           const part = left.slice(i, i + SEARCH);
           const ask = async () => applyLookup(part, readJson((await ai.search!(prompt(part))).text), today());
           // Now and then an answer can't be read. It gets one more go.

@@ -7,8 +7,8 @@ export const AI_KINDS = ["anthropic", "openai", "gemini", "openrouter", "groq", 
 export interface AiOptions { kind: string; model?: string; baseUrl?: string; shield: boolean; store?: KeyStore }
 
 export function splitSubject(t: string): { subject?: string; body: string } {
-  const m = t.trim().match(/^subject:\s*(.+)\n+([\s\S]*)$/i);
-  return m ? { subject: m[1]!.trim(), body: m[2]!.trim() } : { body: t.trim() };
+  const m = t.trim().match(/^subject:\s*(.+)(?:\n+([\s\S]*))?$/i);
+  return m ? { subject: m[1]!.trim(), body: (m[2] ?? "").trim() } : { body: t.trim() };
 }
 
 /** Build the provider, loading its key from the environment or the OS key store. */

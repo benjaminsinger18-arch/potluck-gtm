@@ -1,3 +1,4 @@
+import { markFigures } from "@potluck/core";
 import { describe, expect, it, vi } from "vitest";
 import { CALL, LINKEDIN, channelOf, draftFor, factsOf, fromPlain, getPack, hookFor, sayName, scoreAll, shield, templateFrom, toPlain, withPersonal, type Account } from "@potluck/core";
 import { peopleFrom, fdicSource, type SourceContext } from "@potluck/sources";
@@ -81,5 +82,21 @@ describe("bank facts", () => {
     const b = ctx([], []);
     expect(await fdicSource.run({ id: "x", name: "Acme Robotics", domain: "acme.example", fields: {} }, b.ctx)).toEqual({});
     expect(b.f).not.toHaveBeenCalled();
+  });
+});
+
+describe("markFigures", () => {
+  const given = ["1,187 open jobs", "Yearly sales, dollars 311448000", "Founded 2013", "We save banks 30% on loan paperwork"];
+  const check = (t: string) => markFigures(t, given);
+  it("marks figures that nobody gave the AI", () => {
+    expect(check("We cut costs 40%.")).toBe("We cut costs [verify: 40%].");
+    expect(check("Banks see 3x faster loans, saving $2.5 million, 500+ in all")).toBe("Banks see [verify: 3x] faster loans, saving [verify: $2.5 million], [verify: 500+] in all");
+    expect(check("Since 2012, you grew.")).toBe("Since [verify: 2012], you grew.");
+  });
+  it("leaves known, rounded and small ones alone", () => {
+    for (const t of ["About 1,200 open jobs, wow", "Saw you hit $311M", "You started in 2013.", "It saves 30%", "I have 2 ideas. Got 15 minutes? A 10-minute call at 10:30, or 11 am, we're here 24/7", "See https://a.example/500 now", "[verify: 40%] ok"]) expect(check(t)).toBe(t);
+  });
+  it("doesn't take its own unchecked figure as known", () => {
+    expect(markFigures("We cut costs 40%", ["We cut costs [verify: 40%]"])).toBe("We cut costs [verify: 40%]");
   });
 });

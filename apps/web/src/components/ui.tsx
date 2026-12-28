@@ -155,7 +155,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, c
   );
 }
 
-const TILES = ["bg-[#0b7d47]", "bg-[#a86b00]", "bg-[#0a6aa8]", "bg-[#6b4fb0]", "bg-[#0d7f86]", "bg-[#a63d5c]"];
+const TILES = ["bg-[#0b7d47]", "bg-[#9c6300]", "bg-[#0a6aa8]", "bg-[#6b4fb0]", "bg-[#0d7f86]", "bg-[#a63d5c]"];
 /** Coloured tile with a company's first letters. The same name always gets the same colour. */
 export function Monogram({ name, className }: { name: string; className?: string }) {
   let h = 2166136261;

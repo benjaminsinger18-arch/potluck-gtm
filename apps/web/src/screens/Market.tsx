@@ -70,14 +70,16 @@ export function Market() {
     run.current = ctl;
     setBusy(true); setMore(false);
     const ctx: SourceContext = { fetch: window.fetch.bind(window), cache: sourceCache, signal: ctl.signal };
+    let shown = false; // once this run has shown a count, a share marked "you" was typed while it waited
     try {
       await answerMarket(t, ready ? marketAi(ws, ctl.signal) : null, ctx, (a) => {
         if (ctl.signal.aborted) return;
         setBusy(false);
         if (a.issue) setError(a.issue.startsWith("Free AI") ? a.issue : `AI: ${a.issue}`);
         const origin = a.from === "web" ? "ai" as const : a.from === "guess" ? "ai" as const : a.from;
+        const typed = shown; shown = true;
         setM((x) => {
-          const mine = x?.base === a.base && x.origin === "you"; // a number typed while waiting wins
+          const mine = typed && x?.origin === "you"; // it wins
           return { text: t, q: a.q, base: a.base, tips: a.tips, checking: a.checking, ...(a.found && !mine ? { found: a.found } : {}),
             ...(mine ? { low: x.low, high: x.high, origin: x.origin } : { low: a.share ? pctText(a.share.low * 100) : "", high: a.share ? pctText(a.share.high * 100) : "", origin }) };
         });
@@ -86,7 +88,8 @@ export function Market() {
     } catch (e) {
       if (ctl.signal.aborted) return;
       const msg = (e as Error).message;
-      setM(null); setError(/^(Place not found|No data|Who are|Rate limited|Free AI|Invalid key|Blocked)/.test(msg) ? msg : "No answer. Try again");
+      setM((x) => (x?.text === t ? { ...x, checking: false } : null)); // the same question keeps its last answer
+      setError(/^(Place not found|No data|Who are|Rate limited|Free AI|Invalid key|Blocked)/.test(msg) ? msg : "No answer. Try again");
     } finally { if (run.current === ctl) { run.current = null; setBusy(false); } }
   }, [ws, ready]);
 

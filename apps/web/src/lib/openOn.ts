@@ -31,3 +31,4 @@ export function clearOpen() { sessionStorage.removeItem(OPEN_KEY); }
 
 /** Which Settings section to open on. */
 export const SETTINGS_SECTION = "potluck-settings-section";
+export const openSources = () => { try { sessionStorage.setItem(SETTINGS_SECTION, "sources"); } catch { /* storage off */ } go("settings"); };

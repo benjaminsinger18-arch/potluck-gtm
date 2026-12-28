@@ -4,7 +4,8 @@ import { sayName } from "./drafts";
 export interface Shielded { text: string; map: Record<string, string>; counts: Record<string, number> }
 
 const PATTERNS: [string, RegExp][] = [
-  ["EMAIL", /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g],
+  ["EMAIL", /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/gu],
+  ["PHONE", /(?<![\w.])(?:\+|00(?=[1-9]\d[\s.]))[1-9][\d\s().-]{6,18}\d(?!\w)/g], // written the international way: +33 6 12 34 56 78
   ["PHONE", /(?<![\w.])(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)[\s.-]?)?\d{3,4}[\s.-]\d{3,4}(?:[\s.-]\d{2,4})?(?![\w])/g],
   ["IBAN", /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}\b/g],
   ["CARD", /\b(?:\d[ -]?){13,16}\b/g],
