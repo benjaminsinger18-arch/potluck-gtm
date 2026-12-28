@@ -289,7 +289,7 @@ function LocalFind() {
               {busy && <RefreshCw size={15} className="animate-spin text-rind" aria-label="Searching" />}
             </h2>
             <div className="flex items-center gap-2">
-              <ShimmerButton size="sm" variant="ghost" onClick={() => setWeights(true)}><SlidersHorizontal size={14} /> Fit</ShimmerButton>
+              <ShimmerButton size="sm" variant="ghost" onClick={() => setWeights(true)}><SlidersHorizontal size={14} /> What counts</ShimmerButton>
               <ShimmerButton size="sm" variant="ghost" onClick={save} disabled={busy || !total || isSaved}><Bookmark size={14} /> {isSaved ? "Saved" : "Save"}</ShimmerButton>
               {helper && (scan ? <ShimmerButton size="sm" variant="ghost" onClick={() => { run.current?.abort(); setScan(null); }}><Square size={12} /> {scan.done}/{scan.total}</ShimmerButton>
                 : <ShimmerButton size="sm" variant="ghost" onClick={() => void scanSites()} disabled={busy || !scannable.length}><ScanSearch size={14} /> Scan websites</ShimmerButton>)}
@@ -351,7 +351,7 @@ function LocalFind() {
       <PickBar n={chosen.length} onClear={() => setPicked(new Set())} onAdd={add} />
       {!chosen.length && result && result.targets.some(added) && <div className="mt-4"><ShimmerButton variant="ghost" onClick={() => go("prospects")}>Prospects <ArrowRight size={15} /></ShimmerButton></div>}
 
-      <Modal open={weights} onClose={() => setWeights(false)} title="Fit">
+      <Modal open={weights} onClose={() => setWeights(false)} title="What counts">
         <div className="space-y-4">
           {(Object.keys(DEFAULT_FIT) as (keyof FitWeights)[]).map((k) => (
             <label key={k} className="block"><span className="mb-1 flex justify-between text-sm font-semibold">{FIT_LABEL[k]} <span className="font-mono tabular-nums">{ws.fit[k]}</span></span>

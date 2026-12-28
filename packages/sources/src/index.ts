@@ -5,14 +5,14 @@ import { jobsSource } from "./jobs";
 import { githubSource, hnSource, wikidataSource, peeringdbSource, crtSource } from "./more";
 import { websiteSource, edgarSource } from "./bridge";
 import { fdicSource } from "./fdic";
-import { appSource, contractsSource, domainAgeSource, franceSource, headlinesSource, legalSource, nonprofitSource, norwaySource, recallsSource, trialsSource, webRankSource } from "./records";
+import { appSource, contractsSource, domainAgeSource, finlandSource, franceSource, headlinesSource, legalSource, nonprofitSource, norwaySource, npmSource, productRecallsSource, recallsSource, trialsSource, webRankSource, wikiSource } from "./records";
 
 export * from "./types";
 export { peopleFrom } from "./people";
 export { fdicSource } from "./fdic";
 export { detectTech, TXT_SIGNATURES } from "./dns";
 
-export const SOURCES: Source[] = [websiteSource, fdicSource, jobsSource, dnsSource, wikidataSource, legalSource, headlinesSource, appSource, contractsSource, domainAgeSource, webRankSource, franceSource, norwaySource, recallsSource, trialsSource, githubSource, hnSource, peeringdbSource, crtSource, nonprofitSource, edgarSource];
+export const SOURCES: Source[] = [websiteSource, fdicSource, jobsSource, dnsSource, wikidataSource, legalSource, headlinesSource, appSource, contractsSource, domainAgeSource, webRankSource, wikiSource, franceSource, norwaySource, finlandSource, recallsSource, productRecallsSource, trialsSource, githubSource, npmSource, hnSource, peeringdbSource, crtSource, nonprofitSource, edgarSource];
 export const getSource = (id: string) => SOURCES.find((s) => s.id === id);
 
 /** What is known about a company, to tell whether a lookup added anything. */

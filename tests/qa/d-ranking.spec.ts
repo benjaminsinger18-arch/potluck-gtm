@@ -263,11 +263,11 @@ test("Why list: a 0-point rule is not shown as a reason", async ({ page }) => {
 test("cutoff sliders keep A ≥ B and persist", async ({ page }) => {
   await setup(page, basic);
   await nav(page, "scoring");
-  const a = page.getByRole("slider", { name: "Tier A cutoff" });
+  const a = page.getByRole("slider", { name: "Group A cutoff" });
   await a.focus();
   for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowLeft"); // 60 → 10
   await expect(page.getByText("≥ 10").first()).toBeVisible();
-  const bVal = await page.getByRole("slider", { name: "Tier B cutoff" }).inputValue();
+  const bVal = await page.getByRole("slider", { name: "Group B cutoff" }).inputValue();
   expect(Number(bVal)).toBeLessThanOrEqual(10);
   await page.waitForTimeout(1500);
   const t = await table(page);

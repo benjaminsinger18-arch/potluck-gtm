@@ -26,6 +26,14 @@ function asNumber(v: unknown): number | undefined {
 
 const tidy = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase();
 
+/** These move a little every day, for no reason. Only a move of a quarter or more says something. */
+const DRIFTS = new Set(["web_rank", "wiki_views", "npm_weekly", "app_ratings", "github_stars", "traffic"]);
+/** Here a lower number is the better one: the busiest website is number 1. */
+const LOW_IS_GOOD = new Set(["web_rank"]);
+/** Dates and years of the facts themselves, not news about the company. */
+const STAMPS = new Set(["bank_facts_date", "filing_year", "sales_year"]);
+const drifted = (f: string, x: number, y: number) => DRIFTS.has(f) && Math.abs(y - x) < Math.max(Math.abs(x), Math.abs(y)) * 0.25;
+
 /** Compare two snapshots and emit dated events. Ported from the snapshot diff engine. */
 export function diffSnapshots(prev: Account[], next: Account[], at = localDate(), watch?: string[]): SignalEvent[] {
   const before = new Map(prev.map((a) => [a.id, a]));
@@ -36,13 +44,13 @@ export function diffSnapshots(prev: Account[], next: Account[], at = localDate()
     const p = before.get(a.id);
     if (!p) { out.push({ at, accountId: a.id, accountName: a.name, kind: "new_account", detail: "New account appeared" }); continue; }
     for (const f of new Set([...Object.keys(p.fields), ...Object.keys(a.fields)])) {
-      if (!keep(f)) continue;
+      if (!keep(f) || STAMPS.has(f)) continue;
       const x = p.fields[f], y = a.fields[f];
       if (x === y || ((x == null || x === "") && (y == null || y === ""))) continue;
       const nx = asNumber(x), ny = asNumber(y);
       if (nx !== undefined && ny !== undefined) {
-        if (nx === ny) continue;
-        out.push({ at, accountId: a.id, accountName: a.name, kind: ny > nx ? "increased" : "decreased", field: f, detail: `${f}: ${nx} → ${ny}` });
+        if (nx === ny || drifted(f, nx, ny)) continue;
+        out.push({ at, accountId: a.id, accountName: a.name, kind: ny > nx !== LOW_IS_GOOD.has(f) ? "increased" : "decreased", field: f, detail: `${f}: ${nx} → ${ny}` });
       } else if (typeof x === "string" && typeof y === "string" && tidy(x) === tidy(y)) continue; // only the capitals or spaces moved
       else out.push({ at, accountId: a.id, accountName: a.name, kind: "changed", field: f, detail: `${f}: ${x === "" ? "—" : x ?? "—"} → ${y === "" ? "—" : y ?? "—"}` });
     }

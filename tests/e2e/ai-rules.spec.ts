@@ -228,12 +228,12 @@ test("Auto cutoffs spread a list over A, B and C", async ({ page }) => {
   await page.getByRole("group", { name: "Chat apps" }).getByRole("link", { name: "Grok" }).evaluate((a) => a.addEventListener("click", (e) => e.preventDefault()));
   await page.getByRole("group", { name: "Chat apps" }).getByRole("link", { name: "Grok" }).click();
   await page.getByLabel("Paste answer").fill(RULES);
-  await expect(page.getByRole("slider", { name: "Tier A cutoff" })).toHaveValue("50");
-  await expect(page.getByRole("slider", { name: "Tier B cutoff" })).toHaveValue("30");
+  await expect(page.getByRole("slider", { name: "Group A cutoff" })).toHaveValue("50");
+  await expect(page.getByRole("slider", { name: "Group B cutoff" })).toHaveValue("30");
   const auto = page.getByRole("button", { name: "Auto cutoffs" });
   await expect(auto).toBeDisabled();
-  await page.getByRole("slider", { name: "Tier A cutoff" }).fill("90");
+  await page.getByRole("slider", { name: "Group A cutoff" }).fill("90");
   await auto.click();
-  await expect(page.getByRole("slider", { name: "Tier A cutoff" })).toHaveValue("50");
+  await expect(page.getByRole("slider", { name: "Group A cutoff" })).toHaveValue("50");
   await page.screenshot({ path: "qa-out/auto.png", fullPage: true });
 });
