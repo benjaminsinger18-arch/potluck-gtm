@@ -1,6 +1,7 @@
 import { AnimatePresence } from "motion/react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Globe, Plus, RefreshCw, Search, Sparkles } from "lucide-react";
+import { openSources } from "@/lib/openOn";
 import { STATES, applyLookalike, computeLift, dedupe, getPack, scoreAll, type Account, type FeatureDef, type ScoredAccount } from "@potluck/core";
 import { NETWORK_HOSTS, NETWORK_TYPES, TooSoon, fillFrom, loadNetworks, matchOwn } from "@potluck/sources";
 import { useWs } from "@/lib/store";
@@ -155,7 +156,7 @@ export function Networks() {
         onOk={() => { update((w) => ({ ...w, finders: [...new Set([...w.finders, "networks"])] })); note("PeeringDB networks turned on", "decision"); setAsk(false); }} />
 
       {!list ? (
-        error ? <Empty title={error} action={<ShimmerButton onClick={() => void load()}><RefreshCw size={15} /> Retry</ShimmerButton>} />
+        error ? <Empty title={error} action={error === "Source is off" ? <ShimmerButton onClick={openSources}>Open data sources</ShimmerButton> : <ShimmerButton onClick={() => void load()}><RefreshCw size={15} /> Retry</ShimmerButton>} />
           : on || busy ? <Empty icon={<RefreshCw size={22} className="animate-spin" />} title="Loading networks" />
           : <Empty icon={<Search size={22} />} title="Every US network and data center" action={<ShimmerButton onClick={() => setAsk(true)}>Show them</ShimmerButton>} />
       ) : (

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Copy, Download, ExternalLink, Eye, Mail, Pencil, PenLine, Phone, Reply, RotateCcw, Send, Trash2 } from "lucide-react";
-import { CALL, CHANNELS, LINKEDIN, channelOf, contextFrom, draftFor, emailsFor, factsOf, followUpsOf, footer, nextBatch, outbox, sayName, sequenceFor, templateFrom, toCsv, toEml, toPlain, type Draft, type OutreachChannel, type ScoredAccount, type SenderProfile, voiceText, wordsToAvoid, type Brand } from "@potluck/core";
+import { CALL, CHANNELS, LINKEDIN, channelOf, contextFrom, draftFor, emailsFor, factsOf, followUpsOf, footer, markFigures, nextBatch, outbox, sayName, sequenceFor, templateFrom, toCsv, toEml, toPlain, type Draft, type OutreachChannel, type ScoredAccount, type SenderProfile, voiceText, wordsToAvoid, type Brand } from "@potluck/core";
 import { personalPrompt, templatePrompt, withVoice } from "@potluck/ai";
 import { useWs } from "@/lib/store";
 import { runPrompt, previewPrompt, splitSubject } from "@/lib/ai";
@@ -52,14 +52,15 @@ const bare = (d: Draft, p: SenderProfile) => { const f = footer(p); if (channelO
   // Written before the profile changed: the older lines go too, or the email would be signed twice.
   return d.body.endsWith(f) ? d.body.slice(0, -f.length) : d.body.replace(/\n\n[^\n]+\n(?:\[verify: postal address\]\n[^\n]+|[^\n]+\nNot relevant\?[^\n]*)\s*$/, ""); };
 /** What an AI answered, back as a draft. */
-function answered(d: Draft, answer: string, p: SenderProfile): Partial<Draft> {
-  const o = splitSubject(answer), email = channelOf(d) === "email", foot = footer(p), addr = p.postalAddress?.trim();
+function answered(d: Draft, answer: string, p: SenderProfile, given: string[]): Partial<Draft> {
+  const sure = (t: string) => markFigures(t, [...given, d.subject, d.body, today()]), raw = splitSubject(answer), o = { subject: raw.subject && sure(raw.subject), body: sure(raw.body) }, email = channelOf(d) === "email", foot = footer(p), addr = p.postalAddress?.trim();
   if (!o.body.trim()) throw new Error("The AI's answer was empty."); // keep the message that is there
   return { ...(email && o.subject ? { subject: o.subject } : {}), body: o.body + (email && !(addr && o.body.includes(addr)) ? foot : ""), flags: [...d.flags.filter((f) => f !== "ai-rewritten"), "ai-rewritten"] };
 }
 function personal(d: Draft, s: ScoredAccount | undefined, ask: string, p: SenderProfile, brand: Brand) {
   const a = s?.account, who = [text(a?.fields.contact), text(a?.fields.contact_title)].filter(Boolean).join(", "), channel = channelOf(d);
   return {
+    given: [d.accountName, p.company ?? "", text(a?.fields.phone), ask, p.product, p.valueProp, voiceText(brand), p.postalAddress ?? "", ...(a ? factsOf(a).map((f) => f.fact) : [])],
     pack: withVoice(personalPrompt({ channel, ask, sell: `${p.product} ${p.valueProp}`.trim(), to: `${d.accountName}${who ? `, ${who}` : ""}`, facts: a ? factsOf(a).map((f) => f.fact) : [], draft: `${channel === "email" ? `Subject: ${d.subject}\n\n` : ""}${bare(d, p)}` }), voiceText(brand)),
     ctx: { companies: [d.accountName], names: [p.senderName, text(a?.fields.contact), text(a?.fields.contact).split(" ")[0]!].filter((n) => n.length > 1) },
   };
@@ -76,7 +77,7 @@ function DraftLetter({ d, onSent }: { d: Draft; onSent: () => void }) {
 
   const s = scored.find((x) => x.account.id === d.accountId), channel = channelOf(d), email = channel === "email", f = s?.account.fields ?? {};
   const set = (patch: Partial<Draft>) => update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) ? { ...x, ...patch } : x)) }));
-  const { pack, ctx } = personal(d, s, ask, ws.profile, ws.brand);
+  const { pack, ctx, given } = personal(d, s, ask, ws.profile, ws.brand);
   const phone = text(f.phone), page = /^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(text(f.linkedin)) ? text(f.linkedin) : `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(d.accountName)}`;
 
   const checks = countMarks(d);
@@ -133,7 +134,7 @@ function DraftLetter({ d, onSent }: { d: Draft; onSent: () => void }) {
         </footer>
       ) : <footer className="space-y-3 border-t border-line px-5 py-4 text-sm md:px-10">
         <AskAi value={ask} onChange={setAsk} label="Tell AI what to change" placeholder="Shorter. Mention their new branch." button="Rewrite" pack={pack} ctx={ctx} onLive={setLive}
-          onAnswer={(t) => { set(answered(d, t, ws.profile)); setAsk(""); toast("Rewritten. Give it a quick read."); }} />
+          onAnswer={(t) => { set(answered(d, t, ws.profile, given)); setAsk(""); toast("Rewritten. Give it a quick read."); }} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           {checks > 0
             ? <span className="mark font-semibold">{checks} to check</span>
@@ -218,11 +219,11 @@ export function Drafts() {
     setWriting({ done, total: out.length });
     const worker = async () => {
       while (next < out.length && !stop.current && !bad) {
-        const d = out[next++]!, { pack, ctx: hide } = personal(d, batch.find((s) => s.account.id === d.accountId), ask, ws.profile, ws.brand);
+        const d = out[next++]!, { pack, ctx: hide, given } = personal(d, batch.find((s) => s.account.id === d.accountId), ask, ws.profile, ws.brand);
         try {
           const said = await Promise.race([runPrompt(ws, pack, hide), stopped]);
           if (said === null || stop.current) return;
-          const patch = answered(d, said, ws.profile);
+          const patch = answered(d, said, ws.profile, given);
           // Leaves it alone if you edited it meanwhile.
           const same = (x: Draft) => keyOf(x) === keyOf(d) && x.body === d.body && x.subject === d.subject;
           if (!live.current.some(same)) { kept++; continue; }

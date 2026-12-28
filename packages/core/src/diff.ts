@@ -18,11 +18,13 @@ export function localDate(d: Date = new Date()): string {
 function asNumber(v: unknown): number | undefined {
   if (typeof v === "number") return Number.isFinite(v) ? v : undefined;
   if (typeof v !== "string") return undefined;
-  const t = v.trim();
+  const s = v.trim(), t = /^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s) ? s.replace(/,/g, "") : s; // "1,000" is 1000
   if (!/^-?\d+(\.\d+)?$/.test(t)) return undefined;
   const n = Number(t);
   return String(n) === t ? n : undefined;
 }
+
+const tidy = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase();
 
 /** Compare two snapshots and emit dated events. Ported from the snapshot diff engine. */
 export function diffSnapshots(prev: Account[], next: Account[], at = localDate(), watch?: string[]): SignalEvent[] {
@@ -41,7 +43,8 @@ export function diffSnapshots(prev: Account[], next: Account[], at = localDate()
       if (nx !== undefined && ny !== undefined) {
         if (nx === ny) continue;
         out.push({ at, accountId: a.id, accountName: a.name, kind: ny > nx ? "increased" : "decreased", field: f, detail: `${f}: ${nx} → ${ny}` });
-      } else out.push({ at, accountId: a.id, accountName: a.name, kind: "changed", field: f, detail: `${f}: ${x === "" ? "—" : x ?? "—"} → ${y === "" ? "—" : y ?? "—"}` });
+      } else if (typeof x === "string" && typeof y === "string" && tidy(x) === tidy(y)) continue; // only the capitals or spaces moved
+      else out.push({ at, accountId: a.id, accountName: a.name, kind: "changed", field: f, detail: `${f}: ${x === "" ? "—" : x ?? "—"} → ${y === "" ? "—" : y ?? "—"}` });
     }
     for (const f of new Set([...Object.keys(p.lists ?? {}), ...Object.keys(a.lists ?? {})])) {
       if (!keep(f)) continue;

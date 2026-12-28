@@ -71,7 +71,7 @@ export function cleanPhone(v?: string | null): string | undefined {
 
 /** Host name only ("www.acme.com/x" -> "acme.com"). Social pages aren't a company's own site. */
 export function cleanSite(v?: string | null): string | undefined {
-  const one = v?.split(/[;\s]/)[0]?.trim();
+  const one = v?.trim().split(/[;,\s]/)[0];
   if (!one) return undefined;
   try {
     const h = new URL(/^https?:\/\//i.test(one) ? one : `https://${one}`).hostname.toLowerCase().replace(/^www\./, "");
@@ -84,7 +84,9 @@ export function cleanSite(v?: string | null): string | undefined {
 export function niceName(n: string): string {
   if (n !== n.toUpperCase()) return n.trim();
   return n.trim().toLowerCase().replace(/(^|[\s\-/&(.])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase())
-    .replace(/\b(llc|pc|pllc|llp|lp|dds|dmd|md|od|dc|ri|usa|ii|iii)\b/gi, (m) => m.toUpperCase());
+    .replace(/\b(llc|pc|pllc|llp|lp|dds|dmd|md|od|dc|ri|usa|ii|iii)\b/gi, (m) => m.toUpperCase())
+    // Initials have no vowels: CDW, KFC, CVS. Shortened words don't either: St, Mt, Dr.
+    .replace(/\b[b-df-hj-np-tv-xz]{2,4}\b/gi, (m) => (/^(?:st|mt|ft|dr|mr|mrs|ms|jr|sr|rd|ltd|ctr|cntr|pt|nd|th|bldg|mfg|mgmt|mktg|svc|svcs|tr|sq|blvd|hwy|plc|grp|ntl|intl|dept)$/i.test(m) ? m : m.toUpperCase()));
 }
 
 /** Nominatim's rule: one request a second. The queue is shared by every search in this tab. */

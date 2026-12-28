@@ -206,7 +206,7 @@ describe("merging", () => {
   });
   it("cleans phones, sites and shouting names", () => {
     expect(["+1 401-555-0123; +1 401-555-9999", "4015550123", "+44 20 7946 0958", "x", "555"].map((x) => cleanPhone(x))).toEqual(["(401) 555-0123", "(401) 555-0123", "+44 20 7946 0958", undefined, undefined]);
-    expect(["http://www.Acme.com/a?b", "facebook.com/acme", "not a site", "acme.co.uk"].map((x) => cleanSite(x))).toEqual(["acme.com", undefined, undefined, "acme.co.uk"]);
+    expect(["http://www.Acme.com/a?b", "facebook.com/acme", "not a site", "acme.co.uk", " acme.com, b.com"].map((x) => cleanSite(x))).toEqual(["acme.com", undefined, undefined, "acme.co.uk", "acme.com"]);
     expect(niceName("SMITH & SONS, LLC")).toBe("Smith & Sons, LLC"); expect(niceName("eBay Motors")).toBe("eBay Motors");
   });
 });
@@ -276,4 +276,8 @@ describe("network footprint", () => {
     expect(r.accounts[0]!.lists!.new_ports).toEqual(["100G at DE-CIX Dallas, Nov 2026"]);
     expect(r.accounts[1]).toBe(own[1]); // nothing found: untouched, so it isn't counted as new info
   });
+});
+
+it("keeps initials in capitals", () => {
+  expect(["CDW LLC", "ST MARY DENTAL", "KFC OF OHIO", "SMITH MFG CO"].map(niceName)).toEqual(["CDW LLC", "St Mary Dental", "KFC Of Ohio", "Smith Mfg Co"]);
 });

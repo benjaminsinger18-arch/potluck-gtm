@@ -269,12 +269,14 @@ test(".eml export: headers safe from newline injection, non-Latin subject encode
     const [head] = eml.split("\r\n\r\n");
     const lines = head!.replace(/\r\n[ \t]/g, " ").split("\r\n"); // unfold folded header lines (RFC 5322)
     for (const l of lines) expect(l).toMatch(/^(X-Unsent|To|Subject|MIME-Version|Content-Type|Content-Transfer-Encoding):/);
-    expect(head).not.toMatch(/Bcc/i);
+    expect(head).not.toMatch(/^\s*Bcc/im); // the words may sit inside the subject, never on a line of their own
+    expect(lines.filter((l) => l.startsWith("Subject:"))).toHaveLength(1);
     for (const l of head!.split("\r\n")) expect(l.length).toBeLessThanOrEqual(78);
     const subj = lines.find((l) => l.startsWith("Subject:"))!;
+    if (file === "juniper") { expect(subj).toBe("Subject: Idea for Juniper Bcc: victim@evil.example"); continue; }
     expect(subj).toMatch(/^Subject: =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=( =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=)*$/);
     const decoded = Buffer.concat([...subj.matchAll(/B\?([A-Za-z0-9+/=]+)\?=/g)].map((m) => Buffer.from(m[1]!, "base64"))).toString("utf8");
-    expect(decoded).toContain(file === "ang" ? "Ångström Lab" : "Juniper");
+    expect(decoded).toContain("Ångström Lab");
   }
 });
 

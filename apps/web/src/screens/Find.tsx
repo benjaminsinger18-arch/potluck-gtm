@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Bookmark, Check, Globe, Phone, RefreshCw, ScanSearch, Search, SlidersHorizontal, Square, X } from "lucide-react";
+import { openSources } from "@/lib/openOn";
 import { CATEGORIES, dedupe, getCategory, matchCategory, type Category } from "@potluck/core";
 import {
   DEFAULT_FIT, DISCOVERERS, PLACE_HOSTS, discover, findPlaces, findersFor, fitOf, getSource, independents, placeId, targetToAccount,
@@ -249,7 +250,7 @@ function LocalFind() {
           {busy ? <ShimmerButton variant="ghost" onClick={stop}><Square size={14} /> Stop</ShimmerButton>
             : <ShimmerButton id="find-go" type="submit"><Search size={16} /> Find</ShimmerButton>}
         </form>
-        {error && <p role="alert" className="mt-3 text-sm font-medium text-flesh">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm font-medium text-flesh">{error}{error === "Source is off" && <> <button type="button" onClick={openSources} className="tap underline underline-offset-2">Open data sources</button></>}</p>}
         {close && (close.length ? (
           <div className="mt-3 flex flex-wrap items-center gap-1.5"><span className="text-sm text-mute">Did you mean</span>
             {close.map((c) => <Pill key={c.id} on={false} onClick={() => { setWhat(c.label); void search({ what: c.label, where, miles, category: c }); }}>{c.label}</Pill>)}

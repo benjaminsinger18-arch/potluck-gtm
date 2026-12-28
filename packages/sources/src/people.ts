@@ -2,7 +2,7 @@
 const NAME = /^(?:(?:Dr|Mr|Mrs|Ms)\.? )?\p{Lu}[\p{L}'’-]+(?: (?:\p{Lu}\.?|["“(]\p{L}+["”)]))?(?: \p{Lu}[\p{L}'’-]+){1,2}(?:,? (?:Jr|Sr|II|III|IV)\.?)?$/u;
 const TITLE = /\b(?:chief [a-z& ]+ officer|c[efiorlt]o|president|founder|owner|partner|principal|vp|director|head of|manager|chair(?:man|woman|person)?)\b/i;
 const NOT_NAME = /\b(?:bank|team|board|directors?|officers?|management|leadership|about|contact|our|meet|loans?|lending|banking|services?|president|manager|vice|senior|chief|street|avenue|suite|read|more|learn|view|bio|online|personal|business|commercial|mortgage|careers?|privacy|policy|branch|savings|checking|credit|financial|executive|customer|community|north|south|east|west|new|national)\b/i;
-const RANK = [/\bchief executive|\bceo\b/i, /\bfounder|\bowner/i, /(?<!vice )(?<!vice-)\bpresident\b/i, /\bchief (?:lending|credit|operating|revenue|information|technology|financial)|\bc[lorfit]o\b/i, /\bchief/i, /\bhead of|\bdirector\b/i, /\bvice president|\bvp\b/i];
+const RANK = [/\bchief executive|\bceo\b/i, /\bfounder|\bowner/i, /(?<!vice )(?<!vice-)\bpresident\b/i, /\bchief (?:lending|credit|operating|revenue|information|technology|financial)|\bc[lorfit]o\b/i, /\bchief/i, /\bhead of|\bdirector\b/i, /\bvice[ -]president|\bvp\b/i];
 export const rankOf = (title: string) => { const i = RANK.findIndex((r) => r.test(title)); return i < 0 ? RANK.length : i; };
 
 export function peopleFrom(html: string): { name: string; title: string }[] {

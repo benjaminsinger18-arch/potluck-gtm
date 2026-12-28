@@ -492,7 +492,7 @@ Blanks show as tags, such as **First name** or **Company**. Delete a tag like a 
 
 **Blanks:** anything in brackets, like [first name], is highlighted and counted under **to check** until you fill it in.
 
-**With AI:** say what to change under a letter, such as "Shorter", and press **Rewrite**. **AI writes each** has the AI write every draft in the batch from the facts Potluck found. With the privacy shield on, emails, phone numbers, the company's name, the contact's name and your name are swapped for tokens before the text leaves, and put back in the answer. Facts about the company, such as headlines, jobs and tools, go as they are. **What the AI sees** shows the exact text. In copy-paste mode, Potluck shows the exact prompt to paste into any chat app, and you paste the answer back.
+**With AI:** say what to change under a letter, such as "Shorter", and press **Rewrite**. **AI writes each** has the AI write every draft in the batch from the facts Potluck found. With the privacy shield on, emails, phone numbers, the company's name, the contact's name and your name are swapped for tokens before the text leaves, and put back in the answer. Facts about the company, such as headlines, jobs and tools, go as they are. **What the AI sees** shows the exact text. In copy-paste mode, Potluck shows the exact prompt to paste into any chat app, and you paste the answer back. A number the AI made up, one that is in none of those facts, gets highlighted to check.
 
 ![What the AI sees](img/drafts-ai-preview.png)
 
