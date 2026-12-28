@@ -211,4 +211,13 @@ button:disabled { cursor: not-allowed; }
 /* Silver is a bar and copper is a rough rock, so the groups differ by shape and not only by colour. */
 .coin-B { border-radius: 5px; clip-path: polygon(16% 10%, 84% 10%, 100% 90%, 0 90%); }
 .coin-C { border-radius: 0; clip-path: polygon(24% 4%, 66% 0, 96% 26%, 100% 66%, 74% 98%, 28% 100%, 2% 72%, 4% 28%); }
+/* A coin with a company on it. Better grades are brighter and bigger. */
+.struck { display: grid; place-items: center; border-radius: 999px; font-family: var(--font-display); font-weight: 800; letter-spacing: -.02em; color: var(--cut); text-shadow: 0 1px 0 rgb(255 255 255 / .45);
+  background: radial-gradient(circle at 32% 26%, rgb(255 255 255 / .55), transparent 42%), linear-gradient(145deg, var(--hi), var(--lo));
+  box-shadow: inset 0 0 0 2px var(--hi), inset 0 0 0 4px color-mix(in srgb, var(--lo) 80%, #000), inset 0 0 0 5px var(--hi), 0 2px 3px rgb(20 24 28 / .28); transition: transform .18s cubic-bezier(.2, .8, .3, 1); }
+.group:hover > * > .struck { transform: translateY(-3px); }
+.struck-gold-1 { --hi: #ffd75a; --lo: #d8920f; --cut: #5a3600; } .struck-gold-2 { --hi: #f6d687; --lo: #c79743; --cut: #54380c; } .struck-gold-3 { --hi: #ead9ae; --lo: #b0935c; --cut: #4d3a18; }
+.struck-silver-1 { --hi: #f6fafb; --lo: #aab6bb; --cut: #2c373b; } .struck-silver-2 { --hi: #dde3e5; --lo: #8f9b9f; --cut: #273135; } .struck-silver-3 { --hi: #c3cbcd; --lo: #798488; --cut: #1f282b; }
+.struck-copper-1 { --hi: #f3b184; --lo: #b9612f; --cut: #471f08; } .struck-copper-2 { --hi: #d99a6c; --lo: #935029; --cut: #3a1a08; } .struck-copper-3 { --hi: #bb8a6c; --lo: #765039; --cut: #2f190c; }
+
 /* Carts on the Prospects screen roll a little when you point at them. */

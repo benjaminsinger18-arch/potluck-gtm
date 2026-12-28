@@ -13,7 +13,7 @@ export interface Reach { contact?: Person; phone?: string; phone_for?: string; e
 
 /** The part of a company a job belongs to: how its pages name it, and look-alikes that are someone else's desk. */
 const DESKS: { job: RegExp; desk: RegExp; best?: RegExp; not?: RegExp; label: string }[] = [
-  { label: "Lending", job: /\b(?:lend\w*|loans?|credit|underwrit\w*)\b/i, desk: /\b(?:lend\w*|lenders?|loans?|credit (?:officer|admin\w*|department|analyst)|chief (?:credit|commercial|business|banking)|(?:commercial|business) bank\w*|relationship manager|sba)\b/i, best: /\b(?:commercial|business|sba|agri\w*|ag|small business)\b/i, not: /\b(?:mortgage|home|consumer|auto|personal|student|payoffs?|payments?|cards?|collections?|report|lost|stolen|residential|retail|processor|servic\w+|equal|real estate|deposit\w*|insurance)\b/i },
+  { label: "Lending", job: /\b(?:lend\w*|loans?|credit|underwrit\w*)\b/i, desk: /\b(?:lend\w*|lenders?|loans?|credit (?:officer|admin\w*|department|analyst)|chief (?:credit|commercial|business|banking)|(?:commercial|business) bank\w*|relationship manager|sba)\b/i, best: /\b(?:commercial|business|sba|agri\w*|ag|small business)\b/i, not: /\b(?:mortgage|home|consumer|auto|personal|student|payoffs?|payments?|cards?|collections?|report|lost|stolen|residential|retail|processor|servic\w+|equal|real estate|deposit\w*|insurance|treasury)\b/i },
   { label: "IT", job: /\b(?:cio|cto|ciso|it|information|technology|security|network|infrastructure)\b/i, desk: /\b(?:chief (?:information|technology|digital)|information (?:technology|security|systems)|technology|it (?:director|manager|department)|cio|cto|ciso|network|infrastructure|digital)\b/i },
   { label: "Finance", job: /\b(?:cfo|financ\w*|accounting|controller|treasurer|accounts payable)\b/i, desk: /\b(?:cfo|chief financial|finance (?:director|manager|department)|accounting|controller|accounts payable)\b/i },
   { label: "HR", job: /\b(?:hr|human resources|people|talent|recruit\w*|chro)\b/i, desk: /\b(?:human resources|hr|talent|recruit\w*|people (?:officer|operations|team))\b/i },
@@ -32,10 +32,15 @@ export const otherDesk = (buyer: string, path: string) => { const d = deskOf(buy
 
 const PHONE = /(?<![\d.-])(?:\+?1[\s.-]?)?\(?([2-9]\d{2})\)?[\s.-]{0,2}([2-9]\d{2})[\s.-]{1,2}(\d{4})(?!\d)(?:\s*(?:ext\.?|x|extension)\s*(\d{1,6}))?/gi;
 const EMAIL = /[a-z0-9][a-z0-9._%+-]*@[a-z0-9.-]+\.[a-z]{2,}/gi;
-const PROSE = /(\p{Lu}[\p{L}'’-]+(?: \p{Lu}\.)? \p{Lu}[\p{L}'’-]+),? (?:(?:has been |was |is )?(?:promoted to |named |appointed |as |our |the )*)((?:(?:Executive |Senior )?Vice President(?: and| &|,|\/) ?)?Chief (?:Commercial |Business )?(?:Lending|Credit|Banking|Information|Technology|Financial|Operating|Marketing|Revenue|Risk|Human Resources) Officer)/gu;
+const PROSE = /(\p{Lu}[\p{L}'’-]+(?: \p{Lu}\.)? \p{Lu}[\p{L}'’-]+),? (?:(?:has been |was |is )?(?:promoted to |named |appointed |as |our |the )*)((?:(?:Executive |Senior )?Vice President(?: and| &|,|\/)? ?)?Chief (?:Commercial |Business )?(?:Lending|Credit|Banking|Information|Technology|Financial|Operating|Marketing|Revenue|Risk|Human Resources) Officer)/gu;
+const TOP = "(?:Executive |Senior )?(?:Vice President(?:,| and| &) )?(?:Chief (?:Commercial |Business )?[A-Z][a-z]+ Officer|President(?: (?:and|&) (?:CEO|Chief Executive Officer))?|CEO)", WHO = "(\\p{Lu}[\\p{L}'’-]+(?: \\p{Lu}\\.)? \\p{Lu}[\\p{L}-]+)";
+const MOVED = [new RegExp(`${WHO}['’]s (?:Transition|Promotion|Move) to (${TOP})`, "u"), new RegExp(`\\b(?:named|appointed|promoted|welcomes?) ${WHO},?[^.]{0,90}?\\b(?:to|as|become|becomes|its new|our new) (${TOP})`, "u")];
 const HALF = /^(?:[aes]?vp|(?:senior |executive |assistant |first )?vice president|commercial|business|agricultur\w*|loan|lending|credit|branch|market|regional|relationship|senior)\b[\w &/,.'’-]*$/i;
 const GENERIC = /^(?:(?:tele)?phone|call(?: us)?(?: today| now)?|tel|toll[- ]free|office|direct|cell|mobile|local|email|e-mail|fax|p|t|o|m|or|and|hours|contact(?: us)?|address|main)[:.]?$/i;
-const JUNK = /\bfax\b|telebank|phone bank|hotline|text (?:us|messag)|24[/-]7|debit|credit card|routing|lost|stolen|fraud|telephone banking|24[- ]hour|bank by phone|automated|tdd|tty|atm|card services|p\.?o\.? box/i;
+const letters = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
+/** Whether an address could be this person's: their last or first name is in it. Else it's a neighbour's on the page. */
+const theirs = (name: string, email: string) => { const box = letters(email.split("@")[0]!), w = name.replace(/,? (?:Jr|Sr|II|III|IV)\.?$/, "").split(" ").map(letters).filter((x) => x.length > 2); return !!w.length && (box.includes(w.at(-1)!.slice(0, 5)) || (w.length > 1 && box.startsWith(w[0]!)) || (box.length < 4 && box[0] === w[0]![0] && box.at(-1) === w.at(-1)![0])); };
+const JUNK = /\bfax\b|\bmedia\b|\bpress\b|public relations|telebank|phone bank|hotline|text (?:us|messag)|24[/-]7|debit|credit card|routing|lost|stolen|fraud|telephone banking|voice banking|account access|tele-?banking|24[- ]hour|bank by phone|automated|tdd|tty|atm|card services|p\.?o\.? box/i;
 
 /** The page as lines, the way a person reads it, with link targets kept beside their words. */
 function linesOf(html: string): string[] {
@@ -53,26 +58,33 @@ export function readContacts(html: string, domain: string, team?: string, roster
   const bits: string[] = [], licensed = new Set<number>();
   for (const t of linesOf(html)) { const n = t.match(/^nmls\W*(?:id|number)?\W*\d*\W*/i)?.[0]; if (n === undefined) { bits.push(t); continue; } licensed.add(bits.length - 1); if (t.length > n.length + 2) bits.push(t.slice(n.length)); }
   const people: Person[] = [], lines: Line[] = [], junk: string[] = [], label1 = (d: string) => rootDomain(d)?.split(".")[0], own = label1(domain);
-  const mails = (t: string) => [...t.matchAll(EMAIL)].map((m) => m[0].toLowerCase()).filter((e) => label1(e.split("@")[1]!) === own);
+  // Some use a second domain for mail: acmeco.net beside acme.bank.
+  const ours = (e: string) => { const l = label1(e.split("@")[1]!) ?? ""; return l === own || (l.length > 2 && !!own && own.length > 2 && (l.startsWith(own) || own.startsWith(l))); };
+  const every = (t: string) => [...t.matchAll(EMAIL)].map((m) => m[0].toLowerCase()), mails = (t: string) => every(t).filter(ours);
+  // "Contact your local business lender" over a list of names.
+  roster ||= !!team && bits.some((t) => t.length < 70 && /\b(?:contact|meet|your|our)\b.*\b(?:lenders?|loan officers?|bankers?|relationship managers?)\b/i.test(t));
   let who: Person | undefined, left = 0;
   bits.forEach((t, i) => {
     // "Jane Doe, VP", "Jane Doe- VP", "Jane Doe Vice President".
     const ways = [t.match(/^(.{4,44}?)(?:\s?, |\s?[-–|] )(.{2,90}?)(?=$|\s*(?:\(?\d{3}\)?[\s.-]|\S+@|nmls))/i), t.match(/^(.{4,44}?) ((?:chief|senior|executive|assistant|first|regional|vice|president|[aes]?vp|c[efolit]o|director|founder|commercial|business|loan|lending|credit) ?.{0,80}?)(?=$|\s*(?:\(?\d{3}\)?[\s.-]|\S+@|nmls))/i)], m = ways.find((x) => x && isName(x[1]!) && isTitle(x[2]!));
     // A title is often broken over lines: "VP/Commercial", then "Loan Officer".
     const under = () => { const l: string[] = []; for (let k = i + 1; k < bits.length && l.length < 3; k++) { const b = bits[k]!; if (b.length > 80 || isName(b) || /\d{3}|@/.test(b) || !(isTitle(b) || HALF.test(b))) break; l.push(b); } const s = l.join(l[0] && /[/&,-]$/.test(l[0]) ? " " : ", "); return isTitle(s) || l.some(isTitle) ? s.replace(/^((?:[aes]?vp|(?:\w+ )?vice president)\/\w+), (loan|lending|banking)/i, "$1 $2") : ""; };
-    const got = m ? { name: m[1]!, title: m[2]! }
+    const got = m ? { name: m[1]!, title: m[2]!.replace(/^[A-Z]\w+: /, "") }
       : isName(t) ? (under() ? { name: t, title: under() }
-        : team && /\p{Ll}/u.test(t) && (licensed.has(i) || (roster && [1, 2, 3, 4, 5].some((k) => bits[i + k] && !bits.slice(i + 1, i + k + 1).some(isName) && (phonesIn(bits[i + k]!).length || mails(bits[i + k]!).length)))) ? { name: t, title: team } : undefined) : undefined;
+        : team && /\p{Ll}/u.test(t) && (licensed.has(i) || (roster && [1, 2, 3, 4, 5].some((k) => bits[i + k] && !bits.slice(i + 1, i + k + 1).some(isName) && mails(bits[i + k]!).some((e) => theirs(t, e))))) ? { name: t, title: team } : undefined) : undefined;
     // "Dana Fields, Chief Lending Officer, said": their own news, for the top job only.
     if (!got && t.length > 60 && !/\b(?:former|retire[ds]?|retiring|retirement|late|passed away|succeeds?)\b/i.test(t)) for (const x of t.matchAll(PROSE)) if (isName(x[1]!) && !people.some((p) => p.name === x[1])) people.push({ name: x[1]!, title: x[2]!.trim() });
+    // "The board has named Tina Call President & CEO", "Paul Pick's Transition to Chief Lending Officer".
+    if (!got) for (const re of MOVED) { const x = t.match(re); if (x && isName(x[1]!) && !people.some((p) => p.name === x[1])) people.push({ name: x[1]!, title: x[2]!.trim() }); }
+    if (got) got.title = got.title.replace(/^[A-Z]\w+: /, "").replace(/\s*\b(?:learn|read|view|see) (?:more|bio|profile)\b.*$/i, "");
     if (got) { who = people.find((p) => p.name === got.name); if (!who) people.push(who = got); left = 9; }
     // Another name without a title, or a new heading far below: what follows isn't theirs.
-    else if (isName(t) || --left <= 0) who = undefined;
+    else if (isName(t) || /^(?:call|e-?mail|contact|phone|reach|visit|write|find)(?:\s+(?:to )?(?:us|our)\b|$)/i.test(t) || --left <= 0) who = undefined;
     const ph = phonesIn(t), em = mails(t);
     if (who) {
       const good = ph.find((p) => !/\bfax\b[^\d]*$/i.test(t.slice(0, p.at)) && !(/\bfax\b/i.test(bits[i - 1] ?? "") && !phonesIn(bits[i - 1]!).length));
       if (good && !who.phone) who.phone = good.phone;
-      if (em[0] && !who.email) who.email = em[0];
+      const mine = who, hers = every(t).find((e) => theirs(mine.name, e)); if (hers && !who.email) who.email = hers;
       return;
     }
     let from = 0;
@@ -80,7 +92,10 @@ export function readContacts(html: string, domain: string, team?: string, roster
       let label = t.slice(from, p.at).replace(/[^\p{L}\d&/ '’-]+/gu, " ").replace(/\b(?:call|phone|at|tel|us|please|or)\b:?/gi, " ").replace(/\s+/g, " ").trim();
       from = p.end;
       for (let k = i - 1; label.length < 3 && k >= 0 && k >= i - 3; k--) { const b = bits[k]!; if (phonesIn(b).length) break; if (/\bfax\b/i.test(b)) { label = "fax"; break; } if (!GENERIC.test(b) && !/\d{3}/.test(b)) label = b; }
-      if (JUNK.test(label) || /\b(?:direct|cell|mobile)$/i.test(t.slice(0, p.at).replace(/\W+$/, ""))) junk.push(p.phone); else lines.push({ label: label.slice(-90), phone: p.phone });
+      // "Contact our Commercial Lending Department", then an office and its number. Or "Lost or stolen card?", then a number.
+      const above = bits[i - 1] ?? "";
+      if (above.length < 120 && /\b(?:contact|call)\b.*\b(?:department|team|division)\b/i.test(above)) label = `${above} ${label}`;
+      if ((above.length < 60 && /\b(?:lost|stolen)\b.*\?$/i.test(above)) || JUNK.test(label) || /\b(?:direct|cell|mobile)$/i.test(t.slice(0, p.at).replace(/\W+$/, ""))) junk.push(p.phone); else lines.push({ label: label.slice(-90), phone: p.phone });
     }
     for (const e of em) lines.push({ label: `${(bits[i - 1] ?? "").slice(-60)} ${t.slice(0, 60)} ${e.split("@")[0]!.replace(/[._-]+/g, " ")}`, email: e });
   });
@@ -93,12 +108,12 @@ export function jobFit(title: string, buyer: string): number {
   title = title.replace(/[\s,/&]+$/, "");
   const t = title.toLowerCase().replace(/&/g, "and"), b = buyer.toLowerCase().replace(/&/g, "and").trim(), d = deskOf(buyer), rank = SENIOR.find(([re]) => re.test(title))?.[1] ?? 0;
   if (b && t.includes(b)) return 110;
-  if (d && new RegExp(`\\bchief [\\w& ]*?${d.desk.source}`, "i").test(title) && !d.not?.test(title)) return 92 + (d.best?.test(title) ? 6 : 0);
+  if (d && new RegExp(`\\bchief [\\w& ]*?${d.desk.source}`, "i").test(title) && !d.not?.test(title)) return (/\bchief credit\b/i.test(title) && !d.best?.test(title) ? 84 : 92) + (d.best?.test(title) ? 6 : 0); // whoever runs the lending comes before whoever approves it
   if (/\b(?:assistant|asst|associate|trainee|intern)\b(?! vice)/i.test(title) && !/vice president/i.test(title)) return d?.desk.test(title) && !d.not?.test(title) ? 45 : 0;
-  if (d?.desk.test(title)) return d.not?.test(title) && !d.best?.test(title) ? 0 : 50 + rank + (d.best?.test(title) ? 8 : 0);
+  if (d?.desk.test(title)) return d.not?.test(title) && !d.best?.test(title) ? 0 : 50 + rank + (d.best?.test(title) ? (/\bag(?:ri\w*)?\b/i.test(title) && !/commercial|business|sba/i.test(title) ? 2 : 8) : 0);
   // At a small company the person in charge is a fair one to ask for; a senior stranger in another department isn't.
   if (/^(?:(?:founder|owner|president|chief executive officer|ceo|chair(?:man|woman|person)?(?: of the board)?|director|co-?founder|and)[\s,&/]*)+$/i.test(title.replace(/&amp;/g, "&")) === false) return 0; // "CEO, Another Company" is a board member
-  return /\bchief executive|\bceo\b|\bowner\b|\bfounder\b|(?<!vice[ -])\bpresident\b/i.test(title) && !/\b(?:market|regional|city|area|division|county)\b/i.test(title) ? 20 : 0;
+  return /\bchief executive|\bceo\b|\bowner\b|\bfounder\b|(?<!vice[ -])\bpresident\b/i.test(title) && !/\b(?:market|regional|city|area|division|county)\b/i.test(title) ? (/\b(?:founder|owner|ceo|president|chief executive)\b/i.test(buyer) ? 95 : 20) : 0;
 }
 
 /** When nobody in the department is named: someone senior who can pass you on. Lower is weaker. */
@@ -119,6 +134,8 @@ export function reachFor(pages: Page[], domain: string, buyer: string, main?: st
   const read = use.map((p) => readContacts(p.html, domain, p.path && d?.best && d.best.test(p.path.replace(/[-_/]+/g, " ")) ? "Commercial lending team" : p.path && d && deskLink(buyer, "", p.path) ? `${d.label} team` : undefined, /\b(?:officers?|lenders?|bankers?|team|staff)\b/i.test(p.path.replace(/[-_/]+/g, " ")))), all = new Map<string, Person>();
   // From another department's page only the head of yours counts: a chief lending officer is often listed with the mortgage team.
   read.forEach((r, i) => { if (otherDesk(buyer, use[i]!.path)) { r.people = r.people.filter((p) => jobFit(p.title, buyer) > 90); r.lines = []; } });
+  // Numbers and addresses in the news are often a reporter's contact, or another company's.
+  read.forEach((r, i) => { if (/\b(?:news\w*|press|blog|articles?|posts?)\b/i.test(use[i]!.path.replace(/[-_/]+/g, " "))) r.lines = []; });
   const lines = read.flatMap((r) => r.lines), tally = (l: string[]) => l.reduce((m, p) => m.set(p, (m.get(p) ?? 0) + 1), new Map<string, number>());
   const said = tally(lines.flatMap((l) => l.phone ?? [])), bad = tally(read.flatMap((r) => r.junk)), junk = { has: (p: string) => (bad.get(p) ?? 0) > (said.get(p) ?? 0) };
   for (const p of read.flatMap((r) => r.people)) { const had = all.get(p.name); all.set(p.name, had ? { ...(jobFit(p.title, buyer) > jobFit(had.title, buyer) ? p : had), phone: had.phone ?? p.phone, email: had.email ?? p.email } : { ...p }); }
@@ -135,8 +152,8 @@ export function reachFor(pages: Page[], domain: string, buyer: string, main?: st
   const direct = contact?.phone && seen.get(contact.phone)! < 3 ? contact.phone : undefined, dl = desk("phone"), de = lines.find((l) => l.email && !!d?.desk.test(l.email.split("@")[0]!) && !d.not?.test(l.email.split("@")[0]!)) ?? desk("email");
   // The number printed most is the main one. Never a lost-card or phone-banking line, never one person's desk.
   const often = new Map<string, number>();
-  read.forEach((r, i) => { for (const p of new Set(r.lines.flatMap((l) => l.phone ?? []))) if (!junk.has(p) && !(seen.has(p) && (said.get(p) ?? 0) < 3)) often.set(p, (often.get(p) ?? 0) + (use[i]!.path ? 2 : 3) + (r.lines.some((l) => l.phone === p && /\b(?:main|customer|general|call|corporate|contact)\b/i.test(l.label)) ? 1 : 0)); });
-  const front = [...often].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (main && !junk.has(main) && !seen.has(main) ? main : undefined) ?? [...seen].find(([, n]) => n > 2)?.[0], info = lines.find((l) => /^(?:info|inquir\w*|contact|contactus|hello|customerservice|customer\.service|service|mail)@/i.test(l.email ?? ""))?.email;
+  read.forEach((r, i) => { for (const p of new Set(r.lines.flatMap((l) => l.phone ?? []))) if (!junk.has(p) && !(seen.has(p) && (said.get(p) ?? 0) < 3)) often.set(p, (often.get(p) ?? 0) + (!use[i]!.path ? 3 : /contact/i.test(use[i]!.path) ? 4 : 2) + (r.lines.some((l) => l.phone === p && /\b(?:main|customer|general|call|corporate|contact|administrative|headquarters)\b/i.test(l.label)) ? 1 : 0) + (/^\(8(?:00|33|44|55|66|77|88)\)/.test(p) ? 1 : 0)); });
+  const front = [...often].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (main && !junk.has(main) && !seen.has(main) ? main : undefined) ?? [...seen].find(([, n]) => n > 2)?.[0], info = lines.find((l) => /^(?:info|information|inquir\w*|contact|contactus|hello|customerservice|customer\.service|service|mail|mybank|bank)@/i.test(l.email ?? ""))?.email;
   const phone = direct ? [direct, contact!.name] : dl && dl.phone !== front ? [dl.phone!, `${d!.label} team`] : front ? [front, "Main line"] : [], email = contact?.email ? [contact.email, contact.name] : de ? [de.email!, `${d!.label} team`] : info ? [info, "Shared inbox"] : [];
   const likely = contact && !contact.email ? likelyEmail(contact.name, [...all.values()]) : undefined;
   return { ...(contact ? { contact } : {}), ...(likely ? { likely } : {}), ...(stand_in ? { stand_in } : {}), ...(phone[0] ? { phone: phone[0], phone_for: phone[1] } : {}), ...(email[0] ? { email: email[0], email_for: email[1] } : {}) };

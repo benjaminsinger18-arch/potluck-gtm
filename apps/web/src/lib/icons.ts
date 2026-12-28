@@ -55,18 +55,29 @@ async function next() {
   finally { if (mine === gen) { running--; void next(); } }
 }
 
+function want(d: string) {
+  const mine = gen;
+  void ready().then(() => {
+    const have = all[d];
+    if (mine !== gen || asked.has(d) || (have && (have.i || Date.now() - have.at < WEEK))) return;
+    asked.add(d); queue.push(d); void next();
+  });
+}
+
+/** Icons for a whole list, best first. Only the first ones are looked up, so a long list doesn't ask for thousands. */
+export function useIcons(list: { domain?: string }[], on: boolean, max = 200): (domain?: string) => string | null {
+  const now = useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => all);
+  useEffect(() => { if (on) for (const x of list.slice(0, max)) { const d = rootDomain(x.domain); if (d) want(d); } }, [list, on, max]);
+  return (domain) => (on && domain ? now[rootDomain(domain) ?? ""]?.i ?? null : null);
+}
+
 /** The icon for a website, or null. Looks it up when icons are on. */
 export function useIcon(domain: string | undefined, on: boolean): string | null {
   const d = on ? rootDomain(domain) : "";
   const icon = useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => (d ? all[d]?.i ?? null : null));
   useEffect(() => {
     if (!d) return;
-    const mine = gen;
-    void ready().then(() => {
-      const have = all[d];
-      if (mine !== gen || asked.has(d) || (have && (have.i || Date.now() - have.at < WEEK))) return;
-      asked.add(d); queue.push(d); void next();
-    });
+    want(d);
   }, [d]);
   return icon;
 }

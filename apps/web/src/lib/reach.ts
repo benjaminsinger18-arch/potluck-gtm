@@ -23,7 +23,7 @@ export function linkedinWay(a: Account, buyer: string): Way {
 export function phoneWay(a: Account, buyer = ""): Way {
   const whose = text(a.fields.phone_for), ask = text(a.fields.contact) || (buyer && `the ${buyer}`);
   const phone = text(a.fields.phone), digits = phone.replace(/(?:ext|x)\.?\s*\d+$/i, "").replace(/[^\d+]/g, "");
-  return digits.length >= 7 ? { href: `tel:${digits}`, text: phone, whose, known: true, ...(whose === "Main line" ? { backup: `Main line.${ask ? ` Ask for ${ask}.` : ""}` } : {}) }
+  return digits.length >= 7 ? { href: `tel:${digits}`, text: phone, whose, known: true, ...(whose === "Main line" ? { backup: `Main line.${ask ? ` Ask for ${ask}.` : ""}` } : whose === "Map listing" ? { backup: `From the public map, not their website.${ask ? ` Ask for ${ask}.` : ""}` } : {}) }
     : { href: google([short(a.name), text(a.fields.city), text(a.fields.state), "phone number"].filter(Boolean).join(" ")), text: "Find the number", known: false, backup: "No number on file, so this searches for one." };
 }
 

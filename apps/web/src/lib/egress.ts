@@ -17,6 +17,12 @@ let installed = false;
 export function setAllowedHosts(hosts: string[]) { allowed = new Set(hosts.map((h) => h.toLowerCase())); }
 /** Lets one more host through until the list is next set, so a key can be tested before it is saved. */
 export function allowHost(h: string) { allowed.add(h.toLowerCase()); }
+/** Lets hosts through only while fn runs: for a button that says what it sends, when its source is off. */
+export async function allowDuring<T>(hosts: string[], fn: () => Promise<T>): Promise<T> {
+  const list = allowed, added = hosts.map((h) => h.toLowerCase()).filter((h) => !list.has(h));
+  added.forEach((h) => list.add(h));
+  try { return await fn(); } finally { added.forEach((h) => list.delete(h)); }
+}
 export function onEgress(l: Listener) { listeners.add(l); l([...events]); return () => { listeners.delete(l); }; }
 export function clearEgress() { events.length = 0; emit(); }
 function emit() { for (const l of listeners) l([...events]); }

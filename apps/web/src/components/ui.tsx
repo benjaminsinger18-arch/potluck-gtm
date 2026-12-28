@@ -236,7 +236,7 @@ export function useFocusTrap(open: boolean, box: RefObject<HTMLElement | null>, 
   }, [open, box]);
 }
 
-export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean }) {
+export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean | "full" }) {
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useFocusTrap(open, box, onClose);
@@ -249,7 +249,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
           <motion.div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
             initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: 0.12 }}
-            className={cn("pop relative max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl p-6 shadow-2xl outline-none sm:rounded-3xl", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
+            className={cn("pop relative max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl p-6 shadow-2xl outline-none sm:rounded-3xl", wide === "full" ? "sm:max-w-5xl" : wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
             <div className="mb-4 flex items-center justify-between gap-4">
               <h2 id={titleId} className="font-display text-xl font-bold">{title}</h2>
               <IconButton label="Close" onClick={onClose}><X size={18} /></IconButton>

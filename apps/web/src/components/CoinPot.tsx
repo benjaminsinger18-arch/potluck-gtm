@@ -8,15 +8,15 @@ import { cn } from "@/lib/utils";
  * until then, and where there is no hardware WebGL, `fallback` shows instead.
  * Mouse only: everything it opens must also be reachable from a normal control on the screen.
  */
-export function CoinPot({ coins, label, onPick, rainbow, quiet, fallback, className }: {
-  coins: PotCoin[]; label?: (id: string) => ReactNode; onPick?: (id: string) => void; rainbow?: boolean; /** Already full: no coins falling in. */ quiet?: boolean; fallback: ReactNode; className?: string;
+export function CoinPot({ coins, label, onPick, rainbow, quiet, close, logos, onOpen, fallback, className }: {
+  coins: PotCoin[]; label?: (id: string) => ReactNode; onPick?: (id: string) => void; rainbow?: boolean; /** Already full: no coins falling in. */ quiet?: boolean; /** Nearer, to read the coins. */ close?: boolean; /** A company's logo, for coins that have a name. Its letters are struck when there is none. */ logos?: (id: string) => string | null; /** A click beside the coins. */ onOpen?: () => void; fallback: ReactNode; className?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null), pot = useRef<PotHandle | null>(null);
   const [state, setState] = useState<"wait" | "on" | "off">("wait");
   const [tip, setTip] = useState<{ id: string; x: number; y: number } | null>(null);
   const still = !!useReducedMotion() || !!quiet;
   // Same coins, same pot: don't drop them all again because the list was rebuilt.
-  const sig = useMemo(() => coins.map((c) => c.id + c.metal).join("|"), [coins]);
+  const sig = useMemo(() => coins.map((c) => c.id + c.metal + (c.grade ?? "")).join("|"), [coins]);
   const latest = useRef(coins); latest.current = coins;
 
   useEffect(() => {
@@ -24,12 +24,17 @@ export function CoinPot({ coins, label, onPick, rainbow, quiet, fallback, classN
     setTip(null);
     import("./CoinPotScene").then(({ mountPot }) => {
       const el = canvas.current; if (gone || !el) return;
-      pot.current = mountPot(el, latest.current, { still, rainbow });
+      pot.current = mountPot(el, latest.current, { still, rainbow, close });
       ro = new ResizeObserver(() => pot.current?.resize()); ro.observe(el);
-      setState("on");
+      setState("on"); paint.current();
     }).catch(() => { if (!gone) setState("off"); });
     return () => { gone = true; ro?.disconnect(); pot.current?.dispose(); pot.current = null; };
-  }, [sig, still, rainbow]);
+  }, [sig, still, rainbow, close]);
+
+  // Logos arrive one by one; each is struck on its coin when it does.
+  const paint = useRef(() => {});
+  paint.current = () => { if (logos) for (const c of latest.current) pot.current?.strike(c.id, logos(c.id)); };
+  useEffect(() => { paint.current(); });
 
   const move = (e: { clientX: number; clientY: number }) => {
     const id = pot.current?.hover(e.clientX, e.clientY) ?? null;
@@ -41,8 +46,8 @@ export function CoinPot({ coins, label, onPick, rainbow, quiet, fallback, classN
     <div className={cn("relative", className)} aria-hidden>
       <div className="pointer-events-none absolute -inset-y-6 inset-x-0 bg-[radial-gradient(closest-side,rgb(226_166_60/0.13),transparent)]" />
       {state !== "on" && <div className={cn("absolute inset-0 grid place-items-center transition-opacity", state === "wait" && "opacity-0")}>{fallback}</div>}
-      {state !== "off" && <canvas key={sig} ref={canvas} className={cn("absolute inset-0 h-full w-full", tip && onPick && "cursor-pointer")}
-        onPointerMove={move} onPointerLeave={() => { pot.current?.leave(); setTip(null); }} onClick={() => tip && onPick?.(tip.id)} />}
+      {state !== "off" && <canvas key={sig} ref={canvas} className={cn("absolute inset-0 h-full w-full", ((tip && onPick) || onOpen) && "cursor-pointer")}
+        onPointerMove={move} onPointerLeave={() => { pot.current?.leave(); setTip(null); }} onClick={() => (tip && onPick ? onPick(tip.id) : onOpen?.())} />}
       {tip && label && <div className="pop pointer-events-none absolute z-10 w-max max-w-56 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-lg px-3 py-2 text-left text-sm" style={{ left: tip.x, top: tip.y }}>{label(tip.id)}</div>}
     </div>
   );

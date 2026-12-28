@@ -14,7 +14,7 @@ export function pageWorth(path: string, text: string, buyer: string): number {
   const t = `${words(path)} ${text}`, staff = STAFF.test(t);
   if (SKIP.test(words(path)) && !(staff && /\b(?:our ?team|leadership|staff|officers?|directors?)\b/i.test(words(path)))) return 0;
   const depth = path.split("/").length, desk = deskLink(buyer, text, path), other = otherDesk(buyer, path);
-  const n = (staff ? 10 : 0) + (desk ? 7 : 0) + (/\bcontact/i.test(t) ? 7 : 0) + (/\babout|\bhistory\b|\bwho we\b/i.test(t) ? 5 : 0) + (/\b(?:locations?|branch(?:es)?|offices?)\b/i.test(t) ? 4 : 0) + (NEWS.test(t) ? 6 : 0) + (/\b(?:investor|governance|news ?room|press)\b/i.test(t) ? 2 : 0);
+  const n = (staff ? 10 : 0) + (desk ? 7 : 0) + (/\bcontact/i.test(t) ? 7 : 0) + (/\bleadership spotlight|\bjoins\b/i.test(t) ? 3 : 0) + (/\babout|\bhistory\b|\bwho we\b/i.test(t) ? 5 : 0) + (/\b(?:locations?|branch(?:es)?|offices?)\b/i.test(t) ? 4 : 0) + (NEWS.test(t) ? 6 : 0) + (/\b(?:investor|governance|news ?room|press)\b/i.test(t) ? 2 : 0);
   return n ? Math.max(1, n - (other ? 5 : 0) - Math.max(0, depth - 3)) : 0;
 }
 

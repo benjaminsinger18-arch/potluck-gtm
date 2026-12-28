@@ -113,7 +113,7 @@ The first screen asks you to set a password. It creates an encrypted vault in th
 - **Saving:** every change is encrypted and saved within a moment, and again when you close or hide the tab. There is no save button.
 
 What leaves your device:
-- **Nothing,** until you turn on a data source or pick a cloud AI provider. Setup turns on the sources that fit your field. They send only when you press **Find info** or **Find**.
+- **Nothing,** until you turn on a data source or pick a cloud AI provider. Setup turns on the sources that fit your field. They send only when you press **Find info** or **Find**, or open a company while **Their website** is on (it reads that company's own site).
 - Every outbound request is listed in the **activity log** (the "lookups" counter in the menu, also under Settings → Privacy). Requests to hosts you haven't turned on are blocked, and shown as blocked.
 
 ## Setup wizard and packs
@@ -304,6 +304,7 @@ The table says exactly what each source sends, and to whom. Results are cached, 
 | Source | What you get | What it sends, and where | Runs in |
 |:---|:---|:---|:---|
 | Their website | The person who holds the job you sell to, with the number and address printed for them, what they do, LinkedIn page, careers page, news, shared inboxes, and the people named on their team page, unless its `robots.txt` says no | The company's web address, to Potluck's server, which reads the pages and keeps nothing. With `npx potluck-gtm serve`, your computer reads them instead | Browser, or helper app |
+| Map listing | A phone number, as a backup when their own website gives none | The company's name and town, to nominatim.openstreetmap.org | Browser |
 | US bank facts (FDIC) | Assets, deposits, profit, late loans, business loans, staff, growth, branches opened and closed, and banks they bought, for US banks | Up to four words of the name, to api.fdic.gov. Only for companies that look like banks | Browser |
 | Open jobs | Open jobs from public job boards | A guessed company slug (like `acme`), to the public Greenhouse, Lever and Ashby APIs | Browser |
 | Tools they use | Email provider and SaaS tools, from public DNS records | The company domain, to Cloudflare's public DNS-over-HTTPS resolver | Browser |
@@ -455,7 +456,9 @@ The **Act now** tab lists new triggers on group A and B accounts that don't have
 
 ![Drafts](img/drafts-letter.png)
 
-**Who to reach** sits on top of every company and every draft: a name and job title, a phone number, an email address and LinkedIn. Press **Find the ... on their website** and Potluck reads the company's own pages for whoever holds the job you sell to (the first buyer in your playbook). The number is theirs when the site prints one, else the department's line, else the main line, and it says which. Fax, lost-card and phone banking lines are never used.
+**Open the pot** on the Dashboard shows every company as a coin with its logo (or its letters until logos are on). Gold is group A, silver is B, copper is C, and each metal has three grades by score: 24, 18 and 14 karat gold, fine, sterling and coin silver, bright copper, bronze and rough copper. Press a coin to open its company.
+
+**Who to reach** sits on top of every company and every draft: a name and job title, a phone number, an email address and LinkedIn. Press **Find the ... on their website** and Potluck reads the company's own pages for whoever holds the job you sell to (the first buyer in your playbook). The number is theirs when the site prints one, else the department's line, else the main line, and it says which. Fax, lost-card and phone banking lines are never used. When the site gives no number, a second button asks OpenStreetMap; it sends the company's name and town, and the number is marked as a backup from the public map.
 
 When the best answer isn't there, Potluck uses the next best one and marks it **Backup**: a senior person who can point you on, the main line, a shared inbox, their contact form, or a search. A **likely address** is worked out only when at least two colleagues' printed addresses follow one pattern, and it is marked as not confirmed. LinkedIn opens a people search for that person at that company; Potluck doesn't read LinkedIn.
 

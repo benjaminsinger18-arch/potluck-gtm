@@ -48,7 +48,7 @@ Plus packs for 13 industries you might sell to. More in the [guide's About secti
 
 ## Privacy
 - No account, no tracking, no database. Everything is stored in your browser, encrypted with AES-GCM-256 (PBKDF2, 600k iterations).
-- Nothing leaves the device until you turn on a data source or an AI provider. Setup turns on the sources that fit your field; they send only when you press Find info or Find. An egress monitor lists every request; anything not allowed is blocked.
+- Nothing leaves the device until you turn on a data source or an AI provider. Setup turns on the sources that fit your field; they send only when you press Find info or Find, or open a company while "Their website" is on. An egress monitor lists every request; anything not allowed is blocked.
 - PII shield swaps emails and phone numbers for tokens before text reaches a cloud AI, and names too in drafts.
 - Found a security problem? See [SECURITY.md](SECURITY.md).
 

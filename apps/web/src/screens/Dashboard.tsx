@@ -1,6 +1,6 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Maximize2 } from "lucide-react";
 import { groupOf, isProspect, addDays, outbox, touches, sortByGroup, type ScoredAccount } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
@@ -8,6 +8,10 @@ import { cn, sayDay, today } from "@/lib/utils";
 import { SETTINGS_SECTION, openAccounts, openOnCompanies as openOn } from "@/lib/openOn";
 import { Breakdown } from "@/components/Breakdown";
 import { CoinPot } from "@/components/CoinPot";
+import { PotDialog } from "@/components/PotDialog";
+import { GRADE_NAME, coinsOf } from "@/lib/coins";
+import { useIcons } from "@/lib/icons";
+import { CAN_APOLLO } from "@/lib/meta";
 import { sayChange } from "@/components/Fields";
 import { CompanyTable } from "@/components/CompanyTable";
 import { openSent, startDraft } from "@/lib/draft";
@@ -77,7 +81,8 @@ export function Dashboard() {
 
   const byId = useMemo(() => new Map(showing.map((s) => [s.account.id, s])), [everyone]); // eslint-disable-line react-hooks/exhaustive-deps
   // Best first, so the best coins land on top. Customers, excluded and the rest aren't up for grabs: no coin.
-  const coins = useMemo(() => sortByGroup(showing.filter((s) => ["A", "B", "C"].includes(groupOf(s)))).map((s) => ({ id: s.account.id, metal: ({ A: "gold", B: "silver" } as const)[groupOf(s) as "A" | "B"] ?? ("copper" as const) })), [everyone]); // eslint-disable-line react-hooks/exhaustive-deps
+  const coins = useMemo(() => coinsOf(showing), [everyone]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [potOpen, setPotOpen] = useState(false), logos = CAN_APOLLO && !!ws.icons && !demo, iconOf = useIcons(coins, logos), coinOf = useMemo(() => new Map(coins.map((c) => [c.id, c])), [coins]);
   const inPot = (counts.get("A") ?? 0) + (counts.get("B") ?? 0), touched = touches(ws.drafts);
   // Who is still left: the ones you already wrote to or called don't need a first call.
   const left = showing.filter((s) => ["A", "B"].includes(groupOf(s)) && !touched.has(s.account.id)).length;
@@ -108,8 +113,12 @@ export function Dashboard() {
               </ul>
             ) : <p className="mt-4 max-w-xs text-mute">Every company you add becomes a coin. The best ones land on top.</p>}
           </div>
-          <CoinPot rainbow quiet className="-mt-10 hidden h-48 sm:block" coins={coins} fallback={<PotOfGold coins={coins.length} className="h-40 w-auto" />} onPick={(id) => openAccounts("all", id, list)}
-            label={(id) => { const s = byId.get(id); return s && <span className="flex items-center gap-2.5"><TierBadge static tier={groupOf(s)} /><span className="min-w-0"><span className="line-clamp-2 font-semibold">{s.account.name}</span><span className="text-mute">Score {s.fit}</span></span></span>; }} />
+          <div className={cn("relative -mt-10", !coins.length && "max-sm:hidden", coins.length > 0 && "max-sm:mt-0")}>
+          <CoinPot rainbow quiet logos={(id) => iconOf(coinOf.get(id)?.domain)} onOpen={coins.length ? () => setPotOpen(true) : undefined} className="hidden h-48 sm:block" coins={coins} fallback={<PotOfGold coins={coins.length} className="h-40 w-auto" />} onPick={(id) => openAccounts("all", id, list)}
+            label={(id) => { const s = byId.get(id); return s && <span className="flex items-center gap-2.5"><TierBadge static tier={groupOf(s)} /><span className="min-w-0"><span className="line-clamp-2 font-semibold">{coinOf.get(id)?.name}</span><span className="text-mute">{coinOf.has(id) && `${GRADE_NAME[coinOf.get(id)!.metal][coinOf.get(id)!.grade]}, `}score {s.fit}</span></span></span>; }} />
+            {coins.length > 0 && <button type="button" onClick={() => setPotOpen(true)} className="tap mb-3 inline-flex items-center gap-1.5 rounded-lg border border-line bg-ink-2 px-2.5 py-1.5 text-xs font-semibold hover:bg-ink-3 sm:absolute sm:right-0 sm:bottom-2 sm:mb-0"><Maximize2 size={13} aria-hidden /> Open the pot</button>}
+          </div>
+          <PotDialog open={potOpen} onClose={() => setPotOpen(false)} coins={coins} icons={logos} onIcons={CAN_APOLLO && !demo ? () => update((w) => ({ ...w, icons: true })) : undefined} onPick={(id) => { setPotOpen(false); openAccounts("all", id, list); }} />
         </div>
         <div className="grid grid-cols-3 border-t border-line md:grid-cols-6">
           {stats.map((s) => (
