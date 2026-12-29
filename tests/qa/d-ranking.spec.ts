@@ -332,9 +332,12 @@ test("Similar: each match says what it shares, customers kept out of matches", a
   const g = guard(page, new URL(baseURL!).origin);
   await runSimilar(page);
   await page.screenshot({ path: OUT + "similar-results.png", fullPage: true });
-  const names = await page.locator("ol li div.line-clamp-2.font-semibold").allInnerTexts();
+  const names = await page.locator("ol li button.line-clamp-2.font-semibold").allInnerTexts();
   expect(names.length).toBeGreaterThan(0);
   expect(names).not.toContain("Acme Widgets");
+  const pct = (await page.locator("ol li").getByText(/^\d+% alike$/).allInnerTexts()).map((x) => parseInt(x));
+  expect(pct.length).toBe(names.length);
+  expect(pct).toEqual([...pct].sort((a, b) => b - a));
   const shared = await page.locator("ol li span.tabular-nums.text-rind").allInnerTexts();
   expect(shared.length).toBe(names.length);
   for (const x of shared) expect(x).toMatch(/^\d+ shared$/);

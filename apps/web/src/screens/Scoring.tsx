@@ -6,7 +6,7 @@ import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { session } from "@/lib/session";
 import { download, today, cn } from "@/lib/utils";
-import { sayRule } from "@/components/Fields";
+import { nameOf, sayRule } from "@/components/Fields";
 import { Card, Chip, Empty, Input, Modal, SectionTitle, Select, Switch, Textarea, TierBadge } from "@/components/ui";
 import { LookUp } from "@/components/LookUp";
 import { AiRules } from "@/components/AiRules";
@@ -15,7 +15,7 @@ import { toast } from "@/components/watermelon/toast";
 
 const OPS: { op: Op; label: string; needs: "none" | "one" | "list" | "range" }[] = [
   { op: "eq", label: "is", needs: "one" }, { op: "neq", label: "is not", needs: "one" }, { op: "in", label: "is one of", needs: "list" },
-  { op: "gte", label: "≥", needs: "one" }, { op: "lte", label: "≤", needs: "one" }, { op: "between", label: "between", needs: "range" },
+  { op: "gte", label: "at least", needs: "one" }, { op: "lte", label: "at most", needs: "one" }, { op: "between", label: "between", needs: "range" },
   { op: "contains", label: "contains", needs: "one" }, { op: "exists", label: "is present", needs: "none" }, { op: "missing", label: "is missing", needs: "none" },
   { op: "truthy", label: "is yes", needs: "none" }, { op: "listHas", label: "list includes", needs: "list" }, { op: "listCount", label: "list has at least", needs: "one" },
 ];
@@ -125,10 +125,8 @@ export function Scoring() {
           <ShimmerButton size="sm" variant="ghost" title="Back to the usual rules for your field" onClick={() => { replace(structuredClone(getPack(ws.packId).scoring), draft); toast("Back to the usual rules for your field", "info"); }}><RotateCcw size={14} /> Reset</ShimmerButton>
         </div>} />
 
-      <AiRules config={draft} onRules={(c) => replace(c, draft)} />
-
       {/* Live tier counts. The small number is the change since you opened this screen. */}
-      <div className="top-3 z-20 mb-4 sm:sticky grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="top-0 z-20 -mx-2 mb-2 grid grid-cols-2 gap-2 bg-ink px-2 py-2 sm:sticky sm:grid-cols-4">
         {(["A", "B", "C", "other"] as const).map((t) => {
           const n = tally(preview, t), d = n - tally(baseline, t);
           return (
@@ -170,7 +168,7 @@ export function Scoring() {
           ))}
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {(["A", "B"] as const).map((t) => (
+          {(["B", "A"] as const).map((t) => (
             <label key={t} className="block">
               <span className="mb-1 flex items-center justify-between text-sm">
                 <span className="flex items-center gap-2"><TierBadge tier={t} /> cutoff</span>
@@ -182,6 +180,8 @@ export function Scoring() {
           ))}
         </div>
       </Card>
+
+      <AiRules config={draft} onRules={(c) => replace(c, draft)} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-2.5">
@@ -219,7 +219,7 @@ export function Scoring() {
                       <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                         <div className="grid gap-2 pt-2 sm:grid-cols-[1fr_1fr_1.4fr]">
                           <Select value={r.field} onChange={(e) => setRule(r.id, { field: e.target.value })} className="py-1.5 text-xs" aria-label={`Field ${ri + 1}`}>
-                            {[...new Set([r.field, ...fields])].map((f) => <option key={f} value={f}>{f}{fieldsFound(f) ? "" : " (no data)"}</option>)}
+                            {[...new Set([r.field, ...fields])].map((f) => <option key={f} value={f}>{nameOf(f)}{fieldsFound(f) ? "" : " (no data)"}</option>)}
                           </Select>
                           <Select value={r.op} onChange={(e) => setRule(r.id, { op: e.target.value as Op, value: parseValue(e.target.value as Op, carryValue(r, e.target.value as Op)) })} className="py-1.5 text-xs" aria-label={`Test ${ri + 1}`}>
                             {OPS.map((o) => <option key={o.op} value={o.op}>{o.label}</option>)}

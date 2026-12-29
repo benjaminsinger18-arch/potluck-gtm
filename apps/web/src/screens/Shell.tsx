@@ -99,7 +99,7 @@ function Nav({ active, onPick }: { active: Route; onPick?: () => void }) {
                   on ? "text-zinc-100" : "text-zinc-400 hover:bg-ink-3 hover:text-zinc-100")}>
                 {on && <motion.span layoutId={id} className="absolute inset-0 -z-10 rounded-lg bg-ink-3 shadow-[inset_3px_0_0_var(--rind)]" transition={{ type: "spring", stiffness: 480, damping: 38 }} aria-hidden />}
                 <Icon size={18} className={cn("shrink-0", on && "text-rind")} />
-                <span className="min-w-0 text-left leading-tight">{h.label}{h.pages.length > 1 && <span className="mt-0.5 block text-xs font-normal text-mute" aria-hidden>{h.pages.slice(1).map((p) => p.label).join(", ")}</span>}</span>
+                <span className="min-w-0 text-left leading-tight">{h.label}{h.pages.length > 1 && <span className="mt-0.5 block text-xs font-normal text-mute" aria-hidden>{h.pages.slice(1).map((p, i) => <span key={p.id}>{i > 0 && ", "}<span className={cn(active === p.id && "font-semibold text-rind")}>{p.label}</span></span>)}</span>}</span>
               </button>
             </li>
           );
@@ -282,7 +282,7 @@ export function Shell() {
             <button type="button" onClick={() => lockNow()} className="tap font-semibold text-rind hover:underline">{demoState.saved ? "Back to yours" : "Start your own"}</button>
           </div>
         )}
-        <main ref={main} tabIndex={-1} className="relative min-w-0 flex-1 !outline-none overflow-x-hidden overflow-y-auto">
+        <main ref={main} tabIndex={-1} className="relative min-w-0 flex-1 !rounded-none !outline-none overflow-x-hidden overflow-y-auto">
           <div className="overflow-x-clip px-4 pt-5 pb-16 md:px-8 md:pt-7">
             {r !== "onboarding" && <div className="tabs-wrap mx-auto max-w-7xl"><PageTabs active={r} /></div>}
             <Broken key={r}><Suspense fallback={null}><div data-screen={r} className="mx-auto max-w-7xl">{SCREENS[r]()}</div></Suspense></Broken>

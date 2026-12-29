@@ -9,7 +9,7 @@ import { bridgeAlive, bridgeToken } from "@/lib/bridge";
 import { canRun, findInfo, minutesFor } from "@/lib/find-info";
 import { CHANNEL_ICON, CHANNEL_SAY, keyOf, startDraft } from "@/lib/draft";
 import { Ways } from "@/components/Ways";
-import { buyerOf } from "@/lib/reach";
+import { buyerOf, emailWay, phoneWay } from "@/lib/reach";
 import { Mine } from "@/components/Mine";
 import { download, sayDay, today, cn } from "@/lib/utils";
 import { SHEET_TYPES, readSheet } from "@/lib/sheet";
@@ -18,7 +18,7 @@ import { clearOpen, readOpen } from "@/lib/openOn";
 import { Card, Chip, Empty, Field, Input, Modal, SectionTitle, Select, Switch, Textarea, HelperCommand } from "@/components/ui";
 import { FieldList, NAMES, fieldsOf, nameOf } from "@/components/Fields";
 import { CompanyTable } from "@/components/CompanyTable";
-import { CompanyPanel, H3 } from "@/components/CompanyPanel";
+import { CompanyPanel, H3, type PanelNav } from "@/components/CompanyPanel";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { LabeledProgress } from "@/components/watermelon/progress";
@@ -219,7 +219,7 @@ function SortBy({ k, label, sort, onSort }: { k: SortKey; label: string; sort: {
   );
 }
 
-function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
+function Detail({ s, nav, onClose }: { s: ScoredAccount; nav?: PanelNav; onClose: () => void }) {
   const { ws, update, note } = useWs();
   const a = s.account;
   const fields = fieldsOf(a);
@@ -247,9 +247,10 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
   };
   const remove = () => {
     if (!confirmDel) { setConfirmDel(true); return; }
+    const gone = ws.drafts.filter((d) => d.accountId === a.id);
     update((w) => ({ ...w, accounts: w.accounts.filter((x) => x.id !== a.id), drafts: w.drafts.filter((d) => d.accountId !== a.id) }));
     note(`Deleted ${a.name}`, "decision");
-    toast(`${a.name} deleted`);
+    toast(`${a.name} deleted`, "ok", () => update((w) => ({ ...w, accounts: w.accounts.some((x) => x.id === a.id) ? w.accounts : [...w.accounts, a], drafts: [...gone.filter((d) => !w.drafts.some((x) => keyOf(x) === keyOf(d))), ...w.drafts] })));
     onClose();
   };
 
@@ -257,10 +258,12 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
     if (excludedBy.length) return;
     update((w) => ({ ...w, excludes: [...w.excludes, { name: a.name, domain: a.domain }] }));
     note(`Excluded ${a.name}`, "decision");
-    toast(`${a.name} excluded`);
+    toast(`${a.name} excluded`, "ok", () => update((w) => ({ ...w, excludes: w.excludes.filter((e) => !(e.name === a.name && e.domain === a.domain)) })));
     onClose();
   };
-  const prospect = isProspect(s);
+  const prospect = isProspect(s), buyer = buyerOf(ws);
+  // Under "Who to reach" already.
+  const shown = [...(a.fields.contact ? ["contact", "contact_title"] : []), ...(phoneWay(a, buyer).text.includes(String(a.fields.phone || "?")) ? ["phone"] : []), ...(emailWay(a, buyer).text.includes(String(a.fields.email || "?")) ? ["email"] : [])];
   const [looking, setLooking] = useState("");
   const look = useRef<AbortController | null>(null);
   useEffect(() => () => look.current?.abort(), []);
@@ -289,12 +292,13 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
   };
 
   return (
-    <CompanyPanel s={s} onClose={onClose}>
+    <CompanyPanel s={s} onClose={onClose} nav={nav} top={<>
         <div className="mb-4"><H3>Who to reach</H3><Ways a={a} /></div>
         <div className="mb-6 grid grid-cols-2 gap-2">
-          {CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; return <ShimmerButton key={c.id} variant="ghost" onClick={() => startDraft(update, ws, s, c.id)}><Icon size={16} /> {CHANNEL_SAY[c.id]}</ShimmerButton>; })}
-          <ShimmerButton onClick={() => void find()} disabled={!a.domain || !!looking}><Radar size={16} className={cn(looking && "animate-spin")} /> {looking || "Find info"}</ShimmerButton>
+          {CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; return <ShimmerButton key={c.id} variant={c.id === "email" ? "melon" : "ghost"} onClick={() => startDraft(update, ws, s, c.id)}><Icon size={16} /> {CHANNEL_SAY[c.id]}</ShimmerButton>; })}
+          <ShimmerButton variant="ghost" onClick={() => void find()} disabled={!a.domain || !!looking}><Radar size={16} className={cn(looking && "animate-spin")} /> {looking || "Find info"}</ShimmerButton>
         </div>
+      </>}>
         {ws.drafts.some((d) => d.accountId === a.id && d.sent) && (
           <div className="mb-5"><H3>So far</H3>
             <ul className="space-y-1 text-sm">{ws.drafts.filter((d) => d.accountId === a.id && d.sent).sort((x, y) => x.sent!.localeCompare(y.sent!)).map((d) => (
@@ -318,7 +322,7 @@ function Detail({ s, onClose }: { s: ScoredAccount; onClose: () => void }) {
           </form>
         ) : fields.length > 0 && <>
           <H3>What we know</H3>
-          <FieldList a={a} />
+          <FieldList a={a} skip={shown} />
         </>}
         {Object.entries(a.lists ?? {}).filter(([, l]) => l.length).map(([k, l]) => (
           <div key={k} className="mb-4">
@@ -363,7 +367,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
   }, []);
 
   const touched = useMemo(() => touches(ws.drafts), [ws.drafts]), reached = mine.some((a) => touched.has(a.id));
-  const [stage, setStage] = useState(""), at = reached ? stage : "";
+  const [stage, setStage] = useState(initial.stage ?? ""), at = reached ? stage : "";
   // Reset paging when the filter changes.
   useEffect(() => { setLimit(PAGE); }, [tab, q, kind, stage]);
   useEffect(() => { if (!confirmClear) return; const t = setTimeout(() => setConfirmClear(false), 4000); return () => clearTimeout(t); }, [confirmClear]);
@@ -416,7 +420,10 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
     setSel(null);
   };
 
-  const open = (id: string) => setSel(id);
+  const open = (id: string) => { setMoved(false); setSel(id); };
+  // The panel walks the list behind it, in the order you see.
+  const [moved, setMoved] = useState(false), spot = sorted.findIndex((s) => s.account.id === sel);
+  const nav: PanelNav | undefined = spot < 0 ? undefined : { at: spot + 1, of: sorted.length, moved, go: (d) => { const to = sorted[spot + d]; if (to) { setMoved(true); setSel(to.account.id); } } };
 
   return (
     <div>
@@ -424,7 +431,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
         right={has && <div className="flex flex-wrap gap-2">
           <ShimmerButton variant="ghost" onClick={() => setImp(true)}><Upload size={16} /> Add</ShimmerButton>
           <ShimmerButton variant="ghost" onClick={exportCsv} disabled={!sorted.length} aria-label={filtered ? `Export ${sorted.length} shown as CSV` : "Export CSV"} title={filtered ? `Export the ${sorted.length} shown` : "Export CSV"}><Download size={16} /><span className="hidden sm:inline">{filtered ? `Export ${sorted.length}` : "Export"}</span></ShimmerButton>
-          {CAN_APOLLO && !ws.icons && mine.some((a) => a.domain) && <ShimmerButton variant="ghost" onClick={() => { update((w) => ({ ...w, icons: true })); note("Company icons turned on", "decision"); }}><ImageIcon size={16} /> Icons</ShimmerButton>}
+          {CAN_APOLLO && !ws.icons && mine.some((a) => a.domain) && <ShimmerButton variant="ghost" onClick={() => { update((w) => ({ ...w, icons: true })); note("Company icons turned on", "decision"); }}><ImageIcon size={16} /><span className="max-sm:sr-only">Icons</span></ShimmerButton>}
           <ShimmerButton variant="rind" onClick={() => setEnr(true)}><Radar size={16} /> Find info</ShimmerButton>
         </div>} />
       {prospects && has && <Mine counts={{ A: n("A"), B: n("B"), C: n("C"), other: scored.length - n("A") - n("B") - n("C") }} tab={tab} onTab={setTab} />}
@@ -443,16 +450,16 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
         </Empty>
       ) : (
         <Card className="overflow-hidden p-0">
-          <div className="flex flex-col gap-3 border-b border-line p-3 sm:flex-row sm:items-center sm:p-4">
-            <div className={cn("min-w-0", prospects && "sm:flex-1")}>
-              {prospects ? <p className="px-1 text-sm font-semibold">{tab === "all" ? `All ${scored.length}` : <>{tab === "other" ? "Unsorted" : `Group ${tab}`} <button className="ml-2 font-medium text-rind hover:underline" onClick={() => setTab("all")}>Show all</button></>}</p> : <FluidTabs active={tab} onChange={setTab} tabs={[
+          <div className="flex flex-wrap items-center gap-3 border-b border-line p-3 sm:flex-nowrap sm:p-4">
+            <div className={cn("min-w-0 max-sm:basis-full", prospects && "sm:flex-1")}>
+              {prospects ? <p className="px-1 text-sm font-semibold">{tab === "all" && !filtered ? `All ${scored.length}` : <>{tab === "all" ? "" : tab === "other" ? "Unsorted, " : `Group ${tab}, `}{sorted.length} of {scored.length} <button className="ml-2 font-medium text-rind hover:underline" onClick={() => { setQ(""); setTab("all"); setKind(""); setStage(""); }}>Show all</button></>}</p> : <FluidTabs active={tab} onChange={setTab} tabs={[
                 { id: "all", label: `All ${scored.length}` }, { id: "A", label: `A ${n("A")}` }, { id: "B", label: `B ${n("B")}` }, { id: "C", label: `C ${n("C")}` },
                 { id: "other", label: `Other ${scored.length - n("A") - n("B") - n("C")}` },
               ]} />}
             </div>
-            {reached && <Select aria-label="Contacted" className={cn("w-full sm:w-40", !prospects && "sm:ml-auto")} value={at} onChange={(e) => setStage(e.target.value)}><option value="">Everyone</option><option value="new">Not contacted</option><option value="waiting">No reply yet</option><option value="replied">Replied</option></Select>}
-            {kinds.length > 1 && <Select aria-label="Type" className={cn("w-full sm:w-44", !reached && "sm:ml-auto")} value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option>{kinds.map(([t, c]) => <option key={t} value={t}>{t} ({c})</option>)}</Select>}
-            <div className={cn("relative w-full sm:max-w-56", kinds.length < 2 && !reached && "sm:ml-auto")}>
+            {reached && <Select aria-label="Contacted" className={cn("min-w-32 flex-1 sm:w-40 sm:flex-none", !prospects && "sm:ml-auto")} value={at} onChange={(e) => setStage(e.target.value)}><option value="">Everyone</option><option value="new">Not contacted</option><option value="waiting">No reply yet</option><option value="replied">Replied</option></Select>}
+            {kinds.length > 1 && <Select aria-label="Type" className={cn("min-w-32 flex-1 sm:w-44 sm:flex-none", !reached && "sm:ml-auto")} value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option>{kinds.map(([t, c]) => <option key={t} value={t}>{t} ({c})</option>)}</Select>}
+            <div className={cn("relative min-w-32 flex-1 sm:w-full sm:max-w-56 sm:flex-auto", kinds.length < 2 && !reached && "sm:ml-auto")}>
               <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-mute" aria-hidden />
               <Input type="search" aria-label={prospects ? "Search prospects" : "Search companies"} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} placeholder="Search" className="py-2 pr-9 pl-9" />
               {q && <button onClick={() => setQ("")} aria-label="Clear search" className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-mute hover:text-zinc-100"><X size={14} /></button>}
@@ -479,7 +486,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
       )}
       <ImportModal prospects={prospects} open={imp} onClose={() => setImp(false)} />
       <EnrichModal open={enr} onClose={() => setEnr(false)} targets={mine} />
-      <AnimatePresence>{selected && <Detail key={selected.account.id} s={selected} onClose={() => setSel(null)} />}</AnimatePresence>
+      <AnimatePresence custom={moved && !!selected}>{selected && <Detail key={selected.account.id} s={selected} nav={nav} onClose={() => setSel(null)} />}</AnimatePresence>
     </div>
   );
 }

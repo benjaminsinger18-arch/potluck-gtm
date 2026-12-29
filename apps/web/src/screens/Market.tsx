@@ -139,7 +139,7 @@ export function Market() {
       <TurnOn open={askOn} onClose={() => setAskOn(false)} hosts={[...new Set(MARKET_HOSTS)]}
         onOk={() => { update((w) => ({ ...w, finders: [...new Set([...w.finders, "market"])] })); note("Market sources turned on", "decision"); setAskOn(false); setGoing(text); }} />
 
-      {!m && !busy && <Empty icon={<PieChart size={22} />} title="How big is it?" action={
+      {!m && !busy && <Empty title="Try one of these" action={
         <div className="flex flex-wrap justify-center gap-1.5">{examples.map((x) => <button key={x} type="button" onClick={() => { setText(x); void size(x); }} className="rounded-full border border-line bg-ink-2 px-3 py-1 text-xs font-semibold text-mute hover:text-fg">{x}</button>)}</div>} />}
 
       {busy && !m && <div role="status" aria-label="Searching" className="grid animate-pulse gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"><div className="panel h-64 rounded-2xl" /><div className="panel h-64 rounded-2xl" /></div>}

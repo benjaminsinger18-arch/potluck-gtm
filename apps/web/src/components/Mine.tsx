@@ -41,15 +41,15 @@ export function Mine({ counts, tab, onTab }: { counts: Record<Seam, number>; tab
           {Array.from({ length: 9 }, (_, i) => { const y = 6 + i * 20; return <path key={i} opacity={0.2 - i * 0.012} d={`M0 ${y + 14}C160 ${y - 12} 300 ${y + 34} 470 ${y + 10}S770 ${y - 14} 910 ${y + 12}s210 ${22 - i * 3} 290 -6`} />; })}
         </g>
       </svg>
-      <div className="grid grid-cols-2 sm:grid-cols-4" role="group" aria-label="Groups">
+      <div className="grid grid-cols-4" role="group" aria-label="Groups">
         {SEAMS.map((s, i) => {
           const on = tab === s.id;
           return (
             <button key={s.id} type="button" aria-pressed={on} aria-label={`${s.label}, ${s.id === "other" ? "no group" : `group ${s.id}`}: ${counts[s.id]}`} onClick={() => onTab(on ? "all" : s.id)}
-              className={cn("relative flex min-w-0 items-center justify-between gap-3 px-4 py-4 text-left text-white transition-colors outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-[#e3b04b] focus-visible:ring-inset sm:px-5 sm:py-5",
-                i % 2 && "border-l border-white/10", i === 2 && "sm:border-l sm:border-white/10", i > 1 && "border-t border-white/10 sm:border-t-0", on && "bg-white/8", tab !== "all" && !on && "opacity-60 hover:opacity-100")}>
-              <span className="min-w-0"><span className="block font-display text-3xl leading-none font-bold tabular-nums">{counts[s.id]}</span><span className="mt-1.5 block text-sm leading-tight text-[#e9d9b4]">{s.label}</span></span>
-              <OreArt tier={s.id} className="w-16 shrink-0 sm:w-14 lg:w-20" />
+              className={cn("relative flex min-w-0 flex-col-reverse items-start justify-end gap-2 px-2.5 py-3 text-left text-white transition-colors outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-[#e3b04b] focus-visible:ring-inset sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-5",
+                i > 0 && "border-l border-white/10", on && "bg-white/8", tab !== "all" && !on && "opacity-60 hover:opacity-100")}>
+              <span className="min-w-0"><span className="block font-display text-2xl leading-none font-bold tabular-nums sm:text-3xl">{counts[s.id]}</span><span className="mt-1.5 block text-xs leading-tight text-[#e9d9b4] sm:text-sm">{s.label}</span></span>
+              <OreArt tier={s.id} className="w-10 shrink-0 sm:w-14 lg:w-20" />
               {on && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[#e3b04b]" />}
             </button>
           );

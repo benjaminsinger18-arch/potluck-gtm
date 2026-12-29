@@ -62,6 +62,22 @@ export function computeLift(customers: Account[], others: Account[], defs: Featu
 }
 
 /**
+ * 0-100: how much of what your customers have in common this company has too. 100 = the best value of every
+ * field compared. Traits that set your customers apart more count for more.
+ */
+export function alike(a: Account, lifts: Lift[], defs: FeatureDef[]): number {
+  const good = new Map(lifts.filter((l) => l.lift > 0).map((l) => [l.feature, l.lift]));
+  let have = 0, most = 0;
+  for (const d of defs) {
+    // A list can hold every item; any other field holds one value, so only its best counts.
+    const all = [...good].filter(([f]) => f.startsWith(`${d.field}=`)).map(([, l]) => l);
+    most += d.list ? all.reduce((x, y) => x + y, 0) : Math.max(0, ...all);
+    for (const f of features(a, [d])) have += good.get(f) ?? 0;
+  }
+  return most ? Math.round((have / most) * 100) : 0;
+}
+
+/**
  * Adds lookalikePct and blend = score + round((pct-50)*weight).
  * pct = share of the companies that differ from this one that score lower. Ties get equal values;
  * all-identical gives 50.

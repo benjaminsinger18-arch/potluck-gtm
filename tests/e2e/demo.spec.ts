@@ -32,6 +32,15 @@ test("look around: sample data without a password, nothing saved and nothing sen
     await expect(page.locator("main").getByText(text).first()).toBeVisible();
     await expect(page.locator("main")).not.toContainText(/\[verify|undefined|NaN/);
   }
+  // A match says how alike it is, and opens. How to reach them comes before the reasons.
+  await page.goto("/#/lookalike");
+  await expect(page.getByText(/^\d+% alike$/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Driftless State Bank" }).first().click();
+  const match = page.getByRole("dialog", { name: /Driftless State Bank/ });
+  await expect(match).toBeVisible();
+  const y = async (t: string) => (await match.getByRole("heading", { name: t, exact: true }).boundingBox())!.y;
+  expect(await y("Who to reach")).toBeLessThan(await y("Why"));
+  await page.keyboard.press("Escape");
   // Marking a reply from the company itself.
   await page.goto("/#/prospects");
   await page.getByRole("row", { name: /Cumberland Gap/ }).click();
@@ -100,9 +109,8 @@ test("the numbers agree from page to page", async ({ page }) => {
   const main = page.locator("main"), stat = async (name: RegExp) => Number((await main.getByRole("button", { name }).first().innerText()).match(/\d+/)![0]);
   await expect(main.getByText(/worth a call\.$/)).toBeVisible();
   const worth = Number((await main.getByText(/worth a call\.$/).innerText()).match(/\d+/)![0]);
-  const [, reached, all] = (await main.getByText(/already contacted\.$/).innerText()).match(/(\d+) of these (\d+)/)!.map(Number);
-  expect(worth + reached!).toBe(all);
-  expect((await stat(/^A \d+ High potential targets$/)) + (await stat(/^B \d+ Contact next$/))).toBe(all);
+  const reached = Number((await main.getByText(/already contacted\.$/).innerText()).match(/\d+/)![0]);
+  expect((await stat(/^A \d+ High potential targets$/)) + (await stat(/^B \d+ Contact next$/))).toBe(worth + reached);
   const toSend = await stat(/^\d+ To send$/), toAct = await stat(/^\d+ Changes to act on$/);
   await page.goto("/#/signals");
   await expect(main.getByRole("tab", { name: `Act now ${toAct}` })).toBeVisible();

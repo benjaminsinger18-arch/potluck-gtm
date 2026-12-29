@@ -1,17 +1,24 @@
 import { useEffect, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { X } from "lucide-react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { groupOf, type ScoredAccount } from "@potluck/core";
 import { TierBadge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 export const H3 = ({ children }: { children: ReactNode }) => <h3 className="mb-2 text-xs font-semibold text-mute">{children}</h3>;
 
+/** Where this company is in the list behind it, and how to move along that list. */
+export interface PanelNav { at: number; of: number; go: (step: 1 | -1) => void; /** Got here from the one next to it: swap in place, don't slide in again. */ moved: boolean }
+const SLIDE = { from: (still: boolean) => (still ? { x: 0, opacity: 1 } : { x: 40, opacity: 0 }), in: { x: 0, opacity: 1 }, out: (still: boolean) => (still ? { opacity: 0, transition: { duration: 0 } } : { x: 40, opacity: 0 }) };
+const FADE = { from: (still: boolean) => ({ opacity: still ? 1 : 0 }), in: { opacity: 1 }, out: (still: boolean) => ({ opacity: 0, transition: { duration: still ? 0 : 0.15 } }) };
+
 /** One company, sliding in from the right: group, score, website and the reasons. The rest is the caller's. */
-export function CompanyPanel({ s, score = s.fit, onClose, children }: { s: ScoredAccount; score?: number; onClose: () => void; children: ReactNode }) {
+export function CompanyPanel({ s, score = s.fit, onClose, top, nav, children }: { s: ScoredAccount; score?: number; onClose: () => void; /** Shown before the reasons. */ top?: ReactNode; nav?: PanelNav; children: ReactNode }) {
   const a = s.account;
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      const typing = e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]");
+      if (nav && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && /^[jk]$/i.test(e.key)) { const step = e.key.toLowerCase() === "j" ? 1 : -1; if (nav.at + step >= 1 && nav.at + step <= nav.of) { e.preventDefault(); nav.go(step); } return; }
       if (e.key !== "Escape") return;
       // While you type, Escape only leaves the field, or your edit would be gone.
       const at = e.target instanceof Element ? e.target.closest<HTMLElement>("aside input, aside textarea, aside select") : null;
@@ -19,12 +26,13 @@ export function CompanyPanel({ s, score = s.fit, onClose, children }: { s: Score
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  }, [onClose, nav]);
+  const step = "rounded-lg p-1.5 text-mute hover:bg-ink-3 hover:text-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent", still = !!nav?.moved;
   return (
     <>
-      <motion.div className="fixed inset-0 z-40 bg-seed/20" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} aria-hidden />
+      <motion.div className="fixed inset-0 z-40 bg-seed/20" custom={still} variants={FADE} initial="from" animate="in" exit="out" onClick={onClose} aria-hidden />
       <motion.aside role="dialog" aria-modal aria-label={a.name}
-        initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ duration: 0.15 }}
+        custom={still} variants={SLIDE} initial="from" animate="in" exit="out" transition={{ duration: 0.15 }}
         className="pop fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto px-6 pb-6 outline-none">
         <div className="band -mx-6 mb-5 flex items-start justify-between gap-3 px-6 py-6">
           <div className="min-w-0">
@@ -32,8 +40,16 @@ export function CompanyPanel({ s, score = s.fit, onClose, children }: { s: Score
             <h2 className="mt-2 line-clamp-2 font-display text-2xl leading-tight font-bold break-words" title={a.name}>{a.name}</h2>
             {a.domain && <a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" className="text-sm text-mute hover:text-rind hover:underline">{a.domain}</a>}
           </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-mute hover:bg-ink-3 hover:text-zinc-100" aria-label="Close"><X size={18} /></button>
+          <div className="-mr-2 flex shrink-0 items-center">
+            {nav && nav.of > 1 && <>
+              <span className="mr-1 text-xs text-mute tabular-nums" aria-label={`Company ${nav.at} of ${nav.of}`}>{nav.at}/{nav.of}</span>
+              <button type="button" className={step} disabled={nav.at <= 1} onClick={() => nav.go(-1)} aria-label="Previous company" title="Previous (K)"><ChevronUp size={18} /></button>
+              <button type="button" className={step} disabled={nav.at >= nav.of} onClick={() => nav.go(1)} aria-label="Next company" title="Next (J)"><ChevronDown size={18} /></button>
+            </>}
+            <button onClick={onClose} className={step} aria-label="Close"><X size={18} /></button>
+          </div>
         </div>
+        {top}
         <H3>Why</H3>
         <ul className="mb-5 space-y-1 text-sm">{s.why.length ? s.why.map((w, i) => <li key={`${i}-${w}`} className={cn(w.startsWith("-") ? "text-flesh-2" : w.startsWith("+") ? "text-rind" : "text-peach")}>{w}</li>) : <li className="text-mute">No rules matched.</li>}</ul>
         {children}

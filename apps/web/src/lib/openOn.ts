@@ -19,11 +19,11 @@ export function openOnCompanies(ev: "potluck:import" | "potluck:enrich", timeout
 const OPEN_KEY = "potluck:acct-open";
 
 /** Jump to Companies or Prospects on a group tab, optionally with one company open. */
-export function openAccounts(tab: "all" | "A" | "B" | "C" | "other" = "all", id?: string, list: "accounts" | "prospects" = "accounts") {
-  try { sessionStorage.setItem(OPEN_KEY, JSON.stringify({ tab, id })); } catch { /* storage off */ }
+export function openAccounts(tab: "all" | "A" | "B" | "C" | "other" = "all", id?: string, list: "accounts" | "prospects" = "accounts", stage?: "new") {
+  try { sessionStorage.setItem(OPEN_KEY, JSON.stringify({ tab, id, stage })); } catch { /* storage off */ }
   go(list);
 }
-export function readOpen(): { tab?: string; id?: string } {
+export function readOpen(): { tab?: string; id?: string; stage?: string } {
   try { const v = sessionStorage.getItem(OPEN_KEY); return v ? JSON.parse(v) : {}; } catch { return {}; }
 }
 

@@ -1,9 +1,10 @@
 import { motion } from "motion/react";
 import { useState } from "react";
 import { Camera, GitCompare, Radar, PenLine, TrendingUp, TrendingDown, Plus, Minus, Sparkles, Trash2 } from "lucide-react";
-import { diffSnapshots, openerFor, sayName, type SignalEvent } from "@potluck/core";
+import { diffSnapshots, isProspect, openerFor, sayName, type SignalEvent } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
+import { openAccounts } from "@/lib/openOn";
 import { startDraft } from "@/lib/draft";
 import { sayChange } from "@/components/Fields";
 import { cn, localDay, sayDay, today } from "@/lib/utils";
@@ -92,15 +93,15 @@ export function Signals() {
             const Icon = ICON[e.kind];
             return (
               <motion.div key={`${keyOf(e)}-${i}`} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(i, 20) * 0.02 }}
-                className="panel flex items-center gap-3 rounded-xl px-4 py-3">
+                className={cn("panel relative flex items-center gap-3 rounded-xl px-4 py-3", byId.has(e.accountId) && "hover:bg-ink-3/40")}>
                 <Icon size={18} className={cn("shrink-0", COLOR[e.kind])} aria-hidden />
                 {e.kind !== "removed" && tierOf.has(e.accountId) ? <TierBadge tier={tierOf.get(e.accountId)!} /> : <span className="w-6 shrink-0" aria-hidden />}
                 <div className="min-w-0 flex-1">
-                  <div className="line-clamp-2 font-semibold">{e.accountName}</div>
+                  {byId.has(e.accountId) ? <button type="button" className="line-clamp-2 text-left font-semibold after:absolute after:inset-0 after:content-['']" onClick={() => openAccounts("all", e.accountId, isProspect(byId.get(e.accountId)!) ? "prospects" : "accounts")}>{e.accountName}</button> : <div className="line-clamp-2 font-semibold">{e.accountName}</div>}
                   <div className="line-clamp-3 text-sm text-zinc-400" title={sayChange(e)}>{sayChange(e)}</div>
                 </div>
                 <Chip className="hidden shrink-0 tabular-nums sm:inline-flex">{sayDay(e.at)}</Chip>
-                {tab === "hot" && <ShimmerButton size="sm" variant="ghost" onClick={() => { const s = byId.get(e.accountId); if (s) startDraft(update, ws, s, "email", openerFor(e, sayName(e.accountName))); }} aria-label={`Draft for ${e.accountName}`}><PenLine size={14} /><span className="hidden sm:inline">Draft</span></ShimmerButton>}
+                {tab === "hot" && <ShimmerButton size="sm" variant="ghost" className="relative" onClick={() => { const s = byId.get(e.accountId); if (s) startDraft(update, ws, s, "email", openerFor(e, sayName(e.accountName))); }} aria-label={`Draft for ${e.accountName}`}><PenLine size={14} /><span className="hidden sm:inline">Draft</span></ShimmerButton>}
               </motion.div>
             );
           })}

@@ -287,9 +287,11 @@ Your own companies.
 
 **Icons** (hosted site) shows each company's own icon, read from its website through Potluck's server. Companies without a website, or whose site gives none, keep their letters. Turn it off in Settings → Data sources.
 
-**The table** shows each account's group and score. Click a website to open it in a new tab. Click **Group**, **Company** or **Score** to sort; click again to reverse, a third time to go back to the default order. Click a row to see every rule that matched, with its points, and how close it is to your customers if you've used [Similar](#similar).
+**The table** shows each account's group and score. Click a website to open it in a new tab. Click **Group**, **Company** or **Score** to sort; click again to reverse, a third time to go back to the default order. Click a row to see who to reach and how, then every rule that matched, with its points, and how close it is to your customers if you've used [Similar](#similar).
 
-**Edit or delete one company:** open it, then **Edit** (name, domain and fields; Save) or **Delete** (click twice). **Exclude** keeps it but never drafts it.
+**Work through the list:** **Start with ...** on the Dashboard opens the best company you haven't contacted. The arrows at the top of the panel, or the **J** and **K** keys, move to the next and previous company in the list behind it, in the order and filter you see.
+
+**Edit or delete one company:** open it, then **Edit** (name, domain and fields; Save) or **Delete** (click twice). **Exclude** keeps it but never drafts it. **Undo** shows for a few seconds after deleting or excluding.
 
 ![One company opened](img/company.png)
 
@@ -428,7 +430,7 @@ Learn which traits your existing customers share.
 3. Press **Find similar**. It needs at least 2 customers. Potluck computes the lift of each trait: how much more common it is among customers than among everyone else. Traits that fewer than 3 companies have are ignored.
 4. **Weight in ranking** sets how much this counts. Each account gets a **lookalike percentile**, and a **blend** score: `points + (percentile − 50) × weight`. The 0 to 99 score moves too, but stays in its group's range.
 
-**Most similar** lists the ten closest companies and what each one shares with your customers.
+**Most similar** lists the ten closest companies and what each one shares with your customers. **% alike** is how much of what your customers have in common that company has too: 100% means the best match on every trait you picked. Rarer traits count for more. Click a company to open it.
 
 ![Similar with results](img/lookalike-results.png)
 
@@ -450,7 +452,7 @@ It shows what changed between two points in time.
 
 ![Changes after Save today](img/signals-saved.png)
 
-The **Act now** tab lists new triggers on group A and B accounts that don't have a draft yet. That's your best next batch.
+The **Act now** tab lists new triggers on group A and B accounts that don't have a draft yet. That's your best next batch. Click a change to open the company.
 
 ## Drafts
 
@@ -466,7 +468,7 @@ Three tabs, one for each way to reach out: **Cold email**, **LinkedIn** and **Ca
 
 Press **Draft** (or ⌘K → Write drafts). Potluck picks the next batch: group A first, then B, one per domain, skipping customers, exclusions and anything already drafted on that tab, up to **Drafts at a time** (Settings → Backup & data). You can also open one company and press **Email**, **LinkedIn** or **Call**.
 
-**How should it sound?** Say it in plain words, such as "Short and friendly. Ask one question." and press **Make template**. Your AI writes one template for everyone, with blanks that Potluck fills in for each company. With no AI connected, copy the request into any chat app and paste the answer back. **Use the standard one** on the Templates tab brings the original back.
+**How should it sound?** This box is on the page until you have drafts, then it moves to the **Templates** tab. Say it in plain words, such as "Short and friendly. Ask one question." and press **Make template**. Your AI writes one template for everyone, with blanks that Potluck fills in for each company. With no AI connected, copy the request into any chat app and paste the answer back. **Use the standard one** on the Templates tab brings the original back.
 
 ▶ **Draft a batch, open one, see what the AI would see, then the templates:**
 
@@ -482,7 +484,7 @@ Under each letter you see how many are left to check.
 - The next follow-up shows the day it's due: 3 days after the first message, then 4, 5 and 7 days after the one before it. When the day comes it moves to the top, marked **Due**.
 - Drafted without follow-ups? **Add follow-ups** writes them for everyone who has only a first message.
 - Press **They replied** and that company's follow-ups go away.
-- Pressed one by mistake? **Not sent** and **Undo reply** take it back.
+- Pressed one by mistake? **Undo** shows for a few seconds after marking or deleting. Later, **Not sent** and **Undo reply** take it back.
 - Companies and Prospects show **Contacted** with the date, or **Replied**, next to the name. A menu there shows only who you have not contacted, who has not replied, or who did.
 - **They replied** is in two places: on the message under **Sent**, and on the company itself. **No reply yet** on the Dashboard takes you there.
 - **To send** on the Dashboard counts what is ready or due today. The CSV export has both dates.

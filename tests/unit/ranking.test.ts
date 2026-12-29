@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLookalike, computeLift, dedupe, scoreAll, validateConfig, type Account, type ScoringConfig } from "@potluck/core";
+import { alike, applyLookalike, computeLift, dedupe, scoreAll, validateConfig, type Account, type ScoringConfig } from "@potluck/core";
 
 const acct = (id: string, name: string, fields: Account["fields"], lists?: Account["lists"]): Account => ({ id, name, domain: id, fields, lists });
 
@@ -100,6 +100,17 @@ describe("fit score", () => {
         for (const x of scoreAll(list, { ...cfg, tiers, rules: [...cfg.rules, rule("odd", "country", "eq", "DE", points)] })) { expect(x.fit).toBeGreaterThanOrEqual(0); expect(x.fit).toBeLessThanOrEqual(99); }
     expect(scoreAll([{ id: "x", name: "x", fields: {} }], { ...cfg, rules: [] })[0]!.fit).toBe(0);
   });
+});
+
+it("alike: how much of what customers share a company has", () => {
+  const defs = [{ field: "charter" }, { field: "state" }, { field: "tools", list: true }];
+  const l = (feature: string, lift: number) => ({ feature, customers: 3, others: 3, lift });
+  const lifts = [l("charter=national", 2), l("charter=state", 1), l("state=tx", 1), l("tools=a", 0.5), l("tools=b", 0.5), l("state=ca", -1)];
+  expect(alike(acct("1", "All", { charter: "National", state: "TX" }, { tools: ["a", "b"] }), lifts, defs)).toBe(100);
+  expect(alike(acct("2", "Half", { charter: "national", state: "CA" }), lifts, defs)).toBe(50);
+  expect(alike(acct("3", "Second best charter", { charter: "state" }), lifts, defs)).toBe(25);
+  expect(alike(acct("4", "None", {}), lifts, defs)).toBe(0);
+  expect(alike(acct("5", "Nothing learned", { charter: "national" }), [], defs)).toBe(0);
 });
 
 it("likeness spreads companies inside their group instead of piling them up at 99", () => {

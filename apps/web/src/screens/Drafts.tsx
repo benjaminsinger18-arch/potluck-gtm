@@ -93,13 +93,13 @@ function DraftLetter({ d, onSent }: { d: Draft; onSent: () => void }) {
         {s && <TierBadge tier={s.tier} />}
         <div className="min-w-0 flex-1">
           <div className="truncate font-display text-lg font-bold">{d.accountName}</div>
-          <div className="truncate text-xs text-mute">{[text(f.contact), text(f.contact_title)].filter(Boolean).join(", ") || (email ? `Email ${d.step}` : channel === "call" ? "Call script" : `Message ${d.step}`)}</div>
+          <div className="truncate text-xs text-mute">{(email ? `Email ${d.step}` : channel === "call" ? "Call script" : `Message ${d.step}`)}</div>
         </div>
         </div>
         <div className="flex items-center gap-0.5">
           {email && <button onClick={() => download(`${d.accountId}-step${d.step}.eml`, toEml(d, text(f.email)), "message/rfc822")} title="Download for your mail app" aria-label="Download email file" className={icon}><Mail size={16} /></button>}
           <button onClick={() => setPreview(true)} title="What the AI sees" aria-label="What the AI sees" className={icon}><Eye size={16} /></button>
-          {!d.sent && <button onClick={() => { if (armDelete) update((w) => ({ ...w, drafts: w.drafts.filter((x) => keyOf(x) !== keyOf(d)) })); else setArmDelete(true); }}
+          {!d.sent && <button onClick={() => { if (!armDelete) { setArmDelete(true); return; } const at = ws.drafts.findIndex((x) => keyOf(x) === keyOf(d)); update((w) => ({ ...w, drafts: w.drafts.filter((x) => keyOf(x) !== keyOf(d)) })); toast("Draft deleted", "ok", () => update((w) => (w.drafts.some((x) => keyOf(x) === keyOf(d)) ? w : { ...w, drafts: [...w.drafts.slice(0, at), d, ...w.drafts.slice(at)] }))); }}
             title={armDelete ? "Press again to delete" : "Delete"} aria-label={armDelete ? "Confirm delete draft" : "Delete draft"}
             className={cn(icon, armDelete ? "w-auto bg-flesh/10 px-2.5 text-xs font-semibold text-flesh hover:bg-flesh/15 hover:text-flesh" : "hover:text-flesh")}>
             {armDelete ? "Delete?" : <Trash2 size={16} />}
@@ -254,8 +254,8 @@ export function Drafts() {
   const reset = () => { update((w) => (email ? { ...w, templates: w.templates.filter((t) => t.id !== "mine") } : { ...w, [channel]: structuredClone(start) })); toast("Back to the standard template"); };
   const groups: { key: "templates" | "sequence" | "linkedin" | "call"; title: string }[] = email ? [{ key: "templates", title: "First email" }, { key: "sequence", title: "Follow-ups" }] : [{ key: channel, title: channel === "call" ? "Script" : "Messages" }];
 
-  // Everyone is drafted: the list is what you came for, so this card shrinks and the wording box waits under Templates.
-  const slim = !batch.length && mine.length > 0 && !writing;
+  // There are drafts: they are what you came for, so this card shrinks and the wording box waits under Templates.
+  const slim = mine.length > 0 && !writing;
   const sound = (
         <div>
           <div className="mb-1.5 text-sm font-semibold">How should it sound?</div>
@@ -288,23 +288,26 @@ export function Drafts() {
       <FluidTabs active={channel} onChange={setChannel} className="mb-5"
         tabs={CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; return { id: c.id, label: ready.get(c.id) ? `${CHANNEL_SAY[c.id]} ${ready.get(c.id)}` : CHANNEL_SAY[c.id], icon: <Icon size={16} className="max-sm:hidden" aria-hidden /> }; })} />
 
-      <Card className={cn("mb-6", slim ? "space-y-3 py-3.5" : "space-y-5")}>
+      <Card className={cn("mb-5", slim ? "space-y-3 py-3" : "space-y-5")}>
         {!slim && sound}
         <div className={cn("flex flex-wrap items-center gap-x-6 gap-y-4", !slim && "border-t border-line pt-5")}>
           <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
             <div className="flex items-baseline gap-2">
-              {batch.length ? <><span className="font-display text-3xl font-bold tabular-nums">{batch.length}</span><span className="text-sm text-mute">{batch.length === 1 ? "best one" : "best ones"} next</span></>
+              {batch.length ? <><span className={cn("font-display font-bold tabular-nums", slim ? "text-xl" : "text-3xl")}>{batch.length}</span><span className="text-sm text-mute">{batch.length === 1 ? "best one" : "best ones"} next{slim && <span className="max-sm:hidden">: {batch.slice(0, 2).map((s) => sayName(s.account.name)).join(", ")}{batch.length > 2 && ` +${batch.length - 2}`}</span>}</span></>
                 : <span className="font-display text-xl font-bold">{mine.length ? "All drafted" : "No one to write to yet"}</span>}
             </div>
-            {batch.length > 0 && (
+            {!slim && batch.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">{batch.slice(0, 4).map((s) => <Chip key={s.account.id}>{sayName(s.account.name)}</Chip>)}{batch.length > 4 && <Chip>+{batch.length - 4}</Chip>}</div>
             )}
           </div>
-          {!slim && more > 0 && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={seq} onChange={setSeq} label={`${more}-step sequence`} /> Follow-ups</label>}
-          {!slim && hasAi && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={each} onChange={setEach} label="AI writes each one" /> AI writes each</label>}
+          {(!slim || batch.length > 0) && more > 0 && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={seq} onChange={setSeq} label={`${more}-step sequence`} /> Follow-ups</label>}
+          {(!slim || batch.length > 0) && hasAi && <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium"><Switch on={each} onChange={setEach} label="AI writes each one" /> AI writes each</label>}
           {writing
             ? <ShimmerButton size="lg" variant="ghost" onClick={() => halt.current()}>Writing {writing.done}/{writing.total}. Stop</ShimmerButton>
-            : slim ? late.length > 0 && <ShimmerButton size="sm" variant="ghost" onClick={addFollowUps}><Reply size={14} /> Add follow-ups for {late.length}</ShimmerButton>
+            : slim ? <span className="flex flex-wrap gap-2">
+                {late.length > 0 && <ShimmerButton size="sm" variant="ghost" onClick={addFollowUps}><Reply size={14} /> Add follow-ups for {late.length}</ShimmerButton>}
+                {batch.length > 0 && <ShimmerButton size="sm" onClick={() => void make()}><PenLine size={14} /> Draft {batch.length}</ShimmerButton>}
+              </span>
             : <ShimmerButton size="lg" onClick={() => void make()} disabled={!batch.length}><PenLine size={18} /> Draft {batch.length || ""}</ShimmerButton>}
         </div>
         {missing.length > 0 && (
@@ -351,7 +354,7 @@ export function Drafts() {
               </ul>
               {list.length > showing && <button type="button" onClick={() => setShowing(showing + LIST_MAX)} className="w-full px-3 py-2 text-left text-xs font-semibold text-rind hover:underline">Show {Math.min(LIST_MAX, list.length - showing)} more</button>}
             </div>
-            <AnimatePresence mode="wait">{current && <DraftLetter key={keyOf(current)} d={current} onSent={() => { const next = Math.max(0, now - (when.get(keyOf(current))?.state === "later" ? 0 : 1)); toast(`${channel === "call" ? "Called" : "Marked sent"}. ${next ? `${next} to go` : "That's everyone for now"}.`); }} />}</AnimatePresence>
+            <AnimatePresence mode="wait">{current && <DraftLetter key={keyOf(current)} d={current} onSent={() => { const k = keyOf(current), next = Math.max(0, now - (when.get(k)?.state === "later" ? 0 : 1)); toast(`${channel === "call" ? "Called" : "Marked sent"}. ${next ? `${next} to go` : "That's everyone for now"}.`, "ok", () => { update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === k ? { ...x, sent: undefined } : x)) })); setSel(k); }); }} />}</AnimatePresence>
           </div>
         )
       ) : (

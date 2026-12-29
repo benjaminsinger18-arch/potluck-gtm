@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { ArrowRight, Maximize2 } from "lucide-react";
-import { groupOf, isProspect, addDays, outbox, touches, sortByGroup, type ScoredAccount } from "@potluck/core";
+import { groupOf, isProspect, addDays, outbox, sayName, touches, sortByGroup, type ScoredAccount } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { cn, sayDay, today } from "@/lib/utils";
@@ -85,14 +85,14 @@ export function Dashboard() {
   const [potOpen, setPotOpen] = useState(false), logos = CAN_APOLLO && !!ws.icons && !demo, iconOf = useIcons(coins, logos), coinOf = useMemo(() => new Map(coins.map((c) => [c.id, c])), [coins]);
   const inPot = (counts.get("A") ?? 0) + (counts.get("B") ?? 0), touched = touches(ws.drafts);
   // Who is still left: the ones you already wrote to or called don't need a first call.
-  const left = showing.filter((s) => ["A", "B"].includes(groupOf(s)) && !touched.has(s.account.id)).length;
+  const next = sortByGroup(showing.filter((s) => ["A", "B"].includes(groupOf(s)) && !touched.has(s.account.id))), left = next.length, first = next[0];
 
   // Everything lives in this browser. Once there is something to lose, say so, about once a month.
   const day = today(), risky = !demo && (touched.size > 0 || ws.accounts.length >= 25) && (!ws.backedUp || addDays(ws.backedUp, 30) <= day) && (!ws.backupLater || ws.backupLater <= day);
 
   return (
     <div>
-      <SectionTitle title="Dashboard" doc="about" right={<ShimmerButton onClick={() => go("find")}>Find prospects</ShimmerButton>} />
+      <SectionTitle title="Dashboard" doc="about" right={<ShimmerButton variant={first ? "ghost" : "melon"} onClick={() => go("find")}>Find prospects</ShimmerButton>} />
       <section className="band bleed lamp -mt-6 mb-6" aria-label="Your pot">
         <span className="glow" aria-hidden />
         <div className="grid items-center gap-x-8 sm:grid-cols-[minmax(0,1fr)_15rem] lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -100,6 +100,7 @@ export function Dashboard() {
             <p className="max-w-[18ch] font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-balance md:text-5xl">
               {coins.length && !inPot ? "No one worth a call yet." : coins.length && !left ? "You reached everyone." : coins.length ? <>{left.toLocaleString()} {left === 1 ? "company" : "companies"} worth a call.</> : "Your pot is empty."}
             </p>
+            {first && <ShimmerButton variant="rind" className="mt-4 max-w-full" onClick={() => openAccounts("all", first.account.id, list, touched.size ? "new" : undefined)}><span className="truncate">Start with {sayName(first.account.name)}</span> <ArrowRight size={16} className="shrink-0" aria-hidden /></ShimmerButton>}
             {coins.length ? (
               <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1" aria-label="Groups in the pot">
                 {([["A", "High potential targets"], ["B", "Contact next"], ["C", "Not a fit yet"]] as const).map(([t, what]) => (
@@ -109,7 +110,7 @@ export function Dashboard() {
                     </button>
                   </li>
                 ))}
-                {left > 0 && left < inPot && <li className="basis-full text-sm text-mute">{(inPot - left).toLocaleString()} of these {inPot.toLocaleString()} {inPot - left === 1 ? "is" : "are"} already contacted.</li>}
+                {left > 0 && left < inPot && <li className="basis-full text-sm text-mute">That's A and B, minus the {(inPot - left).toLocaleString()} you already contacted.</li>}
               </ul>
             ) : <p className="mt-4 max-w-xs text-mute">Every company you add becomes a coin. The best ones land on top.</p>}
           </div>
@@ -163,7 +164,7 @@ export function Dashboard() {
           )}
           {ws.events.length > 0 && (
             <Panel title="Latest changes" to={() => go("signals")}>
-              <ul className="space-y-1.5 text-sm">{ws.events.slice(0, 6).map((e, i) => <li key={`${e.accountId}-${i}`} className="line-clamp-2"><span className="font-medium">{e.accountName}</span> <span className="text-mute">{sayChange(e)}</span></li>)}</ul>
+              <ul className="space-y-1.5 text-sm">{ws.events.slice(0, 6).map((e, i) => <li key={`${e.accountId}-${i}`}>{(() => { const s = everyone.find((x) => x.account.id === e.accountId), line = <><span className="font-medium">{e.accountName}</span> <span className="text-mute">{sayChange(e)}</span></>; return s ? <button type="button" className="line-clamp-2 w-full rounded text-left hover:underline" onClick={() => openAccounts("all", e.accountId, isProspect(s) ? "prospects" : "accounts")}>{line}</button> : <span className="line-clamp-2">{line}</span>; })()}</li>)}</ul>
             </Panel>
           )}
         </div>

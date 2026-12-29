@@ -31,10 +31,10 @@ export const CHARTER: Record<string, string> = { N: "National bank", NM: "State 
 const show = (k: string, v: unknown) => (k === "charter_type" && CHARTER[String(v)] ? CHARTER[String(v)] : v === true ? "Yes" : v === false ? "No" : typeof v === "number" && /_usd$/.test(k) ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(v) : String(v));
 export const fieldsOf = (a: Account) => Object.entries(a.fields).filter(([k, v]) => !k.startsWith("_src_") && !HIDDEN.has(k) && v !== "" && v != null).sort(([x], [y]) => rank(x) - rank(y));
 
-export function FieldList({ a }: { a: Account }) {
+export function FieldList({ a, skip = [] }: { a: Account; /** Already on screen. */ skip?: string[] }) {
   return (
     <dl className="mb-5 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-      {fieldsOf(a).map(([k, v]) => <Fragment key={k}><dt className="truncate text-mute">{nameOf(k)}</dt><dd className="min-w-0 break-words" title={a.fields[`_src_${k}`] ? `From ${SOURCES.find((x) => x.id === a.fields[`_src_${k}`])?.label ?? a.fields[`_src_${k}`]}` : undefined}>
+      {fieldsOf(a).filter(([k]) => !skip.includes(k)).map(([k, v]) => <Fragment key={k}><dt className="truncate text-mute">{nameOf(k)}</dt><dd className="min-w-0 break-words" title={a.fields[`_src_${k}`] ? `From ${SOURCES.find((x) => x.id === a.fields[`_src_${k}`])?.label ?? a.fields[`_src_${k}`]}` : undefined}>
         {link(v) ? <a href={link(v)!} target="_blank" rel="noreferrer noopener" className="text-rind hover:underline">{link(v)!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a> : show(k, v)}</dd></Fragment>)}
     </dl>
   );

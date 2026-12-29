@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { Plus, Sparkles, Check, X } from "lucide-react";
-import { accountsFromCsv, accountsFromDomains, computeLift, dedupe, features, sayName, type FeatureDef, type ScoredAccount } from "@potluck/core";
+import { accountsFromCsv, accountsFromDomains, alike, computeLift, dedupe, features, isProspect, sayName, type FeatureDef, type ScoredAccount } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
+import { openAccounts } from "@/lib/openOn";
 import { cn } from "@/lib/utils";
 import { CHARTER, nameOf } from "@/components/Fields";
 import { Card, Chip, Empty, SectionTitle, Textarea, TierBadge } from "@/components/ui";
@@ -84,11 +85,12 @@ export function Lookalike() {
   const common = lifts.filter((l) => l.lift > 0).slice(0, 6);
   const rare = lifts.filter((l) => l.lift < 0).slice(-3).reverse();
   const maxLift = common[0]?.lift || 1;
-  // Many companies tie for the top, so a percentage says little. What they share says why they are here.
+  // How much of what customers share each one has, and which traits those are.
   const good = useMemo(() => new Map(lifts.filter((l) => l.lift > 0).map((l) => [l.feature, l.lift])), [lifts]);
   const shares = (s: ScoredAccount) => features(s.account, ws.lookalike.defs).filter((f) => good.has(f)).sort((a, b) => good.get(b)! - good.get(a)!);
   const matches = useMemo(() => scored.filter((s) => s.lookalikePct != null && ["A", "B", "C"].includes(s.tier) && (!good.size || shares(s).length > 0))
-    .sort((a, b) => (b.lookalikePct ?? 0) - (a.lookalikePct ?? 0)).slice(0, 10), [scored, good]);
+    .map((s) => ({ s, match: alike(s.account, lifts, ws.lookalike.defs) }))
+    .sort((a, b) => b.match - a.match || (b.s.lookalikePct ?? 0) - (a.s.lookalikePct ?? 0)).slice(0, 10), [scored, good]);
   const why = customers.length < 2 ? `Customers ${customers.length}/2` : !ws.lookalike.defs.length ? "Traits 0" : "";
 
   if (!ws.accounts.length) {
@@ -162,14 +164,17 @@ export function Lookalike() {
               </Empty>
             ) : (
               <ol className="divide-y divide-line">
-                {matches.map((s) => (
-                  <li key={s.account.id} className="flex items-center gap-3 py-2">
+                {matches.map(({ s, match }) => (
+                  <li key={s.account.id} className="relative flex items-center gap-3 rounded-lg py-2 hover:bg-ink-3/60">
                     <TierBadge tier={s.tier} />
                     <div className="min-w-0 flex-1">
-                      <div className="line-clamp-2 font-semibold" title={s.account.name}>{sayName(s.account.name)}</div>
+                      <button type="button" className="line-clamp-2 text-left font-semibold after:absolute after:inset-0 after:content-['']" title={s.account.name} onClick={() => openAccounts("all", s.account.id, isProspect(s) ? "prospects" : "accounts")}>{sayName(s.account.name)}</button>
                       <div className="line-clamp-3 text-xs text-mute">{shares(s).slice(0, 5).map(nice).join(", ") || "Nothing in common yet"}</div>
                     </div>
-                    <span className="shrink-0 text-sm font-semibold text-rind tabular-nums">{shares(s).length} shared</span>
+                    <div className="shrink-0 text-right" title="How much of what your customers have in common this company has too">
+                      <div className="font-display text-lg leading-tight font-bold tabular-nums">{match}% <span className="text-xs font-medium text-mute">alike</span></div>
+                      <span className="text-xs font-semibold text-rind tabular-nums">{shares(s).length} shared</span>
+                    </div>
                   </li>
                 ))}
               </ol>
