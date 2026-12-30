@@ -1,7 +1,5 @@
 import { useId } from "react";
-import { motion, useReducedMotion } from "motion/react";
 
-const BANDS = ["#e5484d", "#f5933a", "#f5c542", "#2fa86a", "#3b82d6", "#7c5cd6"];
 /** Coins from the rim up. Drawn top first, so lower ones sit in front. */
 const PILE: [number, number][] = [[31, 22.5], [21, 22.5], [41, 22], [12, 23], [51, 23], [29, 18.5], [40, 18], [18, 19], [48, 19.500], [25, 15], [36, 14.500], [31, 11.500]];
 
@@ -24,23 +22,14 @@ export function PotMark({ className }: { className?: string }) {
 
 /** The flat picture of the pot, for computers that can't draw the 3D one: same iron, brass and soft light. Holds `coins` coins (13 is full). */
 export function PotOfGold({ className, coins = 13 }: { className?: string; coins?: number }) {
-  const still = !!useReducedMotion(), id = useId();
+  const id = useId();
   return (
     <svg viewBox="0 0 140 96" className={className} aria-hidden focusable="false">
       <defs>
         <radialGradient id={`${id}i`} cx=".36" cy=".22" r=".9"><stop offset="0" stopColor="#4a6257" /><stop offset=".4" stopColor="#1d3129" /><stop offset="1" stopColor="#0a1510" /></radialGradient>
         <linearGradient id={`${id}c`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fbe6ab" /><stop offset=".5" stopColor="#dfab47" /><stop offset="1" stopColor="#a8752a" /></linearGradient>
-        <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stopColor="#fff" /><stop offset="1" stopColor="#000" /></linearGradient>
-        <mask id={`${id}m`}><rect width="140" height="76" fill={`url(#${id}f)`} /></mask>
-        <filter id={`${id}b`} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.700" /></filter>
         <radialGradient id={`${id}s`}><stop offset="0" stopOpacity=".5" /><stop offset="1" stopOpacity="0" /></radialGradient>
       </defs>
-      <g mask={`url(#${id}m)`} opacity=".8"><g filter={`url(#${id}b)`}>
-        {BANDS.map((c, i) => { const r = 60 - i * 4.500; return (
-          <motion.path key={c} d={`M ${70 - r} 76 V 72 A ${r} ${r} 0 0 1 ${70 + r} 72 V 76`} fill="none" stroke={c} strokeWidth="5"
-            initial={{ pathLength: still ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, delay: still ? 0 : 0.15 + i * 0.05, ease: [0.22, 1, 0.36, 1] }} />
-        ); })}
-      </g></g>
       <ellipse cx="70" cy="91" rx="38" ry="5" fill={`url(#${id}s)`} />
       <g transform="translate(38 36)">
         {[17, 43].map((x) => <path key={x} d={`M${x} 48h5l-1 8h-3Z`} fill="#0a1510" />)}

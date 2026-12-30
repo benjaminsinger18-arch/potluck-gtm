@@ -12,7 +12,7 @@ import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
 /** Different for every company, or about the record and not the company: nothing to share. */
-const NOT_TRAITS = new Set(["place_id", "phone", "address", "email", "contact", "contact_source", "contact_checked", "ncua_charter", "phone_for", "email_for", "email_likely", "contact_page", "about", "linkedin", "careers_page", "acquired", "legal_name", "bank_facts_date", "fdic_cert", "trigger", "trigger_date", "email_subject", "email_body", "app_name", "app_updated", "npm_top", "github_org"]);
+const NOT_TRAITS = new Set(["place_id", "phone", "address", "email", "contact", "contact_source", "contact_checked", "ncua_charter", "phone_for", "email_for", "email_likely", "email_style", "main_phone", "contact_page", "about", "linkedin", "careers_page", "acquired", "legal_name", "bank_facts_date", "fdic_cert", "trigger", "trigger_date", "email_subject", "email_body", "app_name", "app_updated", "npm_top", "github_org"]);
 /** "loan_growth_pct=8-14" → "Loan growth, 1 year: 8-14%". */
 const nice = (f: string) => { const [k = "", v = ""] = f.split(/=(.*)/s); return pct(nameOf(k), CHARTER[v.toUpperCase()] && k === "charter_type" ? CHARTER[v.toUpperCase()] : (/^[a-z]{2}$/.test(v) ? v.toUpperCase() : k === "core_provider" ? v.replace(/^./, (c) => c.toUpperCase()).replace(/ ./g, (c) => c.toUpperCase()) : v).replace(/\d{5,}/g, (n) => Number(n).toLocaleString("en-US", { notation: "compact" }))).join(": "); };
 const times = (lift: number) => { const x = Math.exp(lift); return x >= 10 ? `${Math.round(x)}×` : `${x.toFixed(1)}×`; };

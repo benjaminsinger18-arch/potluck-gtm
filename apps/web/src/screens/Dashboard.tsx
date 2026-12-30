@@ -7,17 +7,14 @@ import { go } from "@/lib/router";
 import { cn, sayDay, today } from "@/lib/utils";
 import { SETTINGS_SECTION, openAccounts, openOnCompanies as openOn } from "@/lib/openOn";
 import { Breakdown } from "@/components/Breakdown";
-import { CoinPot } from "@/components/CoinPot";
 import { PotDialog } from "@/components/PotDialog";
-import { GRADE_NAME, coinsOf } from "@/lib/coins";
-import { useIcons } from "@/lib/icons";
+import { coinsOf } from "@/lib/coins";
 import { CAN_APOLLO } from "@/lib/meta";
 import { sayChange } from "@/components/Fields";
 import { CompanyTable } from "@/components/CompanyTable";
 import { openSent } from "@/lib/draft";
 import { SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
-import { PotOfGold } from "./PotOfGold";
 
 const TIER_COLORS: Record<string, string> = { A: "#f0b429", B: "#a9bab5", C: "#cb8250", CUSTOMER: "#3b82d6", CHECK: "#e08a3a", ENTERPRISE: "#7c5cd6", OFFSHORE: "#748a7c", EXCLUDED: "#4c6255" };
 const TIER_NAMES: Record<string, string> = { A: "Group A", B: "Group B", C: "Group C", ENTERPRISE: "Enterprise", CHECK: "To check", CUSTOMER: "Customers", OFFSHORE: "Offshore", EXCLUDED: "Excluded" };
@@ -26,11 +23,11 @@ const HOT_KINDS = ["increased", "list_added", "changed"];
 function Panel({ title, to, label = "All", children, flush }: { title: ReactNode; to?: () => void; label?: string; children: ReactNode; flush?: boolean }) {
   return (
     <section className="panel min-w-0 overflow-hidden rounded-2xl">
-      <div className="flex min-h-11 items-center justify-between gap-3 border-b border-line px-4 py-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
+      <div className="flex min-h-14 items-center justify-between gap-3 border-b border-line px-5 py-3">
+        <h2 className="text-base font-semibold">{title}</h2>
         {to && <button type="button" onClick={to} className="flex items-center gap-1 rounded-md text-xs text-mute hover:text-zinc-100">{label} <ArrowRight size={13} /></button>}
       </div>
-      <div className={cn(!flush && "p-4")}>{children}</div>
+      <div className={cn(!flush && "p-5")}>{children}</div>
     </section>
   );
 }
@@ -79,10 +76,9 @@ export function Dashboard() {
     { label: "New changes", v: hot, run: () => go("signals") },
   ];
 
-  const byId = useMemo(() => new Map(showing.map((s) => [s.account.id, s])), [everyone]); // eslint-disable-line react-hooks/exhaustive-deps
   // Best first, so the best coins land on top. Customers, excluded and the rest aren't up for grabs: no coin.
   const coins = useMemo(() => coinsOf(showing), [everyone]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [potOpen, setPotOpen] = useState(false), logos = CAN_APOLLO && !!ws.icons && !demo, iconOf = useIcons(coins, logos), coinOf = useMemo(() => new Map(coins.map((c) => [c.id, c])), [coins]);
+  const [potOpen, setPotOpen] = useState(false), logos = CAN_APOLLO && !!ws.icons && !demo;
   const inPot = (counts.get("A") ?? 0) + (counts.get("B") ?? 0), touched = touches(ws.drafts);
   // Who is still left: the ones you already wrote to or called don't need a first call.
   const next = sortByGroup(showing.filter((s) => ["A", "B"].includes(groupOf(s)) && !touched.has(s.account.id))), left = next.length, first = next[0];
@@ -92,17 +88,17 @@ export function Dashboard() {
 
   return (
     <div>
-      <SectionTitle title="Dashboard" doc="about" right={<ShimmerButton variant={first ? "ghost" : "melon"} onClick={() => go("find")}>Find prospects</ShimmerButton>} />
-      <section className="band bleed lamp -mt-6 mb-6" aria-label="Your pot">
-        <span className="glow" aria-hidden />
-        <div className="grid items-center gap-x-8 sm:grid-cols-[minmax(0,1fr)_15rem] lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="pb-4">
-            <p className="max-w-[18ch] font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-balance md:text-5xl">
+      <SectionTitle title="Dashboard" doc="about" right={<ShimmerButton variant={first ? "ghost" : "melon"} onClick={() => go("find")}>Find prospects</ShimmerButton>}>
+        <section aria-label="Your pot" className="pt-14 pb-4 md:pt-20 md:pb-8">
+            <p className="max-w-[14ch] font-display text-5xl leading-[1.02] font-extrabold tracking-[-0.03em] text-balance md:text-6xl">
               {coins.length && !inPot ? "No one worth a call yet." : coins.length && !left ? "You reached everyone." : coins.length ? <>{left.toLocaleString()} {left === 1 ? "company" : "companies"} worth a call.</> : "Your pot is empty."}
             </p>
-            {first && <ShimmerButton variant="rind" className="mt-4 max-w-full" onClick={() => openAccounts("all", first.account.id, list, touched.size ? "new" : undefined)}><span className="truncate">Start with {sayName(first.account.name)}</span> <ArrowRight size={16} className="shrink-0" aria-hidden /></ShimmerButton>}
+            <div className="mt-8 flex flex-wrap gap-3">
+            {first && <ShimmerButton size="lg" variant="rind" className="max-w-full" onClick={() => openAccounts("all", first.account.id, list, touched.size ? "new" : undefined)}><span className="truncate">Start with {sayName(first.account.name)}</span> <ArrowRight size={16} className="shrink-0" aria-hidden /></ShimmerButton>}
+            {coins.length > 0 && <ShimmerButton size="lg" variant="ghost" onClick={() => setPotOpen(true)}><Maximize2 size={15} aria-hidden /> Open the pot</ShimmerButton>}
+            </div>
             {coins.length ? (
-              <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1" aria-label="Groups in the pot">
+              <ul className="mt-10 flex max-w-md flex-col items-start gap-1.5" aria-label="Groups in the pot">
                 {([["A", "High potential targets"], ["B", "Contact next"], ["C", "Not a fit yet"]] as const).map(([t, what]) => (
                   <li key={t}>
                     <button type="button" onClick={() => openAccounts(t, undefined, list)} className="-mx-2 flex items-center gap-2 rounded-lg px-2 py-1 text-left hover:bg-ink-2">
@@ -112,30 +108,24 @@ export function Dashboard() {
                 ))}
                 {left > 0 && left < inPot && <li className="basis-full text-sm text-mute">That's A and B, minus the {(inPot - left).toLocaleString()} you already contacted.</li>}
               </ul>
-            ) : <p className="mt-4 max-w-xs text-mute">Every company you add becomes a coin. The best ones land on top.</p>}
-          </div>
-          <div className={cn("relative -mt-10", !coins.length && "max-sm:hidden", coins.length > 0 && "max-sm:mt-0")}>
-          <CoinPot rainbow quiet logos={(id) => iconOf(coinOf.get(id)?.domain)} onOpen={coins.length ? () => setPotOpen(true) : undefined} className="hidden h-48 sm:block" coins={coins} fallback={<PotOfGold coins={coins.length} className="h-40 w-auto" />} onPick={(id) => openAccounts("all", id, list)}
-            label={(id) => { const s = byId.get(id); return s && <span className="flex items-center gap-2.5"><TierBadge static tier={groupOf(s)} /><span className="min-w-0"><span className="line-clamp-2 font-semibold">{coinOf.get(id)?.name}</span><span className="text-mute">{coinOf.has(id) && `${GRADE_NAME[coinOf.get(id)!.metal][coinOf.get(id)!.grade]}, `}score {s.fit}</span></span></span>; }} />
-            {coins.length > 0 && <button type="button" onClick={() => setPotOpen(true)} className="tap mb-3 inline-flex items-center gap-1.5 rounded-lg border border-line bg-ink-2 px-2.5 py-1.5 text-xs font-semibold hover:bg-ink-3 sm:absolute sm:right-0 sm:bottom-2 sm:mb-0"><Maximize2 size={13} aria-hidden /> Open the pot</button>}
-          </div>
+            ) : <p className="mt-6 max-w-xs text-lg text-mute">Every company you add becomes a coin. The best ones land on top.</p>}
           <PotDialog open={potOpen} onClose={() => setPotOpen(false)} coins={coins} icons={logos} onIcons={CAN_APOLLO && !demo ? () => update((w) => ({ ...w, icons: true })) : undefined} onPick={(id) => { setPotOpen(false); openAccounts("all", id, list); }} />
-        </div>
-        <div className="grid grid-cols-3 border-t border-line md:grid-cols-6">
+        </section>
+      </SectionTitle>
+      <div className="mb-10 grid grid-cols-3 gap-x-4 gap-y-6 md:grid-cols-6">
           {stats.map((s) => (
-            <button key={s.label} type="button" onClick={s.run} className="flex flex-col py-2.5 pr-3 text-left hover:text-rind">
-              <span className="block font-display text-2xl font-bold tabular-nums">{s.v.toLocaleString()}</span>
-              <span className="block text-sm leading-tight text-mute">{s.label}</span>
+            <button key={s.label} type="button" onClick={s.run} className="flex flex-col rounded-lg text-left hover:text-rind">
+              <span className="block font-display text-4xl font-bold tracking-tight tabular-nums">{s.v.toLocaleString()}</span>
+              <span className="mt-1.5 block text-sm leading-tight text-mute">{s.label}</span>
             </button>
           ))}
-        </div>
-      </section>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
+      </div>
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <Panel flush title={list === "prospects" ? "Top prospects" : "Top companies"} to={ws.accounts.length ? () => openAccounts("all", undefined, list) : undefined}>
           {top.length ? <CompanyTable rows={top} reach icons={!!ws.icons} touched={touched} onOpen={(id) => openAccounts("all", id, list)} />
             : <div className="flex flex-col items-center gap-3 px-4 py-12 text-sm text-mute">None yet.{!ws.accounts.length && <ShimmerButton variant="ghost" onClick={() => openOn("potluck:import")}>Add companies</ShimmerButton>}</div>}
         </Panel>
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-1">
+        <div className="grid gap-8 md:grid-cols-2 xl:grid-cols-1">
           {risky && (
             <Panel title="Back up your work">
               <p className="text-sm text-mute">It's saved only in this browser. {ws.backedUp ? `Last backup ${sayDay(ws.backedUp)}.` : "Clearing the browser would erase it."}</p>

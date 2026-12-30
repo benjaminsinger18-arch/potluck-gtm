@@ -8,9 +8,8 @@ import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { Input, Modal, field } from "@/components/ui";
 import { toast } from "@/components/watermelon/toast";
 import { cn } from "@/lib/utils";
-import { PotOfGold } from "./PotOfGold";
-import { CoinPot } from "@/components/CoinPot";
-import type { PotCoin } from "@/components/CoinPotScene";
+import seeker from "@/art/seeker.webp";
+import seekerSmall from "@/art/seeker-s.webp";
 import { CAN_RESET, REPO_URL, docUrl } from "@/lib/meta";
 
 const FACTS = [
@@ -18,7 +17,6 @@ const FACTS = [
   { icon: ShieldCheck, text: "Stays on your device" },
   { icon: Cpu, text: "Any AI, or none" },
 ];
-const SHOW: PotCoin[] = Array.from({ length: 78 }, (_, i) => ({ id: String(i), metal: i < 56 ? "gold" : i < 70 ? "silver" : "copper" }));
 const STRENGTH = ["bg-flesh", "bg-[#f5933a]", "bg-[#f6c443]", "bg-rind"];
 
 export function Gate({ mode, onOpen, onLook, onNuked, onExists }: { mode: "new" | "locked"; onOpen: () => Promise<void> | void; onLook: () => Promise<void> | void; onNuked: () => void; onExists?: () => void }) {
@@ -79,26 +77,20 @@ export function Gate({ mode, onOpen, onLook, onNuked, onExists }: { mode: "new" 
   };
 
   return (
-    <div className="band relative min-h-full overflow-x-hidden">
-      <div className="mx-auto grid min-h-full max-w-6xl items-center gap-10 px-5 py-10 md:py-16 lg:[@media(max-height:760px)]:py-6 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
-        <div className="text-center lg:text-left">
-          <h1 className="font-brand text-6xl leading-[0.92] font-extrabold tracking-[-0.035em] md:text-7xl xl:text-8xl">
-            Find your pot of gold.
-          </h1>
-          <p className="mx-auto mt-5 max-w-[34ch] text-lg text-zinc-300 lg:mx-0">Find companies worth selling to, see who to call first, and write the first email.</p>
-          {<div className="mt-8 flex flex-col items-center gap-2 sm:flex-row sm:gap-4 lg:justify-start"><ShimmerButton size="lg" type="button" variant={isNew ? "melon" : "ghost"} disabled={looking} onClick={() => { setLooking(true); void Promise.resolve(onLook()).finally(() => setLooking(false)); }}>{looking ? "Opening…" : isNew ? "Look around first" : "See the sample"}</ShimmerButton><span className="text-sm text-mute">{isNew ? "Sample data. No password." : "Yours stays locked."}</span></div>}
-          <ul className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-mute lg:justify-start" aria-label="About">
-            {FACTS.map((f) => (
-              <li key={f.text} className="inline-flex items-center gap-1.5"><f.icon size={15} className="text-rind" /> {f.text}</li>
-            ))}
-            <li><a href={docUrl("about")} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 font-medium text-rind hover:underline"><Info size={15} /> About</a></li>
-          </ul>
+    <div className="band min-h-full lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(26rem,34%)]">
+      <div className="scene relative h-[58svh] min-h-96 lg:h-auto lg:min-h-full">
+        <div className="scene-box" aria-hidden>
+          <picture><source media="(max-width: 40rem)" srcSet={seekerSmall} /><img src={seeker} alt="" fetchPriority="high" /></picture>
+          <span className="gleam" />
         </div>
-
+        <h1 className="relative px-6 pt-7 font-brand text-[2.6rem] leading-[0.95] font-extrabold tracking-[-0.035em] text-white sm:text-6xl lg:px-14 lg:pt-14 xl:text-7xl">Find your<br />pot of gold.</h1>
+      </div>
+      <div className="flex flex-col justify-center px-6 py-12 lg:px-12 lg:py-14">
         <div className="mx-auto w-full max-w-sm">
-          <CoinPot rainbow coins={SHOW} className="-mx-4 mb-2 h-60 md:h-72 lg:[@media(max-height:760px)]:h-44" fallback={<PotOfGold className="h-auto w-56 md:w-64" />} />
+          <p className="text-xl leading-relaxed text-zinc-200">Find companies worth selling to, see who to call first, and write the first email.</p>
+          <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3"><ShimmerButton size="lg" type="button" variant={isNew ? "melon" : "ghost"} disabled={looking} onClick={() => { setLooking(true); void Promise.resolve(onLook()).finally(() => setLooking(false)); }}>{looking ? "Opening…" : isNew ? "Look around first" : "See the sample"}</ShimmerButton><span className="text-sm text-mute">{isNew ? "Sample data. No password." : "Yours stays locked."}</span></div>
           <motion.div key={shake} animate={shake ? { x: [0, -8, 8, -5, 5, 0] } : {}} transition={{ duration: 0.35 }}
-            className="panel relative rounded-3xl p-6">
+            className="relative mt-12 border-t border-line pt-10">
             <h2 className="font-display text-2xl font-bold">{isNew ? "Set a password" : "Welcome back"}</h2>
             {isNew && !CAN_RESET && <p className="mt-1 text-sm text-mute">No reset. Write it down.</p>}
             <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="mt-5 space-y-3" noValidate>
@@ -127,7 +119,13 @@ export function Gate({ mode, onOpen, onLook, onNuked, onExists }: { mode: "new" 
               <button type="button" onClick={() => (hint ? setResetOpen(true) : setNukeOpen(true))} className="tap mx-auto mt-4 block text-xs text-mute hover:text-flesh">Forgot it?</button>
             )}
           </motion.div>
-          <a href={REPO_URL} target="_blank" rel="noreferrer noopener" className="mx-auto mt-4 flex w-fit items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-100"><Github size={13} /> Source</a>
+          <ul className="mt-12 flex flex-wrap gap-x-5 gap-y-2.5 text-sm text-mute" aria-label="About">
+            {FACTS.map((f) => (
+              <li key={f.text} className="inline-flex items-center gap-1.5"><f.icon size={15} className="text-rind" /> {f.text}</li>
+            ))}
+            <li><a href={docUrl("about")} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 font-medium text-rind hover:underline"><Info size={15} /> About</a></li>
+            <li><a href={REPO_URL} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 hover:text-zinc-100"><Github size={14} /> Source</a></li>
+          </ul>
         </div>
       </div>
 

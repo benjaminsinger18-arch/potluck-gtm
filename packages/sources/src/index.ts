@@ -82,7 +82,7 @@ export async function enrich(
     while (next < out.length && !ctx.signal?.aborted) {
       const i = next++;
       let a = out[i]!;
-      const mine = ctx.buyerFor ? { ...ctx, buyer: ctx.buyerFor(a) } : ctx;
+      const mine = ctx.buyerFor ? { ...ctx, buyer: ctx.buyerFor(a), run: ctx } : ctx;
       // Every source is a different server, so one company asks them all at once. Added in order, so the first source still wins.
       const got = await Promise.all(sources.map((s) => (down(s) ? null : s.run(a, mine).then((r) => { bad.set(s.id, 0); return r; }, (e: Error) => {
         if (!ctx.signal?.aborted) { errors.push({ account: a.name, source: s.id, error: e.message }); bad.set(s.id, (bad.get(s.id) ?? 0) + 1); }

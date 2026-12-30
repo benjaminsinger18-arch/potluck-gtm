@@ -120,8 +120,8 @@ export const peeringdbSource: Source = {
   async run(a, ctx) {
     if (!a.domain) return {};
     // One load per run, shared by every company in it.
-    let f = footprints.get(ctx);
-    if (!f) { f = loadFootprint(ctx); footprints.set(ctx, f); }
+    let f = footprints.get(ctx.run ?? ctx);
+    if (!f) { f = loadFootprint(ctx); footprints.set(ctx.run ?? ctx, f); }
     return footprintOf(await f, a.domain) ?? {};
   },
 };
@@ -130,8 +130,8 @@ type Crt = { name_value: string; not_before: string }[];
 /** crt.sh turns away requests that come together, so each run asks one at a time, and stops asking after three failures in a row. */
 const crtLines = new WeakMap<SourceContext, { last: Promise<unknown>; failed: number }>();
 function askCrt(ctx: SourceContext, url: string): Promise<Crt | null> {
-  let q = crtLines.get(ctx);
-  if (!q) { q = { last: Promise.resolve(), failed: 0 }; crtLines.set(ctx, q); }
+  let q = crtLines.get(ctx.run ?? ctx);
+  if (!q) { q = { last: Promise.resolve(), failed: 0 }; crtLines.set(ctx.run ?? ctx, q); }
   const line = q, get = () => cachedJson(ctx, url) as Promise<Crt | null>;
   const mine = line.last.then(async () => {
     if ((await ctx.cache?.get(`src:${url}`)) !== undefined) return get();

@@ -26,7 +26,7 @@
   --color-rind: var(--rind);
   --color-rind-2: var(--rind-2);
   --color-lime: var(--lime);
-  --color-seed: #0f2419;
+  --color-seed: #1b2233;
   --color-peach: var(--peach);
   --color-grape: var(--grape);
   --color-sky: var(--sky);
@@ -41,30 +41,32 @@
   --color-on-rind: var(--on-rind);
 }
 
-/* Light is the default; dark is a setting. Plain panels on a quiet page: emerald is for actions; gold, silver and copper are groups A, B and C. */
+/* Light is the default; dark is a setting. The colors come from Kittelsen's "Soria Moria": dusk hills, mist, and gold far off. Gold is for groups and the bands; dusk blue is for actions. */
 :root {
   color-scheme: light;
-  --ink: #f7f8f6;   /* page */
+  --mw: 100vw;      /* how wide the page beside the menu is */
+  --ink: #f1f3f7;   /* page: mist */
   --ink-2: #ffffff; /* paper */
-  --ink-3: #eef1ec; /* sunken */
-  --line: #dfe4dc;
-  --fg: #0f2419;    /* shamrock ink */
-  --mute: #5b6e61;
-  --flesh: #c8323b; --flesh-2: #a82831;      /* errors and destructive only */
-  --rind: #0b7d47; --rind-2: #3f9e3a; --on-rind: #ffffff; /* emerald: actions */
-  --lime: #ffdd6b;                            /* gold highlighter */
-  --peach: #8a5800; --grape: #6b3fd0; --sky: #0a6aa8; /* gold text, rainbow accents */
-  --z100: #0f2419; --z200: #1b3326; --z300: #2f4638; --z400: #4c6255; --z500: #748a7c; --z600: #9fb2a5; --z700: #cfdcd2; --z800: #e8efe9;
+  --ink-3: #e8ebf2; /* sunken */
+  --line: #d9dee8;
+  --fg: #1b2233;    /* dusk */
+  --mute: #58627a;
+  --flesh: #b8323b; --flesh-2: #97262f;      /* errors and destructive only */
+  --rind: #304a80; --rind-2: #4d6aa6; --on-rind: #ffffff; /* dusk blue: actions */
+  --lime: #ffdc7a;                            /* gold highlighter */
+  --peach: #865800; --grape: #66508a; --sky: #2a6593; /* gold text, heather, far hills */
+  --z100: #1b2233; --z200: #28314a; --z300: #3a4560; --z400: #4d5872; --z500: #737e97; --z600: #a0a9bd; --z700: #cdd3e0; --z800: #e4e8f0;
 }
+@media (min-width: 64rem) { :root { --mw: calc(100vw - 15rem); } }
 .dark {
   color-scheme: dark;
-  --ink: #0c1611; --ink-2: #132019; --ink-3: #1a2a21; --line: #26392d;
-  --fg: #eef7f0; --mute: #9bb0a2;
-  --flesh: #ff6b6b; --flesh-2: #ff9494;
-  --rind: #2fc27a; --rind-2: #8fd36a; --on-rind: #0f2419;
-  --lime: #f5c542;
-  --peach: #f5c542; --grape: #b49bff; --sky: #6cc6ff;
-  --z100: #eef7f0; --z200: #dbe8de; --z300: #c3d4c8; --z400: #9bb0a2; --z500: #768b7d; --z600: #586c5f; --z700: #39493f; --z800: #26332b;
+  --ink: #151a27; --ink-2: #1d2434; --ink-3: #273045; --line: #353f57;
+  --fg: #f1f3f8; --mute: #a5afc5;
+  --flesh: #ff8080; --flesh-2: #ffa3a3;
+  --rind: #f0c050; --rind-2: #f7d584; --on-rind: #2a1d00;
+  --lime: #f0c050;
+  --peach: #f0c050; --grape: #bda9e0; --sky: #8cc0ea;
+  --z100: #f1f3f8; --z200: #dfe4ee; --z300: #c6cedd; --z400: #a5afc5; --z500: #7f8aa3; --z600: #5f6a84; --z700: #434e68; --z800: #2f384e;
 }
 
 /* Your own color carries the whole screen: the greys lean to it too, so nothing green is left to clash. */
@@ -84,52 +86,58 @@
 :root[data-brand] { --rind: oklch(from var(--brand) min(l, 0.5) min(c, 0.2) h); --rind-2: oklch(from var(--brand) 0.6 min(c, 0.18) h); --on-rind: #ffffff; }
 .dark[data-brand] { --rind: oklch(from var(--brand) max(l, 0.76) min(c, 0.15) h); --rind-2: oklch(from var(--brand) 0.84 min(c, 0.12) h); --on-rind: #10140f; }
 
-/* The rock behind the ore on Prospects. */
-:root { --rock: #0b2118; }
-:root[data-brand] { --rock: oklch(from var(--brand) 0.22 min(c, .05) h); }
-
-/* The green baize: side menu, page head and sign-in. Its own small palette, the same in light and dark. */
+/* Dusk: side menu, page head and sign-in. Its own small palette, the same in light and dark. */
 .band {
   color-scheme: dark;
-  --ink: #0b3a26; --ink-2: #104730; --ink-3: #17573b; --line: #23664a;
-  --fg: #f4faf2; --mute: #b3d1c0;
-  --rind: #ffcf4a; --rind-2: #ffe08a; --on-rind: #2b1f00;
-  --flesh: #ffa3a3; --flesh-2: #ffbdbd; --peach: #ffcf4a;
-  --z100: #f4faf2; --z200: #e2f0e4; --z300: #cfe3d4; --z400: #c0d9ca; --z500: #a3c5b3; --z600: #7da491; --z700: #3f7d61; --z800: #1d5e42;
+  --ink: #1f2739; --ink-2: #2a3449; --ink-3: #35415a; --line: #414e6a;
+  --fg: #f7f5ef; --mute: #c0c9da;
+  --rind: #f0c050; --rind-2: #f7d584; --on-rind: #2a1d00;
+  --flesh: #ffa3a3; --flesh-2: #ffbdbd; --peach: #f0c050;
+  --z100: #f7f5ef; --z200: #e8e9ec; --z300: #d5dae4; --z400: #c3cbda; --z500: #a7b1c5; --z600: #828da5; --z700: #566381; --z800: #3a4560;
   background: var(--ink); color: var(--fg);
 }
 :root[data-brand] .band { --ink: oklch(from var(--brand) 0.3 min(c, 0.09) h); --ink-2: oklch(from var(--brand) 0.35 min(c, 0.1) h); --ink-3: oklch(from var(--brand) 0.4 min(c, 0.1) h); --line: oklch(from var(--brand) 0.46 min(c, 0.1) h); --mute: oklch(from var(--brand) 0.85 min(c, 0.04) h);
   --fg: oklch(from var(--brand) 0.975 min(c, .01) h); --rind: oklch(from var(--brand) 0.92 min(c, .05) h); --rind-2: oklch(from var(--brand) 0.96 min(c, .03) h); --on-rind: oklch(from var(--brand) 0.25 min(c, .09) h); --peach: oklch(from var(--brand) 0.85 min(c, .09) h);
   --z100: oklch(from var(--brand) 0.975 min(c, .01) h); --z200: oklch(from var(--brand) 0.94 min(c, .02) h); --z300: oklch(from var(--brand) 0.9 min(c, .03) h); --z400: oklch(from var(--brand) 0.86 min(c, .04) h);
   --z500: oklch(from var(--brand) 0.79 min(c, .05) h); --z600: oklch(from var(--brand) 0.7 min(c, .06) h); --z700: oklch(from var(--brand) 0.55 min(c, .09) h); --z800: oklch(from var(--brand) 0.44 min(c, .1) h); }
-.dark .band { --ink: #08291b; --ink-2: #0d3624; --ink-3: #13452f; --line: #1b523a; }
+.dark .band { --ink: #0f131e; --ink-2: #1a2131; --ink-3: #252e42; --line: #313b53; }
 /* Runs edge to edge under a centred page. The page frame clips what sticks out, so nothing scrolls sideways. */
 .bleed { position: relative; isolation: isolate; }
-.bleed::before { content: ""; position: absolute; z-index: -1; inset: 0 -100vmax; background: var(--ink); }
+.bleed::before { content: ""; position: absolute; z-index: -2; inset: 0 -100vmax; background: var(--ink); }
 
-/* Lamplight. One gold light on every screen, or your own color; it comes on once when the screen opens, and a small light follows the pointer. */
-[data-screen] { --lamp: #ffcf4a; }
+/* The painting behind a page title: on the right, melting into the band on the left, where the words are. */
+.art { position: absolute; z-index: -1; inset-block: 0; left: 50%; width: calc(var(--mw) + 1.5rem); transform: translateX(-50%); overflow: hidden; pointer-events: none; }
+.art img { position: absolute; inset-block: 0; right: 0; width: min(100%, 58rem); height: 100%; object-fit: cover; mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / .5) 38%, #000 70%); animation: lamp-on .8s ease-out both; }
+.art-wide img { width: 100%; mask-image: none; filter: brightness(1.05) saturate(.85); }
+.art-slim img { width: min(100%, 30rem); right: 11rem; mask-image: linear-gradient(90deg, transparent, #000 32%, #000 68%, transparent); }
+.art-wide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 82%, transparent), color-mix(in srgb, var(--ink) 45%, transparent) 42%, transparent 68%); }
+@media (max-width: 47.99rem) { .art:not(.art-wide) img { right: 0; mask-image: linear-gradient(90deg, rgb(0 0 0 / .12), rgb(0 0 0 / .75)); } .art-wide::after { background: color-mix(in srgb, var(--ink) 62%, transparent); } }
+/* Page tabs sit on the same painting as the title under them. */
+.page-tabs { z-index: 1; background: none; }
+.page-tabs::before { display: none; }
+.tabs-wrap:has(.page-tabs) + * .bleed:first-child::before, .tabs-wrap:has(.page-tabs) + * .bleed:first-child > .art { top: -3rem; }
+
+/* The lamp: a small gold light follows the pointer over a page head. */
+[data-screen] { --lamp: #f0c050; }
 :root[data-brand] [data-screen], :root[data-brand] .band { --lamp: oklch(from var(--brand) 0.72 min(c, .14) h); }
-.bleed::after {
-  content: ""; position: absolute; z-index: -1; inset: 0 -100vmax; pointer-events: none;
-  background: radial-gradient(38rem 15rem at calc(50% + 14rem) 0, color-mix(in srgb, var(--lamp, #ffcf4a) 30%, transparent), transparent 72%),
-    linear-gradient(var(--edge-line), var(--edge-line)) center bottom / 100% 2px no-repeat;
-  animation: lamp-on .7s cubic-bezier(.2, .8, .3, 1) both;
-}
-/* One thin line under every page title and on top of the phone's bottom bar: gold, or a lighter shade of your color. */
-:root { --edge-line: #d9a92e; }
-:root[data-brand] { --edge-line: oklch(from var(--brand) 0.62 min(c, .16) h); }
-.edge-top::before { content: ""; position: absolute; inset: -2px 0 auto; height: 2px; background: var(--edge-line); }
+
+/* Sign-in: the whole painting, sized so the gold on the horizon can be lit wherever it lands. */
+.scene { container-type: size; overflow: hidden; }
+.scene-box { --w: max(100cqw, 100cqh * 1.5225); position: absolute; width: var(--w); aspect-ratio: 1.5225; left: calc((100cqw - var(--w)) * .4); top: calc((100cqh - var(--w) / 1.5225) * .3); }
+.scene-box img { width: 100%; height: 100%; object-fit: cover; }
+.scene-box::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(27 34 51 / .62), rgb(27 34 51 / .28) 26%, transparent 42%); }
+.gleam { position: absolute; z-index: 1; left: 49%; top: 33%; width: 34%; height: 22%; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 205 92 / .75), rgb(255 190 70 / .25) 45%, transparent); mix-blend-mode: screen; animation: gleam 5s ease-in-out infinite alternate; }
+@keyframes gleam { from { opacity: .25; scale: .9; } to { opacity: 1; scale: 1.08; } }
+/* The picture at the foot of the menu fades into it. */
+.smith { mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent), linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-composite: intersect; filter: brightness(.8); opacity: .9; }
+.edge-top::before { content: ""; position: absolute; inset: -1px 0 auto; height: 1px; background: var(--line); }
 /* Page tabs and the title under them are one band with one lamp. */
 .page-tabs::after { display: none; }
 .tabs-wrap:has(.page-tabs) + * .bleed:first-child::after { top: -4rem; }
-/* Two bands in a row share one lamp. */
-.bleed:has(+ .bleed)::after { display: none; }
-.bleed + .bleed::after { top: -7rem; }
 @keyframes lamp-on { from { opacity: 0; } }
 .lamp > .glow {
   position: absolute; z-index: -1; left: 0; top: 0; width: 24rem; height: 24rem; margin: -12rem 0 0 -12rem; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .3s;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--lamp, #ffcf4a) 24%, transparent), transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--lamp, #f0c050) 24%, transparent), transparent);
   transform: translate(var(--mx, 0), var(--my, 0));
 }
 .lamp:hover > .glow { opacity: 1; }
@@ -147,7 +155,7 @@
 .metal-C { background: linear-gradient(90deg, #a5653a, #dfa578); }
 
 /* The main button. */
-.pop-press { box-shadow: 0 1px 2px rgb(6 32 20 / .28), inset 0 1px 0 rgb(255 255 255 / .18); }
+.pop-press { box-shadow: 0 1px 2px rgb(27 34 51 / .28), inset 0 1px 0 rgb(255 255 255 / .18); }
 .pop-press { position: relative; overflow: hidden; }
 .pop-press:hover:not(:disabled) { background: color-mix(in srgb, var(--rind) 88%, white); }
 .pop-press:active:not(:disabled) { transform: translateY(1px); }
@@ -170,7 +178,7 @@ body { @apply bg-ink text-zinc-100 font-sans antialiased; font-feature-settings:
 }
 
 /* The highlighter: things a human must check before sending. */
-.mark { color: #0f2419; background: linear-gradient(transparent 12%, var(--lime) 12%, var(--lime) 88%, transparent 88%); border-radius: 3px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.mark { color: #1b2233; background: linear-gradient(transparent 12%, var(--lime) 12%, var(--lime) 88%, transparent 88%); border-radius: 3px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
 ::selection { background: color-mix(in srgb, var(--lime) 80%, transparent); color: var(--fg); }
 @layer base { * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; } }
@@ -178,6 +186,7 @@ input[type="range"] { accent-color: var(--rind); }
 :focus-visible { outline: 2px solid var(--rind); outline-offset: 2px; border-radius: 6px; }
 
 @media (prefers-reduced-motion: reduce) {
+  .glow { display: none; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 

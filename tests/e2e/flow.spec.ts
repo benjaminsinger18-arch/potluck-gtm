@@ -96,7 +96,7 @@ test("phone: email, LinkedIn and call share one line on every company, and nothi
   const rows = page.locator("tbody tr");
   await expect(rows.first()).toBeVisible();
   const bad = await rows.evaluateAll((list) => list.filter((r) => {
-    const b = [...r.querySelectorAll("button")].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect());
+    const b = [...r.querySelectorAll("button, a[aria-label^=LinkedIn]")].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect());
     return b.length !== 3 || new Set(b.map((x) => Math.round(x.top))).size !== 1 || b.some((x) => x.right > innerWidth - 16) || r.getBoundingClientRect().height > 190; // two-line names and places, with a badge under them, included
   }).map((r) => r.getAttribute("aria-label")));
   expect(bad).toEqual([]);

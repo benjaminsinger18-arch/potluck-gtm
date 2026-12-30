@@ -9,6 +9,8 @@ export interface SourceContext {
   buyer?: string;
   /** The same, when it depends on the company. */
   buyerFor?: (a: Account) => string;
+  /** The whole run, when this is one company's copy of it. What a run loads once is kept under this. */
+  run?: SourceContext;
 }
 
 export interface SourceResult {

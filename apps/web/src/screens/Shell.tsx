@@ -15,7 +15,7 @@ import { onEgress, type EgressEvent } from "@/lib/egress";
 import { openOnCompanies } from "@/lib/openOn";
 import { REPO_URL, VERSION, GUIDE_URL } from "@/lib/meta";
 import { Tour, startTour } from "@/components/Tour";
-import { Lucky } from "@/components/Lucky";
+import { Wanderer } from "@/components/Art";
 import { Broken } from "@/components/Broken";
 import { followPointer } from "@/lib/lamp";
 import { cn } from "@/lib/utils";
@@ -89,7 +89,7 @@ function Nav({ active, onPick }: { active: Route; onPick?: () => void }) {
   const id = useId(), hub = hubOf(active), open = useOpenHub();
   return (
     <nav aria-label="Main">
-      <ul className="flex flex-col gap-1">
+      <ul className="flex flex-col gap-1.5">
         {HUBS.map((h) => {
           const on = hub === h, Icon = ICONS[h.id];
           return (
@@ -159,7 +159,7 @@ const openStyle = () => { try { sessionStorage.setItem(SETTINGS_SECTION, "style"
 function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () => void; onLock: () => void; saving: boolean }) {
   const { ws, demo } = useWs();
   return (
-    <div className="flex h-full flex-col gap-5 overflow-y-auto px-3 py-4">
+    <div className="flex h-full flex-col gap-6 overflow-y-auto px-4 py-6">
       <div className="px-2"><Brand />
         {(ws.brand.logo || (ws.brand.color && ws.profile.company)) && <button type="button" onClick={() => { openStyle(); onPick?.(); }} title="Your style" className="mt-3 flex w-full items-center gap-2.5 rounded-lg bg-ink-2 px-2.5 py-2 text-left text-sm font-semibold hover:bg-ink-3">
           {ws.brand.logo && <img src={ws.brand.logo} alt="" className="size-7 shrink-0 rounded-md bg-white object-contain p-0.5" />}<span className="truncate">{ws.profile.company || "Your company"}</span></button>}</div>
@@ -168,8 +168,8 @@ function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () =
         <Search size={15} /> <span className="flex-1 text-left">Search</span> <Kbd>{modKey}K</Kbd>
       </button>
       <Nav active={active} onPick={onPick} />
-      <div className="mt-auto hidden [@media(min-height:640px)]:block"><Lucky bow className="mx-auto mb-5 h-24 w-24" /></div>
-      <div className="-mt-5 flex flex-col gap-1 border-t border-line pt-3 [@media(max-height:639px)]:mt-auto">
+      <div className="mt-auto hidden [@media(min-height:760px)]:block"><Wanderer className="smith mb-5 h-48 w-full" /></div>
+      <div className="-mt-5 flex flex-col gap-1 border-t border-line pt-3 [@media(max-height:759px)]:mt-auto">
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => { onPick?.(); startTour(); }} className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><Compass size={15} /> Tour</button>
           <a href={GUIDE_URL} target="_blank" rel="noreferrer noopener" className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><FileText size={15} /> Guide</a>
@@ -255,7 +255,7 @@ export function Shell() {
       {demo && <SampleLinks />}
       <Tour ready={ws.onboarded && r !== "onboarding"} quiet={demo} />
       {!firstRun && (
-        <aside className="band hidden w-56 shrink-0 border-r border-line lg:block">
+        <aside className="band hidden w-60 shrink-0 lg:block">
           <Side active={r} onLock={lockNow} saving={saving} />
         </aside>
       )}
@@ -283,7 +283,7 @@ export function Shell() {
           </div>
         )}
         <main ref={main} tabIndex={-1} className="relative min-w-0 flex-1 !rounded-none !outline-none overflow-x-hidden overflow-y-auto">
-          <div className="overflow-x-clip px-4 pt-5 pb-16 md:px-8 md:pt-7">
+          <div className="overflow-x-clip px-4 pt-5 pb-20 md:px-10 md:pt-7">
             {r !== "onboarding" && <div className="tabs-wrap mx-auto max-w-7xl"><PageTabs active={r} /></div>}
             <Broken key={r}><Suspense fallback={null}><div data-screen={r} className="mx-auto max-w-7xl">{SCREENS[r]()}</div></Suspense></Broken>
           </div>

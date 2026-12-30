@@ -1,60 +1,30 @@
-import { useId } from "react";
 import { cn } from "@/lib/utils";
+import a from "@/art/seam-a.webp";
+import b from "@/art/seam-b.webp";
+import c from "@/art/seam-c.webp";
+import other from "@/art/seam-other.webp";
 
 export type Seam = "A" | "B" | "C" | "other";
 
-/** Light top, front (lit to shaded) and side of a bar, per metal. */
-const BAR = { A: ["#f7e0a0", "#e3b04b", "#b27d24", "#8a5d17"], B: ["#f4f7f7", "#c6cfd1", "#939fa3", "#6d797d"], C: ["#f0c2a2", "#c98058", "#94532f", "#6e3a1f"] } as const;
+const SEAMS: { id: Seam; label: string; src: string; at: string }[] = [
+  { id: "A", label: "High potential targets", src: a, at: "50% 50%" }, { id: "B", label: "Contact next", src: b, at: "50% 85%" },
+  { id: "C", label: "Not a fit yet", src: c, at: "50% 70%" }, { id: "other", label: "Other", src: other, at: "50% 30%" },
+];
 
-/** Three cast bars in the group's metal, or raw ore for the ones nobody sorted yet. */
-export function OreArt({ tier, className }: { tier: Seam; className?: string }) {
-  const id = useId();
-  if (tier === "other") return (
-    <svg viewBox="0 0 96 48" className={className} aria-hidden>
-      <path d="m20 44 4-15 12-9 13 4 6 20Z" fill="#6f7a75" /><path d="m24 29 12-9 5 9-9 6Z" fill="#a4aeaa" /><path d="m41 29 8-5 6 20H43Z" fill="#525c58" />
-      <path d="m48 44 3-19 13-11 14 9 4 21Z" fill="#7d8883" /><path d="m51 25 13-11 4 11-9 7Z" fill="#b6bfbc" /><path d="m68 25 10-2 4 21H70Z" fill="#59635f" />
-    </svg>
-  );
-  const [top, lit, front, side] = BAR[tier];
-  return (
-    <svg viewBox="0 0 96 48" className={className} aria-hidden>
-      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={lit} /><stop offset="1" stopColor={front} /></linearGradient></defs>
-      {[[8, 26], [46, 26], [27, 9]].map(([x, y]) => (
-        <g key={x} transform={`translate(${x} ${y})`}>
-          <path d="M0 18 5 6h25l5 12Z" fill={`url(#${id})`} /><path d="M5 6 11 0h23l-4 6Z" fill={top} /><path d="M30 6 34 0l7 11-6 7Z" fill={side} />
-          <path d="M11 11h13l1 3.500H10Z" fill="none" stroke={side} strokeOpacity=".55" strokeWidth=".8" />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-const SEAMS: { id: Seam; label: string }[] = [{ id: "A", label: "High potential targets" }, { id: "B", label: "Contact next" }, { id: "C", label: "Not a fit yet" }, { id: "other", label: "Other" }];
-
-/** The Prospects header: one stack of metal per group. Press one to see what is in it, press again for everything. */
+/** The Prospects header: one picture per group, from shining gold to fog. Press one to see who is in it, press again for everyone. */
 export function Mine({ counts, tab, onTab }: { counts: Record<Seam, number>; tab: string; onTab: (t: string) => void }) {
   return (
-    <div className="mine relative isolate mb-6 overflow-hidden rounded-2xl bg-(--rock)">
-      {/* Layers in the rock, drawn like a survey map. */}
-      <svg className="absolute inset-0 -z-10 h-full w-full" viewBox="0 0 1200 160" preserveAspectRatio="none" aria-hidden>
-        <g fill="none" stroke="#d3a144" strokeWidth="1" vectorEffect="non-scaling-stroke">
-          {Array.from({ length: 9 }, (_, i) => { const y = 6 + i * 20; return <path key={i} opacity={0.2 - i * 0.012} d={`M0 ${y + 14}C160 ${y - 12} 300 ${y + 34} 470 ${y + 10}S770 ${y - 14} 910 ${y + 12}s210 ${22 - i * 3} 290 -6`} />; })}
-        </g>
-      </svg>
-      <div className="grid grid-cols-4" role="group" aria-label="Groups">
-        {SEAMS.map((s, i) => {
-          const on = tab === s.id;
-          return (
-            <button key={s.id} type="button" aria-pressed={on} aria-label={`${s.label}, ${s.id === "other" ? "no group" : `group ${s.id}`}: ${counts[s.id]}`} onClick={() => onTab(on ? "all" : s.id)}
-              className={cn("relative flex min-w-0 flex-col-reverse items-start justify-end gap-2 px-2.5 py-3 text-left text-white transition-colors outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-[#e3b04b] focus-visible:ring-inset sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-5",
-                i > 0 && "border-l border-white/10", on && "bg-white/8", tab !== "all" && !on && "opacity-60 hover:opacity-100")}>
-              <span className="min-w-0"><span className="block font-display text-2xl leading-none font-bold tabular-nums sm:text-3xl">{counts[s.id]}</span><span className="mt-1.5 block text-xs leading-tight text-[#e9d9b4] sm:text-sm">{s.label}</span></span>
-              <OreArt tier={s.id} className="w-10 shrink-0 sm:w-14 lg:w-20" />
-              {on && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[#e3b04b]" />}
-            </button>
-          );
-        })}
-      </div>
+    <div className="mb-6 grid grid-cols-4 gap-2 sm:mb-8 sm:gap-4" role="group" aria-label="Groups">
+      {SEAMS.map((s) => {
+        const on = tab === s.id;
+        return (
+          <button key={s.id} type="button" aria-pressed={on} aria-label={`${s.label}, ${s.id === "other" ? "no group" : `group ${s.id}`}: ${counts[s.id]}`} onClick={() => onTab(on ? "all" : s.id)}
+            className={cn("group panel flex min-w-0 flex-col justify-start overflow-hidden rounded-xl text-left transition-[border-color,opacity]", on ? "border-rind ring-2 ring-rind" : "hover:border-zinc-600", tab !== "all" && !on && "opacity-65 hover:opacity-100")}>
+            <span className="block h-12 w-full overflow-hidden sm:h-28"><img src={s.src} alt="" style={{ objectPosition: s.at }} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" /></span>
+            <span className="block px-2.5 py-3 sm:px-5 sm:py-4"><span className="block font-display text-2xl leading-none font-bold tabular-nums sm:text-3xl">{counts[s.id]}</span><span className="mt-1.5 block text-xs leading-tight text-mute sm:mt-2 sm:text-sm">{s.label}</span></span>
+          </button>
+        );
+      })}
     </div>
   );
 }

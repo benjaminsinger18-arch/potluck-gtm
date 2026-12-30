@@ -23,6 +23,7 @@ Everything Potluck does and how it works. For a two-minute overview, open the ap
 - [A weekly routine](#a-weekly-routine)
 - [Troubleshooting](#troubleshooting)
 - [Security model](#security-model)
+- [Paintings](#paintings)
 
 ---
 
@@ -65,7 +66,7 @@ The menu has five parts. The other pages are tabs at the top of the page they be
 | **Drafts** | Email, LinkedIn, Call |
 | **Settings** | Settings, [Playbook](#playbook), [Ranking](#ranking) |
 
-On a phone the five parts sit at the bottom of the screen. **Ctrl+K** (⌘K on a Mac) opens any page by name. Lucky the leprechaun at the foot of the menu changes tools with the page you are on. He is only there for company.
+On a phone the five parts sit at the bottom of the screen. **Ctrl+K** (⌘K on a Mac) opens any page by name.
 
 ### What it doesn't do
 
@@ -86,7 +87,7 @@ You have three ways to run Potluck. All three are the same app.
 
 ![Video: getting started](img/video-getting-started.gif)
 
-After setup you land on the dashboard: your best companies, what changed, the next step, and a pot with a coin for each company, by group.
+After setup you land on the dashboard: your best companies, what changed, the next step. **Open the pot** shows a coin for each company, by group.
 
 ![Dashboard](img/dashboard.png)
 
@@ -478,9 +479,11 @@ The **Act now** tab lists new triggers on group A and B accounts that don't have
 
 **Open the pot** on the Dashboard shows every company as a coin with its logo (or a drawing of what the company does when it has none). Gold is group A, silver is B, copper is C, and each metal has three grades by score: 24, 18 and 14 karat gold, fine, sterling and coin silver, bright copper, bronze and rough copper. Press a coin to open its company.
 
-**Who to reach** sits on top of every company and every draft: a name and job title, a phone number, an email address and LinkedIn. Press **Find the ... on their website** and Potluck reads the company's own pages for whoever holds the job you sell to (the first buyer in your playbook). The number is theirs when the site prints one, else the department's line, else the main line, and it says which. Fax, lost-card and phone banking lines are never used. When the site gives no number, a second button asks OpenStreetMap; it sends the company's name and town, and the number is marked as a backup from the public map.
+**Who to reach** sits on top of every company and every draft: a name and job title, a phone number, an email address and LinkedIn. Press **Find the ... on their website** and Potluck reads the company's own pages for whoever holds the job you sell to (the first buyer in your playbook). A named person always comes first: their own number and address, then a colleague's in the same department, then the department's, then a senior person's. The main line and shared inboxes come last, and each one says whose it is. Fax, lost-card and phone banking lines are never used. When the site gives no number, a second button asks OpenStreetMap; it sends the company's name and town, and the number is marked **Map listing**.
 
 When the best answer isn't there, Potluck uses the next best one and says whose it is: a senior person who can point you on, the main line, a shared inbox, their contact form, or a search. A **likely address** is worked out only when at least two colleagues' printed addresses follow one pattern, and it is marked as not confirmed. LinkedIn opens a people search for that person at that company; Potluck doesn't read LinkedIn.
+
+In every list, the three icons do one thing each. **Phone** shows who you are about to call and a button that calls. **Email** shows the message to that person and a button that opens it in your mail app. **LinkedIn** opens in a new tab.
 
 Three tabs, one for each way to reach out: **Cold email**, **LinkedIn** and **Call script**. Each has its own drafts and templates.
 
@@ -546,6 +549,7 @@ If the bar at the top says something is missing (your product, postal address, o
 You then see every part: product, buyer, who to find, ranking rules, email, LinkedIn message, call script, follow-ups, companies to leave alone, and to-dos. What it says about good customers waits for you in the box on Ranking. Switch off what you don't want and press **Use all**. Each part goes where it is used: Ranking, Find, Drafts, Settings and the log. **Undo** puts everything back.
 
 - **Target:** your field and buyer. **Improve with AI** asks your AI to tighten the profile.
+- **Decision makers** (the second tab): who Potluck looks for at each company. The founder decides in a small company; in a big one it is the head of a team, and which team depends on the industry. Potluck fills in a sensible title for 15 kinds of company in three sizes. Type over any of them, or press **Fill in with AI** to fit them to what you sell.
 - **Your pack's card:** channels, buyers, rules to follow, free data sources.
 - **Log:** a dated record of decisions, weight changes and notes. Add your own as a decision, a to-do or a note.
 - **Export** the playbook and log as Markdown (it drops straight into Obsidian or any notes app).
@@ -763,3 +767,18 @@ From the command line, `potluck weekly accounts.csv` does steps 1 to 3 in one go
   - fetches only public internet addresses: private, loopback, link-local and cloud-metadata addresses are refused, and the resolved IP is pinned for the connection;
   - follows at most 3 redirects, each checked again; responses are capped at 5 MB and 15 seconds.
 - **Open source** (MIT): https://github.com/benjaminsinger18-arch/potluck-gtm
+
+## Paintings
+
+The pictures in Potluck are real paintings, all old enough to be in the public domain. The files come from Wikimedia Commons.
+
+| Where | Painting |
+|---|---|
+| Sign-in, Find, Market, Similar, group A | Theodor Kittelsen, *Far, far away Soria Moria Palace shimmered like gold*, 1900 |
+| Dashboard, group C | Joseph Wright of Derby, *Cavern, near Naples*, 1774 |
+| Prospects | Joseph Wright of Derby, *The Iron Forge Viewed from Without*, 1773 |
+| Settings, Playbook, Ranking, group B | Joseph Wright of Derby, *An Iron Forge*, 1772 |
+| Drafts | Arthur Rackham, Mime at the anvil, from *Siegfried & The Twilight of the Gods*, 1911 |
+| The menu | Arthur Rackham, Mime and the Wanderer, from the same book, 1911 |
+| Changes | Theodor Kittelsen, *Nøkken*, 1904 |
+| Companies, unsorted, empty pages | Theodor Kittelsen, *The Huldra Disappeared*, 1908 |

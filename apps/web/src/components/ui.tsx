@@ -6,7 +6,7 @@ import { Info, X } from "lucide-react";
 import { docUrl, type DocId } from "@/lib/meta";
 import { cn, hashOf } from "@/lib/utils";
 import { pictureOf } from "@/lib/pictures";
-import { Lucky } from "@/components/Lucky";
+import { Art, Fog } from "./Art";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
@@ -23,14 +23,19 @@ export function InfoLink({ doc, label, className }: { doc: DocId; label?: string
   );
 }
 
-export function SectionTitle({ title, sub, right, doc }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; doc?: DocId }) {
+/** `children` make it a tall opening: they sit under a small title, on the same painting. */
+export function SectionTitle({ title, sub, right, doc, children }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; doc?: DocId; children?: ReactNode }) {
   return (
-    <div className="band bleed lamp -mt-5 mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-6 pb-5 md:-mt-7 md:pt-8 md:pb-6">
+    <div className="band bleed lamp -mt-5 mb-8 pt-7 pb-8 md:-mt-7 md:mb-10 md:pt-10 md:pb-12">
+      <Art doc={doc} />
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-5">
       <div className="min-w-0">
-        <h1 className="flex items-center gap-1.5 font-display text-2xl font-bold tracking-tight text-balance md:text-[2rem] md:leading-tight">{title}{doc && <InfoLink doc={doc} label={typeof title === "string" ? title : undefined} className="mt-1" />}</h1>
-        {sub && <p className="mt-1 max-w-2xl text-sm text-mute">{sub}</p>}
+        <h1 className={cn("flex items-center gap-1.5 font-display font-bold tracking-tight text-balance", children ? "text-lg" : "text-3xl md:text-[2.5rem] md:leading-tight")}>{title}{doc && <InfoLink doc={doc} label={typeof title === "string" ? title : undefined} className="mt-1" />}</h1>
+        {sub && <p className="mt-2 max-w-2xl text-base text-mute">{sub}</p>}
       </div>
       {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
+      </div>
+      {children}
       <span className="glow" aria-hidden />
     </div>
   );
@@ -263,8 +268,8 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
 /** Empty state. `action` is the one thing to do next. */
 export function Empty({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line px-6 py-12 text-center">
-      {!icon && <Lucky className="mb-1 h-20 w-20" />}
+    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line px-6 py-16 text-center">
+      {!icon && <Fog className="mb-4 h-40 w-64 rounded-xl" />}
       {icon && <div className="mb-1 grid h-10 w-10 place-items-center rounded-lg bg-ink-3 text-rind">{icon}</div>}
       <h3 className="text-base font-semibold">{title}</h3>
       {children && <div className="max-w-sm text-sm text-mute">{children}</div>}
