@@ -73,11 +73,12 @@ function ProfileSection() {
   const { ws, update } = useWs();
   const set = <K extends keyof SenderProfile>(k: K, v: SenderProfile[K]) => update((w) => ({ ...w, profile: { ...w.profile, [k]: v } }));
   const h = hintsFor(ws.packId);
-  const field = (k: "company" | "product" | "senderName" | "postalAddress" | "valueProp" | "optOutLine", label: string, placeholder: string, wide?: boolean, req?: boolean) => (
+  const field = (k: "company" | "product" | "senderName" | "postalAddress" | "valueProp" | "optOutLine", label: string, placeholder: string, wide?: boolean, req?: boolean, long = wide) => (
     <div className={cn("relative min-w-0", wide && "sm:col-span-2")}>
       <label className="block">
         <span className="mb-1.5 block text-sm font-semibold text-zinc-200">{label}</span>
-        <Input value={ws.profile[k]} onChange={(e) => set(k, e.target.value)} placeholder={placeholder} aria-required={req || undefined} />
+        {long ? <Textarea rows={1} value={ws.profile[k]} onChange={(e) => set(k, e.target.value.replace(/\s*\n\s*/g, " "))} placeholder={placeholder} aria-required={req || undefined} className="field-sizing-content max-h-40 min-h-0 resize-none text-base leading-normal sm:text-sm" />
+          : <Input value={ws.profile[k]} onChange={(e) => set(k, e.target.value)} placeholder={placeholder} aria-required={req || undefined} />}
       </label>
       {req && !ws.profile[k] && <span aria-hidden className="absolute top-0.5 right-0 text-xs font-medium text-peach">Needed</span>}
     </div>
@@ -90,7 +91,7 @@ function ProfileSection() {
         {field("product", "Product", h.product, false, true)}
         {field("valueProp", "What it does", h.valueProp, true)}
         {field("senderName", "Your name", "Sam Rivera")}
-        {field("postalAddress", "Postal address", "123 Main St, Austin, TX 78701", false, true)}
+        {field("postalAddress", "Postal address", "123 Main St, Austin, TX 78701", false, true, true)}
         {field("optOutLine", "Opt-out line", "Not relevant? Reply 'no' and I won't follow up.", true)}
       </div>
       <Row title="I email the EU or UK">
@@ -291,7 +292,7 @@ function SourcesSection() {
         );
       })}
       {CAN_APOLLO && <div className="flex items-center gap-3 border-b border-line py-3.5">
-        <span className="flex-1 text-sm font-semibold">Company icons</span>
+        <div className="flex-1"><p className="text-sm font-semibold">Company icons</p><p className="mt-0.5 text-sm text-mute">Each company's logo from its own website, or from Wikidata when the site blocks it. No logo gets a drawing.</p></div>
         <Switch on={!!ws.icons} label="Company icons" onChange={(on) => { update((w) => ({ ...w, icons: on })); note(`Company icons turned ${on ? "on" : "off"}`, "decision"); }} />
       </div>}
       <h3 className="pt-5 pb-1 font-display text-sm font-bold">Find and Market</h3>
@@ -519,13 +520,13 @@ export function SettingsScreen() {
     <div>
       <SectionTitle title="Settings" doc="settings" />
       <div className="grid items-start gap-6 lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-10">
-        <nav aria-label="Settings sections" className="-mx-2 flex flex-wrap gap-x-0.5 lg:sticky lg:top-6 lg:mx-0 lg:flex-col lg:gap-1">
+        <nav aria-label="Settings sections" className="flex flex-wrap lg:sticky lg:top-6 lg:mx-0 lg:flex-col lg:gap-1">
           {nav.map((n) => {
             const on = n.id === sec;
             const Icon = n.icon;
             return (
               <button key={n.id} onClick={() => setSec(n.id)} aria-current={on ? "page" : undefined}
-                className={cn("relative flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm whitespace-nowrap transition-colors",
+                className={cn("relative flex shrink-0 items-center gap-2 rounded-xl px-2.5 py-2 text-left lg:gap-2.5 lg:px-3 text-sm whitespace-nowrap transition-colors",
                   on ? "font-semibold text-zinc-100" : "font-medium text-mute hover:text-zinc-100",
                   n.id === "danger" && !on && "hover:text-flesh", n.id === "danger" && "lg:mt-4")}>
                 {on && <motion.span layoutId="settings-nav" className="absolute inset-0 rounded-xl border border-line bg-ink-2" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}

@@ -85,3 +85,33 @@ describe("a long lookup", () => {
     expect(addNew(addNew(base, base, one), base, two)).toMatchObject({ fields: { x: 2, y: 1, z: 1 }, lists: { h: ["n"] } });
   });
 });
+
+describe("plants, grants and boards that name the company", () => {
+  it("counts a company's own plants, once a town, and adds up fines", async () => {
+    const f = (FacName: string, FacCity: string | null, FacState: string | null, n = "1", fine = "$0") => ({ FacName, FacCity, FacState, FacInspectionCount: n, FacTotalPenalties: fine });
+    const answer = (u: string) => (u.includes("get_qid") ? { Results: { Facilities: [f("SIERRA NEVADA BREWING CO", "CHICO", "CA", "2", "$1,500"), f("SIERRA NEVADA BREWING CO.", "MILLS RIVER", "NC"), f("SIERRA NEVADA BREWING CO.", "MILLS RIVER", "NC"), f("SIERRA NEVADA BREWING CO.", null, null), f("OLD SIERRA NEVADA BREWING SITE", "RENO", "NV", "9", "$9")] } } : { Results: { QueryID: "7", QueryRows: "5" } });
+    expect(await run("epa", acct("Sierra Nevada Brewing"), answer)).toEqual({ fields: { plants: 2, plant_inspections_5y: 5, epa_fines_5y_usd: 1500 }, lists: { plant_towns: ["Chico, CA", "Mills River, NC"] } });
+  });
+  it("a one-word name has to be the whole name, and a software company is never asked about", async () => {
+    let n = 0;
+    const answer = (u: string) => { n++; return u.includes("get_qid") ? { Results: { Facilities: [{ FacName: "BOSCH DAIRY", FacCity: "ONTARIO", FacState: "CA" }] } } : { Results: { QueryID: "7", QueryRows: "1" } }; };
+    expect(await run("epa", acct("Bosch", "bosch.com", { industry: "Manufacturing" }), answer)).toEqual({});
+    n = 0; expect(await run("epa", acct("Acme Robotics", "acme.com", { industry: "Software" }), answer)).toEqual({}); expect(n).toBe(0);
+  });
+  it("adds up research grants of the same name and state, newest first", async () => {
+    const w = (title: string, date: string, awardeeName: string, st = "MA") => ({ title, date, awardeeName, awardeeStateCode: st, fundsObligatedAmt: "250000" });
+    const r = await run("nsf", acct("Ginkgo Bioworks", "g.com", { state: "MA" }), () => ({ response: { award: [w("Old", "02/01/2023", "GINKGO BIOWORKS, INC."), w("New", "11/09/2025", "Ginkgo BioWorks"), w("Other", "01/01/2026", "Ginkgo Bioworks Europe"), w("Far", "01/01/2026", "Ginkgo Bioworks", "TX")] } }));
+    expect(r).toEqual({ fields: { research_grants_5y: 2, research_grants_usd: 500000, last_grant: "2025-11-09" }, lists: { grants: ["New (2025-11-09)", "Old (2023-02-01)"] } });
+  });
+  it("job boards that print a name must print the right one", async () => {
+    const jobs = (company: string) => (u: string) => (u.includes("smartrecruiters") ? { totalFound: 1, content: [{ name: "Loan Officer", company: { name: company } }] } : u.includes("lever") ? [] : { jobs: [] });
+    expect((await run("jobs", acct("Acme"), jobs("Acme Inc"))).fields).toEqual({ open_roles: 1, job_board: "smartrecruiters" });
+    expect((await run("jobs", acct("Acme"), jobs("Acme Fishing Tackle")))).toEqual({});
+    expect((await run("jobs", acct("Acme", "acme.com", { open_roles: 4 }), jobs("Acme Fishing Tackle"))).fields).toEqual({ open_roles: 0 }); // it had some, so none is news
+  });
+  it("reads the Czech register for Czech companies", async () => {
+    const c = (obchodniJmeno: string, o = {}) => ({ obchodniJmeno, datumVzniku: "2003-08-26", sidlo: { nazevObce: "Praha" }, ...o }), data = { ekonomickeSubjekty: [c("Alzo.cz a.s."), c("Alzo.cz s.r.o.", { datumZaniku: "2010-01-01" }), c("Alzo.cz Plus a.s.")] };
+    expect((await run("czechia", acct("Alzo.cz", "alzo.cz"), () => data)).fields).toEqual({ founded: 2003, city: "Praha" });
+    expect(await run("czechia", acct("Alzo.cz", "alzo.com"), () => data)).toEqual({});
+  });
+});

@@ -97,7 +97,7 @@ export function Playbook() {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-lg font-bold">Log</h2>
             <FluidTabs active={filter} onChange={setFilter} className="text-xs"
-              tabs={[{ id: "all", label: "All" }, { id: "open", label: `Open ${openCount}` }, { id: "decision", label: "Decisions" }]} />
+              tabs={[{ id: "all", label: "All" }, { id: "open", label: `To do ${openCount}` }, { id: "decision", label: "Decisions" }]} />
           </div>
           <form className="mb-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { note(text.trim(), kind); setText(""); } }}>
             <Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="w-auto shrink-0 py-2" aria-label="Type">
@@ -121,7 +121,7 @@ export function Playbook() {
                 <span className={cn("min-w-0 break-words", l.kind === "weight" && "text-mute", l.kind === "decision" && "text-zinc-100", l.kind === "note" && "text-zinc-400", l.kind === "open" && "font-semibold text-peach")}>{l.text}</span>
               </li>
             ))}
-            {!rows.length && <li className="py-6 text-center text-mute">{filter === "open" ? "Nothing open" : "Nothing logged yet"}</li>}
+            {!rows.length && <li className="py-6 text-center text-mute">{filter === "open" ? "Nothing to do" : "Nothing logged yet"}</li>}
           </ul>
         </Card>
       </div>

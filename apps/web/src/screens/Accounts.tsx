@@ -292,7 +292,7 @@ function Detail({ s, nav, onClose }: { s: ScoredAccount; nav?: PanelNav; onClose
   };
 
   return (
-    <CompanyPanel s={s} onClose={onClose} nav={nav} top={<>
+    <CompanyPanel s={s} icons={!!ws.icons} onClose={onClose} nav={nav} top={<>
         <div className="mb-4"><H3>Who to reach</H3><Ways a={a} /></div>
         <div className="mb-6 grid grid-cols-2 gap-2">
           {CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; return <ShimmerButton key={c.id} variant={c.id === "email" ? "melon" : "ghost"} onClick={() => startDraft(update, ws, s, c.id)}><Icon size={16} /> {CHANNEL_SAY[c.id]}</ShimmerButton>; })}
@@ -461,7 +461,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
             {kinds.length > 1 && <Select aria-label="Type" className={cn("min-w-32 flex-1 sm:w-44 sm:flex-none", !reached && "sm:ml-auto")} value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option>{kinds.map(([t, c]) => <option key={t} value={t}>{t} ({c})</option>)}</Select>}
             <div className={cn("relative min-w-32 flex-1 sm:w-full sm:max-w-56 sm:flex-auto", kinds.length < 2 && !reached && "sm:ml-auto")}>
               <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-mute" aria-hidden />
-              <Input type="search" aria-label={prospects ? "Search prospects" : "Search companies"} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} placeholder="Search" className="py-2 pr-9 pl-9" />
+              <Input type="search" aria-label={prospects ? "Search prospects" : "Search companies"} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} placeholder="Search" className={cn("py-2 pl-9", q ? "pr-9" : "pr-2")} />
               {q && <button onClick={() => setQ("")} aria-label="Clear search" className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-mute hover:text-zinc-100"><X size={14} /></button>}
             </div>
           </div>

@@ -696,10 +696,10 @@ test("Playbook: long entry, to-do, mark done, filters, sharpen without AI, expor
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByLabel("Log entry").fill("   ");
   await expect(page.getByRole("button", { name: "Add", exact: true })).toBeDisabled();
-  await page.getByText(/^Open 1$/).click();
+  await page.getByText(/^To do 1$/).click();
   await expect(page.getByRole("button", { name: /^Mark done/ })).toHaveCount(1);
   await page.getByRole("button", { name: /^Mark done/ }).click();
-  await expect(page.getByText("Nothing open")).toBeVisible();
+  await expect(page.getByText("Nothing to do")).toBeVisible();
   await page.getByText(/^Decisions$/).click();
   await expect(page.getByText(/^Done: QQQ/)).toBeVisible();
   await page.getByRole("button", { name: /Improve with AI/ }).click();

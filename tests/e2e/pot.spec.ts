@@ -14,7 +14,7 @@ test("The pot opens: a coin for each company, best metal first, and a coin opens
   expect(scores).toEqual([...scores].sort((a, b) => b - a));
   await pot.getByRole("button", { name: /Contact next/ }).click();
   await expect(pot.getByRole("listitem")).toHaveCount(4);
-  const first = pot.getByRole("listitem").first().getByRole("button"), name = (await first.innerText()).split("\n").map((x) => x.trim()).filter(Boolean)[1]!;
+  const first = pot.getByRole("listitem").first().getByRole("button"), name = (await first.innerText()).split("\n").map((x) => x.trim()).filter(Boolean)[0]!;
   await first.click();
   await expect(pot).toBeHidden();
   await expect(page.getByRole("dialog", { name: new RegExp(name) })).toBeVisible();

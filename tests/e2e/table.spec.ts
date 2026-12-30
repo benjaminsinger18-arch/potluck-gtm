@@ -2,12 +2,14 @@ import { expect, test } from "@playwright/test";
 import { TEST_PASSPHRASE } from "./fixtures";
 
 // Every optional column filled: reasons, type, place and contact.
-const CSV = `name,domain,employees,industry,city,state,contact,contact_title
+const FULL = `name,domain,employees,industry,city,state,contact,contact_title
 Copperleaf Manufacturing,copperleaf.example,760,manufacturing,Carson City,NV,Dana Reyes,Director of Engineering
 Orbitline Logistics,orbitline.example,420,logistics,Henderson,NV,Sam Okafor,Vice President
 Pinecrest Analytics,pinecrest.example,140,software,Las Vegas,NV,Priya Nair,Owner`;
+// No contacts: the reasons and the message buttons share the row.
+const BARE = FULL.split("\n").map((l) => l.split(",").slice(0, 6).join(",")).join("\n");
 
-test("company names stay readable in every table at every width", async ({ page }) => {
+for (const [kind, CSV] of [["with contacts", FULL], ["without contacts", BARE]] as const) test(`company names stay readable in every table at every width, ${kind}`, async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
   await page.getByLabel("Repeat password").fill(TEST_PASSPHRASE);
@@ -29,7 +31,7 @@ test("company names stay readable in every table at every width", async ({ page 
       await page.setViewportSize({ width, height: 900 });
       const name = page.locator("table").getByTitle("Copperleaf Manufacturing").first();
       await expect(name).toBeVisible();
-      await expect.poll(() => name.evaluate((e) => Math.min(e.scrollWidth, 90) <= e.clientWidth), { message: `${route} at ${width}` }).toBe(true);
+      await expect.poll(() => name.evaluate((e) => e.parentElement!.clientWidth >= 120), { message: `${route} at ${width}` }).toBe(true);
     }
   }
 });

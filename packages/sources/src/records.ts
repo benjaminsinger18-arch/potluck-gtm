@@ -2,7 +2,7 @@ import { norm, rootDomain, type Account, type FieldValue } from "@potluck/core";
 import type { Source, SourceContext } from "./types";
 import { cachedJson, siteForms, slugGuesses } from "./types";
 import { gdelt } from "./discover/news";
-import { sleep } from "./discover/util";
+import { niceName as nice, sleep } from "./discover/util";
 
 // Public records about a company. None needs a key. They are searched by name or website, so each one has to prove
 // it found the same company: another firm's numbers are worse than none.
@@ -135,6 +135,74 @@ export const finlandSource: Source = {
     const line = hit.mainBusinessLine?.descriptions?.find((x) => x.languageCode === "3")?.description, founded = Number((hit.businessId?.registrationDate ?? hit.registrationDate)?.slice(0, 4));
     const offices = (hit.addresses ?? []).flatMap((x) => x.postOffices ?? []), town = (offices.find((o) => o.languageCode === "1") ?? offices[0])?.city;
     return { fields: { ...(line ? { industry: line.toLowerCase() } : {}), ...(founded > 1600 ? { founded } : {}), ...(town ? { city: town.charAt(0) + town.slice(1).toLowerCase() } : {}), ...(hit.companySituations?.some((s) => s.type === "KONK" && !s.endDate) ? { bankrupt: true } : {}) } };
+  },
+};
+
+type Czech = { obchodniJmeno: string; datumVzniku?: string; datumZaniku?: string; sidlo?: { nazevObce?: string } };
+
+export const czechSource: Source = {
+  id: "czechia", label: "Czech companies", emoji: "🇨🇿",
+  blurb: "Founding year and town, for companies in Czechia.",
+  sends: "The company name, to the Czech company register. Only for companies in Czechia.",
+  hosts: ["ares.gov.cz"], browser: true,
+  async run(a, ctx) {
+    const name = plainName(a), bare = (n: string) => norm(n.replace(/,?\s+(?:a\.?\s?s\.?|s\.?\s?r\.?\s?o\.?|spol\. s r\.? ?o\.?)\s*$/i, ""));
+    if (!inLand(a, "cz", ["cz", "cze", "czechia", "czech republic", "česko"]) || name.length < 3) return {};
+    const j = (await cachedJson(ctx, "https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/vyhledat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ obchodniJmeno: name, pocet: 20, start: 0 }) })) as { ekonomickeSubjekty?: Czech[] } | null;
+    const same = (j?.ekonomickeSubjekty ?? []).filter((c) => !c.datumZaniku && bare(c.obchodniJmeno) === bare(name));
+    if (same.length !== 1) return {};
+    const founded = Number(same[0]!.datumVzniku?.slice(0, 4)), town = same[0]!.sidlo?.nazevObce;
+    return { fields: { ...(founded > 1600 ? { founded } : {}), ...(town ? { city: town } : {}) } };
+  },
+};
+
+/* ---------- factories and plants ---------- */
+
+const PLANTS = /\b(?:manufactur\w*|factor(?:y|ies)|industrial|machin\w*|steel|metals?|mills?|foundry|chemicals?|plastics?|paper|packag\w*|food\w*|beverages?|brew\w*|dairy|meats?|poultry|farms?|agri\w*|energy|electric\w*|power|oil|gas|refin\w*|mining|cement|concrete|lumber|wood|automotive|aerospace|semiconductors?|pharma\w*|textiles?|utilit\w*|water|waste|recycl\w*|logistics|freight|shipyards?)\b/i;
+type Plant = { FacName?: string | null; FacCity?: string | null; FacState?: string | null; FacInspectionCount?: string | null; FacTotalPenalties?: string | null };
+const epa = lane(700), EPA = "https://echodata.epa.gov/echo/echo_rest_services";
+
+export const plantsSource: Source = {
+  id: "epa", label: "Factories and plants", emoji: "🏭", late: 1,
+  blurb: "Where a US company's plants are, how often they were inspected and what they were fined. Only for companies that make, grow or move things.",
+  sends: "The company name, to the US Environmental Protection Agency's public API. Other kinds of company are skipped.",
+  hosts: ["echodata.epa.gov"], browser: true,
+  async run(a, ctx) {
+    const name = plainName(a), key = norm(name);
+    if (!PLANTS.test(`${a.name} ${a.fields.industry ?? ""} ${a.fields.segment ?? ""}`) || key.length < 4 || isCommon(name)) return {};
+    const c = epa(ctx), q = (await cachedJson(c, `${EPA}.get_facilities?${new URLSearchParams({ output: "JSON", p_fn: name.replace(/,? (?:inc|llc|ltd|corp|co)\.?$/i, ""), p_act: "Y", responseset: "300" })}`)) as { Results?: { QueryID?: string; QueryRows?: string } } | null;
+    if (!q?.Results?.QueryID || !Number(q.Results.QueryRows)) return {};
+    const all = ((await cachedJson(c, `${EPA}.get_qid?output=JSON&qid=${q.Results.QueryID}&pageno=1&qcolumns=1,3,4,43,62`)) as { Results?: { Facilities?: Plant[] } } | null)?.Results?.Facilities ?? [];
+    // The search also brings back others that only mention the name. "Bosch Dairy" is not Bosch, so a one-word name has to be the whole name.
+    const mine = all.filter((f) => { const n = norm(f.FacName ?? ""); return n === key || (key.includes(" ") && n.startsWith(`${key} `)); });
+    const towns = [...new Set(mine.filter((f) => f.FacCity && f.FacState).map((f) => `${nice(f.FacCity!)}, ${f.FacState}`))].sort();
+    if (!towns.length) return {};
+    const sum = (k: "FacInspectionCount" | "FacTotalPenalties") => mine.reduce((s, f) => s + (Number(String(f[k] ?? "").replace(/[$,]/g, "")) || 0), 0), fines = sum("FacTotalPenalties"), seen = sum("FacInspectionCount");
+    return { fields: { plants: towns.length, ...(seen ? { plant_inspections_5y: seen } : {}), ...(fines ? { epa_fines_5y_usd: fines } : {}) }, lists: { plant_towns: towns.slice(0, 12) } };
+  },
+};
+
+/* ---------- research money ---------- */
+
+type Award = { title?: string; date?: string; awardeeName?: string; awardee?: string; awardeeStateCode?: string; fundsObligatedAmt?: string };
+const nsf = lane(500);
+
+export const grantsSource: Source = {
+  id: "nsf", label: "Research grants", emoji: "🔬", late: 1,
+  blurb: "US National Science Foundation grants of the last five years: how many, how much, and for what. Often a young company with new money.",
+  sends: "The company name, to the National Science Foundation's public API.",
+  hosts: ["api.nsf.gov"], browser: true,
+  async run(a, ctx) {
+    const name = plainName(a).replace(/"/g, "");
+    if (name.length < 4 || isCommon(name)) return {};
+    const y = new Date().getUTCFullYear() - 5, state = String(a.fields.state ?? "").toUpperCase();
+    const j = (await cachedJson(nsf(ctx), `https://api.nsf.gov/services/v1/awards.json?${new URLSearchParams({ awardeeName: `"${name}"`, dateStart: `01/01/${y}`, rpp: "25", printFields: "title,date,awardeeName,awardee,awardeeStateCode,fundsObligatedAmt" })}`)) as { response?: { award?: Award[] } } | null;
+    const mine = (j?.response?.award ?? []).filter((w) => [w.awardeeName, w.awardee].some((n) => n && norm(n) === norm(name)) && (!/^[A-Z]{2}$/.test(state) || !w.awardeeStateCode || w.awardeeStateCode === state));
+    if (!mine.length) return {};
+    const iso = (d = "") => d.replace(/^(\d\d)\/(\d\d)\/(\d{4})$/, "$3-$1-$2");
+    mine.sort((x, z) => iso(z.date).localeCompare(iso(x.date)));
+    const usd = mine.reduce((s, w) => s + (Number(w.fundsObligatedAmt) || 0), 0);
+    return { fields: { research_grants_5y: mine.length, ...(usd ? { research_grants_usd: usd } : {}), last_grant: iso(mine[0]!.date) }, lists: { grants: mine.slice(0, 5).map((w) => `${(w.title ?? "").replace(/\s+/g, " ").trim()} (${iso(w.date)})`) } };
   },
 };
 

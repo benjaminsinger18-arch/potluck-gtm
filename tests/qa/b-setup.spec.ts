@@ -287,7 +287,7 @@ test.describe("Settings → Profile", () => {
     await route(page, "settings");
     await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
   }
-  const input = (page: Page, label: string) => page.locator("label", { hasText: label }).locator("input").first();
+  const input = (page: Page, label: string) => page.locator("label", { hasText: label }).locator("input, textarea").first();
 
   test("profile edits persist across reload and lock/unlock", async ({ page }) => {
     await freshVault(page);

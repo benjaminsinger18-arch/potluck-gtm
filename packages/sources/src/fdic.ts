@@ -8,7 +8,7 @@ const BANKISH = /\b(?:bank|banks|banc|bancorp|bankers|banking|trust|savings|nati
 const pct = (now: unknown, then: unknown) => (typeof now === "number" && typeof then === "number" && then > 0 ? Math.round(((now - then) / then) * 1000) / 10 : undefined);
 
 type Change = { CHANGECODE?: number; EFFDATE?: string; OFF_PCITY?: string; OFF_PSTALP?: string; OUT_INSTNAME?: string };
-const town = (c = "") => c.toLowerCase().replace(/(^|[\s.-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase());
+const town = (c = "") => c.toLowerCase().replace(/(^|[\s.-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase()).replace(/\b(O|D)'(\p{L})(?=\p{L}{2})/gu, (_m, a: string, b: string) => `${a}'${b.toUpperCase()}`);
 
 /** Branches opened and closed in the last year, and banks taken over in the last two: the best reasons to call one. */
 async function branchNews(ctx: SourceContext, cert: number, fields: Record<string, FieldValue>): Promise<Record<string, string[]>> {

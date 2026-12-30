@@ -6,15 +6,15 @@ import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { openAccounts } from "@/lib/openOn";
 import { cn } from "@/lib/utils";
-import { CHARTER, nameOf } from "@/components/Fields";
+import { CHARTER, nameOf, pct } from "@/components/Fields";
 import { Card, Chip, Empty, SectionTitle, Textarea, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
-/** "employees=50-199" → "employees 50-199". */
 /** Different for every company, or about the record and not the company: nothing to share. */
 const NOT_TRAITS = new Set(["place_id", "phone", "address", "email", "contact", "contact_source", "about", "linkedin", "careers_page", "acquired", "legal_name", "bank_facts_date", "fdic_cert", "trigger", "trigger_date", "email_subject", "email_body", "app_name", "app_updated", "npm_top", "github_org"]);
-const nice = (f: string) => { const [k = "", v = ""] = f.split(/=(.*)/s); return `${nameOf(k)}: ${CHARTER[v.toUpperCase()] && k === "charter_type" ? CHARTER[v.toUpperCase()] : (/^[a-z]{2}$/.test(v) ? v.toUpperCase() : k === "core_provider" ? v.replace(/^./, (c) => c.toUpperCase()).replace(/ ./g, (c) => c.toUpperCase()) : v).replace(/\d{5,}/g, (n) => Number(n).toLocaleString("en-US", { notation: "compact" }))}`; };
+/** "loan_growth_pct=8-14" → "Loan growth, 1 year: 8-14%". */
+const nice = (f: string) => { const [k = "", v = ""] = f.split(/=(.*)/s); return pct(nameOf(k), CHARTER[v.toUpperCase()] && k === "charter_type" ? CHARTER[v.toUpperCase()] : (/^[a-z]{2}$/.test(v) ? v.toUpperCase() : k === "core_provider" ? v.replace(/^./, (c) => c.toUpperCase()).replace(/ ./g, (c) => c.toUpperCase()) : v).replace(/\d{5,}/g, (n) => Number(n).toLocaleString("en-US", { notation: "compact" }))).join(": "); };
 const times = (lift: number) => { const x = Math.exp(lift); return x >= 10 ? `${Math.round(x)}×` : `${x.toFixed(1)}×`; };
 
 /** CSV only when the first line has a header-like cell (no dot). "a.com, b.io" stays a domain list. */
@@ -56,6 +56,10 @@ export function Lookalike() {
     return { ...w, lookalike: { ...w.lookalike, defs: has ? w.lookalike.defs.filter((x) => x.field !== d.field) : [...w.lookalike.defs, d] } };
   });
   const on = (f: string) => ws.lookalike.defs.some((d) => d.field === f);
+  // The ones in use when the page opened go first, and stay put while you tap.
+  const [first] = useState(() => new Set(ws.lookalike.defs.map((d) => d.field))), [allTraits, setAllTraits] = useState(false);
+  const traits = [...candidates.filter((d) => first.has(d.field)), ...candidates.filter((d) => !first.has(d.field))];
+  const hidden = first.size && !allTraits && traits.length > first.size + 6 ? traits.filter((d) => !first.has(d.field) && !on(d.field)) : [];
 
   const addCustomers = () => {
     let list;
@@ -129,7 +133,7 @@ export function Lookalike() {
             <h2 className="mb-2 font-display font-bold">Match on</h2>
             {candidates.length === 0 ? <p className="text-sm text-mute">No traits</p> : (
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Traits">
-                {candidates.map((d) => {
+                {traits.filter((d) => !hidden.includes(d)).map((d) => {
                   const active = on(d.field);
                   return (
                     <button key={d.field} onClick={() => toggle(d)} aria-pressed={active}
@@ -139,6 +143,7 @@ export function Lookalike() {
                     </button>
                   );
                 })}
+                {!!hidden.length && <button type="button" onClick={() => setAllTraits(true)} className="tap px-2 py-1.5 text-xs font-semibold text-rind hover:underline">+{hidden.length} more</button>}
               </div>
             )}
           </div>

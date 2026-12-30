@@ -285,7 +285,7 @@ Your own companies.
 
 **Special columns.** These are read as lists, split on `;` or `|`: `jobs`, `tech`, `mentions`, `repos`, `subdomains`, `notes`. Example: `tech` = `HubSpot;Slack;AWS`.
 
-**Icons** (hosted site) shows each company's own icon, read from its website through Potluck's server. Companies without a website, or whose site gives none, keep their letters. Turn it off in Settings → Data sources.
+**Icons** (hosted site) shows each company's own icon, read from its website through Potluck's server. A company with no logo anywhere gets a drawing of what it does, like a bank, a truck or a shop. Turn it off in Settings → Data sources.
 
 **The table** shows each account's group and score. Click a website to open it in a new tab. Click **Group**, **Company** or **Score** to sort; click again to reverse, a third time to go back to the default order. Click a row to see who to reach and how, then every rule that matched, with its points, and how close it is to your customers if you've used [Similar](#similar).
 
@@ -308,19 +308,22 @@ The table says exactly what each source sends, and to whom. Results are cached, 
 | Their website | The person who holds the job you sell to, with the number and address printed for them, what they do, LinkedIn page, careers page, news, shared inboxes, and the people named on their team page, unless its `robots.txt` says no | The company's web address, to Potluck's server, which reads the pages and keeps nothing. With `npx potluck-gtm serve`, your computer reads them instead | Browser, or helper app |
 | Map listing | A phone number, as a backup when their own website gives none | The company's name and town, to nominatim.openstreetmap.org | Browser |
 | US bank facts (FDIC) | Assets, deposits, profit, late loans, business loans, staff, growth, branches opened and closed, and banks they bought, for US banks | Up to four words of the name, to api.fdic.gov. Only for companies that look like banks | Browser |
-| Open jobs | Open jobs from public job boards | A guessed company slug (like `acme`), to the public Greenhouse, Lever and Ashby APIs | Browser |
+| Open jobs | Open jobs from public job boards | A guessed company slug (like `acme`), to the public Greenhouse, Lever, Ashby, SmartRecruiters and Workable APIs | Browser |
 | Tools they use | Email provider and SaaS tools, from public DNS records | The company domain, to Cloudflare's public DNS-over-HTTPS resolver | Browser |
 | Size and industry | Industry, HQ, size, parent company | The company domain, to the public Wikidata SPARQL endpoint | Browser |
 | Legal name and parent | Registered name, head office, parent company | The company name, to GLEIF, the public register of legal entities | Browser |
 | News headlines | Recent headlines that name the company | The company name, to the free GDELT news search (slow: one question every 8 seconds, asked last) | Browser |
 | iPhone app | Rating, number of ratings, last update | The company name, to Apple's public App Store search. Only an app that names the company's own website counts | Browser |
 | Government contracts | US federal contracts of the last two years, and which agencies | The company name, to api.usaspending.gov | Browser |
+| Factories and plants | Where the plants are, inspections and pollution fines of the last five years | The company name, to the US EPA (echodata.epa.gov). Only for companies that make, grow or move things | Browser |
+| Research grants | National Science Foundation grants of the last five years: how many, how much, and for what | The company name, to api.nsf.gov | Browser |
 | Website age | The year the web address was registered | The company domain, to the public registry for .com, .net and .org | Browser |
 | Website rank | How busy the website is, and if that is going up or down | The company domain, to Tranco | Browser |
 | Wikipedia interest | How many people read about them last month, and if that jumped | The company domain, to Wikidata, then the article's name, to Wikipedia's page counts | Browser |
 | French companies | Staff size, yearly sales, founding year, open offices | The company name, to the French register, only for companies in France | Browser |
 | Norwegian companies | Exact number of employees, founding year, town | The company name, to the Norwegian register, only for companies in Norway | Browser |
 | Finnish companies | Line of business, founding year, town | The company name, to the Finnish register, only for companies in Finland | Browser |
+| Czech companies | Founding year, town | The company name, to the Czech register, only for companies in Czechia | Browser |
 | FDA recalls | Drug, device and food recalls of the last three years | The company name, to api.fda.gov. Only for health and food companies | Browser |
 | Product recalls | US recalls of consumer products of the last three years | The company name, to saferproducts.gov | Browser |
 | Clinical trials | Trials running now | The company name, to ClinicalTrials.gov. Only for health companies | Browser |
@@ -426,7 +429,7 @@ Negative points push an account down.
 Learn which traits your existing customers share.
 
 1. Paste your customers' domains (one per line), or a CSV with company and domain columns. New ones are added to Companies too.
-2. Under **Match on**, pick the traits to compare (fields and lists). Numbers are grouped into ranges automatically.
+2. Under **Match on**, pick the traits to compare (fields and lists). Numbers are grouped into ranges automatically. The ones in use come first, and **+N more** shows the rest.
 3. Press **Find similar**. It needs at least 2 customers. Potluck computes the lift of each trait: how much more common it is among customers than among everyone else. Traits that fewer than 3 companies have are ignored.
 4. **Weight in ranking** sets how much this counts. Each account gets a **lookalike percentile**, and a **blend** score: `points + (percentile − 50) × weight`. The 0 to 99 score moves too, but stays in its group's range.
 
@@ -458,7 +461,7 @@ The **Act now** tab lists new triggers on group A and B accounts that don't have
 
 ![Drafts](img/drafts-letter.png)
 
-**Open the pot** on the Dashboard shows every company as a coin with its logo (or its letters until logos are on). Gold is group A, silver is B, copper is C, and each metal has three grades by score: 24, 18 and 14 karat gold, fine, sterling and coin silver, bright copper, bronze and rough copper. Press a coin to open its company.
+**Open the pot** on the Dashboard shows every company as a coin with its logo (or a drawing of what the company does when it has none). Gold is group A, silver is B, copper is C, and each metal has three grades by score: 24, 18 and 14 karat gold, fine, sterling and coin silver, bright copper, bronze and rough copper. Press a coin to open its company.
 
 **Who to reach** sits on top of every company and every draft: a name and job title, a phone number, an email address and LinkedIn. Press **Find the ... on their website** and Potluck reads the company's own pages for whoever holds the job you sell to (the first buyer in your playbook). The number is theirs when the site prints one, else the department's line, else the main line, and it says which. Fax, lost-card and phone banking lines are never used. When the site gives no number, a second button asks OpenStreetMap; it sends the company's name and town, and the number is marked as a backup from the public map.
 
@@ -732,7 +735,7 @@ From the command line, `potluck weekly accounts.csv` does steps 1 to 3 in one go
   - *Reset emails:* seals your email address and reset code into a token kept in your browser, and sends the code when you ask. It stores nothing.
   - *Apollo:* passes a lookup on with your own key. It stores and logs nothing.
   - *Website reader:* reads a company's home, about, team, contact and careers pages for Find info and Find. It stores and logs nothing.
-  - *Company icons:* reads an icon from a company's own website. No logo service is asked. It stores and logs nothing.
+  - *Company icons:* reads an icon or logo from a company's own website. No logo service is asked. When a site turns robots away, Potluck's server looks the web address up on Wikidata. A company with no logo anywhere gets a drawing of what it does. It stores and logs nothing.
 - **Content-Security-Policy** allows connections only to a fixed list of hosts, and the app blocks the ones you haven't turned on. No third-party scripts or fonts; everything is bundled.
 - **Activity log** records every attempt to reach the network, allowed or blocked.
 - **Privacy shield** pseudonymizes personal data before it reaches a cloud AI.

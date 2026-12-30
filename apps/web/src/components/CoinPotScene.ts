@@ -3,12 +3,13 @@ import {
   ExtrudeGeometry, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFSoftShadowMap,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, RepeatWrapping, RingGeometry, Scene, ShaderMaterial, ShadowMaterial, Shape, SRGBColorSpace, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from "three";
-import { lettersOf, type Grade, type Metal } from "@/lib/coins";
+import type { Grade, Metal } from "@/lib/coins";
+import { pictureOf } from "@/lib/pictures";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 /** Group A is gold, B silver, everything else copper. */
 export type { Metal } from "@/lib/coins";
-export interface PotCoin { id: string; metal: Metal; /** 1 is worth the most: brighter and bigger. */ grade?: Grade; /** Coins with a name carry their company's logo or letters. */ name?: string }
+export interface PotCoin { id: string; metal: Metal; /** 1 is worth the most: brighter and bigger. */ grade?: Grade; /** Coins with a name carry their company's logo, or a drawing of what it does. */ name?: string; type?: string }
 export interface PotHandle { hover: (clientX: number, clientY: number) => string | null; leave: () => void; /** Puts a logo on a coin. */ strike: (id: string, icon: string | null) => void; resize: () => void; dispose: () => void }
 
 const METAL: Record<Metal, string> = { gold: "#e2a63c", silver: "#b9c0c2", copper: "#a8623f" };
@@ -46,6 +47,9 @@ function standing(n: number, inside: number, i: number): Spot | null {
   return null;
 }
 
+/** Up close, copper coins lie in short straight rows on both sides, best ones nearest the pot. None in front, so none are cut off. */
+const SIDE_ROWS = [0.72, 0.14, -0.44], sideCols = (n: number) => Math.ceil(Math.ceil(n / 2) / SIDE_ROWS.length), sideX = (col: number) => 1.82 + col * 0.56;
+
 function place(coins: PotCoin[], close = false): Spot[] {
   // A coin with a company on it keeps its picture upright, give or take.
   const turn = (i: number, k: number) => (coins[i]!.name ? (rand(i, k) - 0.5) * 0.9 : rand(i, k) * 6.3);
@@ -57,10 +61,14 @@ function place(coins: PotCoin[], close = false): Spot[] {
       const stand = close ? standing(a, inside, i) : null; if (stand) { a++; return stand; }
       const n = a++, r = (RIM_R - COIN_R * 0.55) * spread * Math.sqrt((n + 0.4) / Math.max(1, inside)), t = n * GOLDEN;
       const slope = r / RIM_R;
-      const y = RIM_Y - 0.06 + tall * (1 - slope * slope) * (close ? 0.15 : 1) + rand(i, 1) * 0.05 + (face && !close ? (1 - n / inside) * Math.min(0.34, inside * 0.03) : 0);
+      const y = RIM_Y - (close ? 0.2 : 0.06) + tall * (1 - slope * slope) * (close ? 0.15 : 1) + rand(i, 1) * 0.05 + (face && !close ? (1 - n / inside) * Math.min(0.34, inside * 0.03) : 0);
       // Lean outward with the slope of the heap, plus some mess.
       const lean = 0.2 + slope * 0.62 + (rand(i, 2) - 0.5) * 0.42;
       return { pos: new Vector3(Math.cos(t) * r, y, Math.sin(t) * r), tilt: [Math.sin(t) * lean * (face ? 0.7 : 1) + face, turn(i, 3), -Math.cos(t) * lean], delay: 0.35 + (1 - n / Math.max(1, inside)) * 0.9 + rand(i, 4) * 0.12 };
+    }
+    if (close) {
+      const n = b++, at = Math.floor(n / 2);
+      return { pos: new Vector3((n % 2 ? 1 : -1) * sideX(Math.floor(at / SIDE_ROWS.length)), FLOOR_Y + 0.1, SIDE_ROWS[at % SIDE_ROWS.length]!), tilt: [0.35, 0, 0], delay: 0 };
     }
     const n = b++, t = n * GOLDEN + 0.6, k = Math.sqrt((n + 0.5) / Math.max(1, outside));
     const r = 1.25 + k * Math.min(1.45, 0.5 + outside * 0.018), layer = rand(i, 5) > 0.8 ? 1 : 0;
@@ -92,7 +100,7 @@ function stamp(plain = false): CanvasTexture {
 }
 
 /**
- * A picture for every coin, all on one sheet: the company's logo on white enamel, or its letters cut into the metal.
+ * A picture for every coin, all on one sheet: the company's logo on white enamel, or a drawing cut into the metal.
  * Each coin reads its own square of the sheet. Where the picture is see-through the metal shows.
  */
 function faces(list: PotCoin[], disc: BufferGeometry, metal: MeshStandardMaterial) {
@@ -100,12 +108,14 @@ function faces(list: PotCoin[], disc: BufferGeometry, metal: MeshStandardMateria
   const g = c.getContext("2d")!, at = new Map(list.map((x, i) => [x.id, i])), has = new Map<string, string>(), map = new CanvasTexture(c);
   map.colorSpace = SRGBColorSpace; map.anisotropy = 8;
   const square = (i: number) => [(i % side) * px, Math.floor(i / side) * px] as const;
-  const letters = (i: number) => {
-    const [x, y] = square(i), t = lettersOf(list[i]!.name ?? ""); g.clearRect(x, y, px, px);
-    g.font = `800 ${px * (t.length > 1 ? 0.56 : 0.72)}px "Bricolage Grotesque Variable", sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = "rgb(30 16 4 / .82)"; g.fillText(t, x + px / 2, y + px * 0.54);
+  const draw = (i: number) => {
+    const [x, y] = square(i); g.clearRect(x, y, px, px);
+    const k = (px * 0.78) / 24;
+    g.save(); g.translate(x + (px - 24 * k) / 2, y + (px - 24 * k) / 2); g.scale(k, k);
+    g.strokeStyle = "rgb(30 16 4 / .85)"; g.lineWidth = 2.1; g.lineCap = g.lineJoin = "round"; g.stroke(new Path2D(pictureOf(list[i]!.name ?? "", list[i]!.type)));
+    g.restore();
   };
-  list.forEach((_, i) => letters(i));
+  list.forEach((_, i) => draw(i));
   const cells = new Float32Array(list.length * 2); list.forEach((_, i) => { cells[i * 2] = i % side; cells[i * 2 + 1] = Math.floor(i / side); });
   disc.setAttribute("cell", new InstancedBufferAttribute(cells, 2));
   metal.onBeforeCompile = (s) => {
@@ -132,7 +142,7 @@ function faces(list: PotCoin[], disc: BufferGeometry, metal: MeshStandardMateria
         g.fillStyle = "#fff"; g.beginPath(); g.arc(x + r, y + r, r - 1, 0, 7); g.fill();
         g.save(); g.beginPath(); g.arc(x + r, y + r, r * 0.92, 0, 7); g.clip(); g.drawImage(img, x + r - w / 2, y + r - w / 2, w, w); g.restore();
         map.needsUpdate = true; then();
-      }).catch(() => { /* keeps its letters */ });
+      }).catch(() => { /* keeps its drawing */ });
     },
   };
 }
@@ -195,7 +205,8 @@ const bounce = (t: number) => {
 
 /**
  * Draws the pot. Throws when the browser has no hardware WebGL, so the caller can keep the flat picture.
- * It only draws while coins fall or the pointer moves: an idle dashboard costs nothing.
+ * It only draws while coins fall or a coin is picked out: an idle dashboard costs nothing.
+ * The pot itself never follows the pointer. Only in the opened pot (`close`) does the coin under it lift.
  */
 export function mountPot(canvas: HTMLCanvasElement, coins: PotCoin[], { still = false, rainbow = false, close = false }: { still?: boolean; rainbow?: boolean; close?: boolean } = {}): PotHandle {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
@@ -262,18 +273,17 @@ export function mountPot(canvas: HTMLCanvasElement, coins: PotCoin[], { still = 
   const layAll = () => { for (let i = 0; i < list.length; i++) pose(i, clock); mesh.instanceMatrix.needsUpdate = true; };
   layAll();
 
-  let raf = 0, last = 0, slow = 0, wantX = 0, wantY = 0, dead = false;
+  let raf = 0, last = 0, slow = 0, dead = false;
   const frame = (now: number) => {
     raf = 0; if (dead) return;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016; last = now;
     // A weak computer: skip to the end instead of a slideshow.
-    if (dt >= 0.1 && ++slow > 3) { clock = END - 0.001; still = true; wantX = wantY = 0; }
+    if (dt >= 0.1 && ++slow > 3) { clock = END - 0.001; }
     const falling = clock < END;
     if (falling) { clock = Math.min(END, clock + dt); layAll(); mesh.computeBoundingSphere(); }
     if (light) light.uniforms.grow!.value = Math.min(1, clock * 0.6);
-    world.rotation.y += (wantX - world.rotation.y) * 0.12; world.rotation.x += (wantY - world.rotation.x) * 0.12;
     renderer.render(scene, camera);
-    if (falling || Math.abs(wantX - world.rotation.y) + Math.abs(wantY - world.rotation.x) > 0.002) kick(); else last = 0;
+    if (falling) kick(); else last = 0;
   };
   const kick = () => { if (!raf && !dead) raf = requestAnimationFrame(frame); };
 
@@ -282,7 +292,7 @@ export function mountPot(canvas: HTMLCanvasElement, coins: PotCoin[], { still = 
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // Fit the wider of the coins and the pot, whatever shape the box is.
-    const wide = close ? 5.4 : rainbow ? 6.9 : list.some((c) => c.metal === "copper") ? 6.9 : 3.6, high = close ? 3.75 : rainbow ? 4.7 : 4.3, f = Math.tan((camera.fov * Math.PI) / 360) * 2;
+    const beside = list.filter((c) => c.metal === "copper").length, wide = close ? Math.max(beside ? 0 : 3.6, beside ? 2 * (sideX(sideCols(beside) - 1) + 0.4) : 0) : rainbow ? 6.9 : list.some((c) => c.metal === "copper") ? 6.9 : 3.6, high = close ? 3.75 : rainbow ? 4.7 : 4.3, f = Math.tan((camera.fov * Math.PI) / 360) * 2;
     const dist = Math.max(high / f, wide / f / camera.aspect);
     camera.position.set(0, dist * 0.36 + 0.3, dist * 0.94); camera.lookAt(0, close ? 0.22 : rainbow ? 0.55 : -0.12, 0); camera.updateProjectionMatrix();
     kick();
@@ -291,7 +301,7 @@ export function mountPot(canvas: HTMLCanvasElement, coins: PotCoin[], { still = 
 
   const ray = new Raycaster(), at = new Vector2();
   const setHot = (i: number) => {
-    if (i === hot) return;
+    if (!close || i === hot) return;
     const was = hot; hot = i;
     for (const j of [was, i]) if (j >= 0) pose(j, clock);
     mesh.instanceMatrix.needsUpdate = true; kick();
@@ -299,14 +309,13 @@ export function mountPot(canvas: HTMLCanvasElement, coins: PotCoin[], { still = 
   return {
     hover(x, y) {
       const b = canvas.getBoundingClientRect(); at.set(((x - b.left) / b.width) * 2 - 1, -((y - b.top) / b.height) * 2 + 1);
-      if (!still) { wantX = at.x * 0.28; wantY = -at.y * 0.06; }
-      if (clock < END) { kick(); return null; }
+      if (clock < END) return null;
       ray.setFromCamera(at, camera);
       // The hovered coin sits higher; test against its resting place too or it flickers at the edge.
-      const hit = ray.intersectObject(mesh)[0]; setHot(hit?.instanceId ?? -1); kick();
+      const hit = ray.intersectObject(mesh)[0]; setHot(hit?.instanceId ?? -1);
       return hit?.instanceId === undefined ? null : list[hit.instanceId]!.id;
     },
-    leave() { wantX = wantY = 0; setHot(-1); kick(); },
+    leave() { setHot(-1); },
     strike(id, icon) { art?.strike(id, icon, kick); },
     resize,
     dispose() { dead = true; cancelAnimationFrame(raf); mesh.dispose(); for (const t of trash.reverse()) t.dispose(); renderer.forceContextLoss(); },

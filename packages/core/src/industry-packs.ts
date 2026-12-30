@@ -210,7 +210,7 @@ export const INDUSTRY_PACKS: PackDef[] = [
   {
     id: "manufacturing", group: "sell", name: "Manufacturing & industrial", emoji: "🏭",
     blurb: "Plants and factories: size, sites, certifications, EPA and OSHA records.",
-    sources: ["jobs", "dns", "wikidata"],
+    sources: ["jobs", "dns", "wikidata", "epa"],
     channels: ["Trade shows (IMTS, FABTECH, PACK EXPO)", "Distributors and reps", "Phone", "Email", "MEP centers", "Associations (NAM, SME)", "LinkedIn (engineering, ops)"],
     personas: ["Plant manager", "VP Operations", "COO", "CFO", "Manufacturing engineering director", "Quality manager", "EHS manager", "Supply chain director", "IT/OT manager"],
     compliance: [CAN_SPAM, "Defense suppliers: ITAR/CMMC; never ask for controlled technical data"],
@@ -257,7 +257,7 @@ export const INDUSTRY_PACKS: PackDef[] = [
   {
     id: "life-sciences", group: "sell", name: "Life sciences & biotech", emoji: "🧬",
     blurb: "Biotech and pharma: trial phase, recruiting trials, funding and FDA records.",
-    sources: ["jobs", "dns", "wikidata"],
+    sources: ["jobs", "dns", "wikidata", "nsf"],
     channels: ["Email", "BIO, DIA and ASCO conferences", "Biotech cluster events (Boston, SF, San Diego, RTP)", "Investor and incubator intros", "LinkedIn"],
     personas: ["CEO/CSO", "VP Clinical Operations", "Head of R&D", "VP Quality", "Head of Regulatory", "CFO", "Lab operations manager"],
     compliance: ["No off-label claims", "Never request patient-level trial data", CAN_SPAM, EU],
@@ -369,7 +369,7 @@ export const INDUSTRY_PACKS: PackDef[] = [
   {
     id: "education", group: "sell", name: "Education (K-12 & universities)", emoji: "🏫",
     blurb: "School districts and colleges: enrollment, funding, E-Rate filings, budget timing.",
-    sources: ["dns", "jobs"],
+    sources: ["dns", "jobs", "nsf"],
     channels: ["Email", "State edtech associations (ISTE, CoSN)", "Purchasing co-ops (Sourcewell, OMNIA)", "Resellers", "Conferences", "RFPs and E-Rate filings"],
     personas: ["Superintendent", "CTO/Director of technology", "Curriculum director", "Business manager/CFO", "Provost", "CIO", "Procurement officer"],
     compliance: ["Student data: FERPA and COPPA; sign the state's data privacy agreement", "Follow district procurement rules and RFP quiet periods", CAN_SPAM],
@@ -390,7 +390,7 @@ export const INDUSTRY_PACKS: PackDef[] = [
   {
     id: "energy", group: "sell", name: "Energy, utilities & solar", emoji: "🔋",
     blurb: "Utilities, co-ops and installers: customers, interconnection queue, solar permits.",
-    sources: ["dns", "jobs"],
+    sources: ["dns", "jobs", "epa"],
     channels: ["Email", "APPA, NRECA and state co-op associations", "Solar installer networks", "Trade shows (DISTRIBUTECH, RE+)", "Phone"],
     personas: ["General manager/CEO", "VP Operations", "Director of grid engineering", "Key accounts manager", "Procurement", "Installer owner"],
     compliance: [CAN_SPAM, "Utility procurement often runs through formal RFPs"],

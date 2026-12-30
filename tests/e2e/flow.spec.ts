@@ -89,3 +89,38 @@ test("a change opens the company it is about", async ({ page }) => {
   await page.getByRole("button", { name: "Draft for Granite Notch Bank" }).click();
   await expect(page).toHaveURL(/drafts/);
 });
+
+test("phone: email, LinkedIn and call share one line on every company, and nothing is cut off", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/prospects");
+  const rows = page.locator("tbody tr");
+  await expect(rows.first()).toBeVisible();
+  const bad = await rows.evaluateAll((list) => list.filter((r) => {
+    const b = [...r.querySelectorAll("button")].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect());
+    return b.length !== 3 || new Set(b.map((x) => Math.round(x.top))).size !== 1 || b.some((x) => x.right > innerWidth - 16) || r.getBoundingClientRect().height > 190; // two-line names and places, with a badge under them, included
+  }).map((r) => r.getAttribute("aria-label")));
+  expect(bad).toEqual([]);
+});
+
+test("Similar: traits in use come first, the rest are one tap away and stay put", async ({ page }) => {
+  await page.goto("/#/lookalike");
+  const chips = page.getByRole("group", { name: "Traits" }).locator("button[aria-pressed]");
+  await expect(chips.first()).toBeVisible();
+  const used = await chips.count();
+  await expect(chips.and(page.locator('[aria-pressed="true"]'))).toHaveCount(used);
+  await page.getByRole("button", { name: /^\+\d+ more$/ }).click();
+  expect(await chips.count()).toBeGreaterThan(used + 6);
+  const first = await chips.first().innerText();
+  await chips.first().click();
+  await expect(chips.first()).toHaveAttribute("aria-pressed", "false");
+  await expect(chips.first()).toHaveText(first);
+});
+
+test("Settings: a long line about the product shows in full and stays one line of text", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/settings");
+  const box = page.getByLabel("What it does");
+  await box.fill("reads loan files\nand flags what is missing before the underwriter opens them");
+  await expect(box).toHaveValue("reads loan files and flags what is missing before the underwriter opens them");
+  expect(await box.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+});

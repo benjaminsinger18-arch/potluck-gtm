@@ -32,7 +32,11 @@ export async function shrink(src: string, SIZE = 64): Promise<string | null> {
   const g = c.getContext("2d");
   if (!g) return null;
   g.drawImage(img, (SIZE - w * k) / 2, (SIZE - h * k) / 2, w * k, h * k);
-  if (!g.getImageData(0, 0, SIZE, SIZE).data.some((v, n) => n % 4 === 3 && v > 40)) return null; // see-through
+  const d = g.getImageData(0, 0, SIZE, SIZE).data; let seen = 0, white = 0;
+  for (let n = 0; n < d.length; n += 4) if (d[n + 3]! > 40) { seen++; if (Math.min(d[n]!, d[n + 1]!, d[n + 2]!) > 225) white++; }
+  if (!seen) return null; // see-through
+  // A white logo made for a dark page can't be seen on our white tile, so it gets a dark ground.
+  if (white > seen * 0.97 && seen < SIZE * SIZE * 0.95) { g.globalCompositeOperation = "destination-over"; g.fillStyle = "#1f3a30"; g.fillRect(0, 0, SIZE, SIZE); }
   return c.toDataURL("image/png");
 }
 

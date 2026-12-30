@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
  * Mouse only: everything it opens must also be reachable from a normal control on the screen.
  */
 export function CoinPot({ coins, label, onPick, rainbow, quiet, close, logos, onOpen, fallback, className }: {
-  coins: PotCoin[]; label?: (id: string) => ReactNode; onPick?: (id: string) => void; rainbow?: boolean; /** Already full: no coins falling in. */ quiet?: boolean; /** Nearer, to read the coins. */ close?: boolean; /** A company's logo, for coins that have a name. Its letters are struck when there is none. */ logos?: (id: string) => string | null; /** A click beside the coins. */ onOpen?: () => void; fallback: ReactNode; className?: string;
+  coins: PotCoin[]; label?: (id: string) => ReactNode; onPick?: (id: string) => void; rainbow?: boolean; /** Already full: no coins falling in. */ quiet?: boolean; /** Nearer, to read the coins. */ close?: boolean; /** A company's logo, for coins that have a name. A drawing of what it does until then. */ logos?: (id: string) => string | null; /** A click beside the coins. */ onOpen?: () => void; fallback: ReactNode; className?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null), pot = useRef<PotHandle | null>(null);
   const [state, setState] = useState<"wait" | "on" | "off">("wait");

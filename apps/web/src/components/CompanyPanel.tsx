@@ -1,8 +1,9 @@
 import { useEffect, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
-import { groupOf, type ScoredAccount } from "@potluck/core";
-import { TierBadge } from "@/components/ui";
+import { groupOf, typeOf, type ScoredAccount } from "@potluck/core";
+import { CAN_APOLLO } from "@/lib/meta";
+import { CompanyIcon, TierBadge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 export const H3 = ({ children }: { children: ReactNode }) => <h3 className="mb-2 text-xs font-semibold text-mute">{children}</h3>;
@@ -13,7 +14,7 @@ const SLIDE = { from: (still: boolean) => (still ? { x: 0, opacity: 1 } : { x: 4
 const FADE = { from: (still: boolean) => ({ opacity: still ? 1 : 0 }), in: { opacity: 1 }, out: (still: boolean) => ({ opacity: 0, transition: { duration: still ? 0 : 0.15 } }) };
 
 /** One company, sliding in from the right: group, score, website and the reasons. The rest is the caller's. */
-export function CompanyPanel({ s, score = s.fit, onClose, top, nav, children }: { s: ScoredAccount; score?: number; onClose: () => void; /** Shown before the reasons. */ top?: ReactNode; nav?: PanelNav; children: ReactNode }) {
+export function CompanyPanel({ s, score = s.fit, onClose, top, nav, icons = false, children }: { s: ScoredAccount; score?: number; onClose: () => void; /** Shown before the reasons. */ top?: ReactNode; nav?: PanelNav; /** Real logos are on; else a drawing. */ icons?: boolean; children: ReactNode }) {
   const a = s.account;
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -35,7 +36,8 @@ export function CompanyPanel({ s, score = s.fit, onClose, top, nav, children }: 
         custom={still} variants={SLIDE} initial="from" animate="in" exit="out" transition={{ duration: 0.15 }}
         className="pop fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto px-6 pb-6 outline-none">
         <div className="band -mx-6 mb-5 flex items-start justify-between gap-3 px-6 py-6">
-          <div className="min-w-0">
+          <CompanyIcon name={a.name} domain={a.domain} type={typeOf(a)} on={CAN_APOLLO && icons} className="mt-0.5 h-12 w-12 rounded-xl" />
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2"><TierBadge tier={groupOf(s)} />{s.grade && <TierBadge tier={s.tier} />}<span className="font-display text-xl font-bold tabular-nums">{score}</span><span className="text-sm text-mute tabular-nums">{s.score} pts</span></div>
             <h2 className="mt-2 line-clamp-2 font-display text-2xl leading-tight font-bold break-words" title={a.name}>{a.name}</h2>
             {a.domain && <a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" className="text-sm text-mute hover:text-rind hover:underline">{a.domain}</a>}

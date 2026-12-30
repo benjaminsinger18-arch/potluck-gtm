@@ -78,13 +78,16 @@ describe("connectors", () => {
     expect(detectTech(["google-site-verification=abc", "MS=ms1"], [])).toEqual(["Microsoft 365"]);
     expect(detectTech(["v=spf1 include:_spf.google.com ~all"], [])).toEqual(["Google Workspace"]);
     expect(detectTech(["v=spf1 include:123.spf04.hubspotemail.net ~all"], [])).toEqual(["HubSpot"]);
+    expect(detectTech(["dropbox-domain-verification=x1"], [])).toEqual(["Dropbox"]);
+    expect(detectTech(["google-site-verification=aWixGongOkta9", "notional-finance=1"], [])).toEqual([]);
+    expect(detectTech(["docusign=05958488-4752"], [])).toEqual(["DocuSign"]);
   });
   it("jobs: the fullest board wins, leftovers go, no board is not zero roles", async () => {
     const run = (f: (u: string) => Response) => getSource("jobs")!.run(acct(), ctx(f));
     const r = await run((u) => (u.includes("greenhouse") ? json({ jobs: [{ title: "Copy of Chief Legal Officer" }] }) : u.includes("ashby") ? json({ jobs: [{ title: "Engineer" }, { title: "Designer" }] }) : json(null, 404)));
     expect(r.fields).toMatchObject({ open_roles: 2, job_board: "ashby" });
     expect(await run(() => json(null, 404))).toEqual({});
-    expect((await run((u) => (u.includes("greenhouse") ? json({ jobs: [] }) : json(null, 404)))).fields).toEqual({ open_roles: 0 });
+    expect((await run((u) => (u.includes("greenhouse") ? json({ jobs: [] }) : json(null, 404))))).toEqual({}); // an empty board may be one they left behind
     await expect(run(() => json({}, 500))).rejects.toThrow(/did not answer/);
   });
   it("GitHub: only an organization with the company's own website", async () => {

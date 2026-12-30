@@ -87,7 +87,7 @@ export function Resellers() {
       )}
       <PickBar n={chosen.length} onClear={() => setPicked(new Set())} onAdd={() => keep(chosen)} />
       <AnimatePresence>{look && (
-        <CompanyPanel key={look.account.id} s={look} onClose={() => setSeen(null)}>
+        <CompanyPanel key={look.account.id} s={look} icons={!!ws.icons} onClose={() => setSeen(null)}>
           <H3>Fields</H3>
           <FieldList a={look.account} />
           <div className="mt-6 border-t border-line pt-4"><ShimmerButton size="sm" onClick={() => { keep([look]); setSeen(null); }}><Plus size={14} /> Add to Prospects</ShimmerButton></div>

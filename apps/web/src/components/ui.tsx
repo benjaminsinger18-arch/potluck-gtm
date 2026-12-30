@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 import { useIcon } from "@/lib/icons";
 import { Info, X } from "lucide-react";
 import { docUrl, type DocId } from "@/lib/meta";
-import { cn } from "@/lib/utils";
+import { cn, hashOf } from "@/lib/utils";
+import { pictureOf } from "@/lib/pictures";
 import { Lucky } from "@/components/Lucky";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 
@@ -156,21 +157,17 @@ export function Segmented<T extends string>({ options, value, onChange, label, c
 }
 
 const TILES = ["bg-[#0b7d47]", "bg-[#9c6300]", "bg-[#0a6aa8]", "bg-[#6b4fb0]", "bg-[#0d7f86]", "bg-[#a63d5c]"];
-/** Coloured tile with a company's first letters. The same name always gets the same colour. */
-export function Monogram({ name, className }: { name: string; className?: string }) {
-  let h = 2166136261;
-  for (const c of name) h = Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0;
-  h = (h ^ (h >>> 15)) >>> 0;
-  const letters = name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? "").join("").toUpperCase();
-  return <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg text-xs font-semibold text-white", TILES[h % TILES.length], className)}>{letters}</span>;
+/** The drawing for a company that has no logo: a bank, a truck, a shop. Takes the text color. */
+export function Picture({ name, type, className }: { name: string; type?: string; className?: string }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable="false" className={className}><path d={pictureOf(name, type)} /></svg>;
 }
 
-/** A company's own icon, or its letters. */
-export function CompanyIcon({ name, domain, on, className }: { name: string; domain?: string; on: boolean; className?: string }) {
+/** A company's own icon. Without one, a drawing of what it does on a coloured tile. The same company always looks the same. */
+export function CompanyIcon({ name, domain, type, on, className }: { name: string; domain?: string; type?: string; on: boolean; className?: string }) {
   const icon = useIcon(domain, on);
   return icon
     ? <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white p-1 ring-1 ring-black/10 ring-inset", className)}><img src={icon} alt="" className="size-full rounded-md object-contain" /></span>
-    : <Monogram name={name} className={className} />;
+    : <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white", TILES[hashOf(name) % TILES.length], className)}><Picture name={name} type={type} className="size-[58%]" /></span>;
 }
 
 /**

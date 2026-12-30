@@ -3,6 +3,13 @@ import { twMerge } from "tailwind-merge";
 
 export const cn = (...c: ClassValue[]) => twMerge(clsx(c));
 
+/** The same number for the same text, spread well enough to pick a color or a drawing. */
+export function hashOf(text: string): number {
+  let h = 2166136261;
+  for (const c of text) h = Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0;
+  return (h ^ (h >>> 15)) >>> 0;
+}
+
 export function download(name: string, data: string, type = "text/plain") {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = Object.assign(document.createElement("a"), { href: url, download: name });

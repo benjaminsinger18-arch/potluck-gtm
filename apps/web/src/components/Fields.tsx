@@ -12,6 +12,7 @@ export const NAMES: Record<string, string> = {
   web_rank: "Website rank", web_trend: "Website visits", wiki_views: "Wikipedia readers, last month", wiki_trend: "Wikipedia interest", staff_band: "Staff", sales_eur: "Yearly sales, euros", sales_year: "Sales year", open_offices: "Open offices", bankrupt: "Bankrupt", website_since: "Website since", legal_name: "Legal name", parent: "Parent company", founded: "Founded", ticker: "Stock", app_name: "iPhone app", app_rating: "App rating", app_ratings: "App ratings", app_updated: "App updated", fed_contracts_usd: "Federal contracts, 2 years", agencies: "Agencies", headlines: "Headlines",
   recalls_3y: "Recalls, 3 years", last_recall: "Last recall", recalls: "Recalls", trials_active: "Trials running", trials: "Trials", yearly_income_usd: "Yearly income", filing_year: "Tax year", net_income_usd: "Profit this year", bad_loans_pct: "Late loans %", branches_opened_1y: "Branches opened, 1 year", branches_closed_1y: "Branches closed, 1 year", new_branches: "New branches", acquired: "Bought",
   product_recalls_3y: "Product recalls, 3 years", last_product_recall: "Last product recall", product_recalls: "Product recalls", npm_packages: "Developer packages", npm_top: "Top package", npm_weekly: "Top package, weekly downloads",
+  plants: "Plants", plant_towns: "Plants in", plant_inspections_5y: "Plant inspections, 5 years", epa_fines_5y_usd: "Pollution fines, 5 years", research_grants_5y: "Research grants, 5 years", research_grants_usd: "Research grant money", last_grant: "Last research grant", grants: "Research grants",
   github_org: "GitHub", github_repos: "Public projects", github_stars: "GitHub stars", github_active_30d: "Active projects, 30 days", languages: "Languages", hn_mentions: "Hacker News stories", mentions: "Hacker News", new_subdomains_90d: "New web pages, 90 days", subdomains: "New pages",
   email_provider: "Email provider", open_roles: "Open jobs", job_board: "Job board", tech: "Tools", news: "News", role_emails: "Shared inboxes", jobs: "Jobs", notes: "Notes", keyword_hits: "Keywords found",
 };
@@ -41,9 +42,13 @@ export function FieldList({ a, skip = [] }: { a: Account; /** Already on screen.
 }
 
 const big = (v: unknown) => { const n = Number(v); return v !== "" && v !== null && typeof v !== "boolean" && Number.isFinite(n) ? n.toLocaleString("en-US", Math.abs(n) >= 1e5 ? { notation: "compact" } : { maximumFractionDigits: 2, useGrouping: Math.abs(n) >= 1e4 }) : String(v ?? ""); };
+/** "Late loans %" and "2" → "Late loans" and "2%": the sign belongs to the number. Words stay as they are. */
+export function pct(name: string, value: string): [string, string] {
+  return / %$/.test(name) ? [name.slice(0, -2), value.replace(/(\d)(\+?)$/, "$1%$2")] : [name, value];
+}
 /** A ranking rule the way you would say it: "Assets: 250M to 3B", not the column code. */
 export function sayRule(r: Rule): string {
-  const name = nameOf(r.field), all = (Array.isArray(r.value) ? r.value : [r.value]).map(big), any = all.join(" or ");
+  const label = nameOf(r.field), name = pct(label, "")[0], all = (Array.isArray(r.value) ? r.value : [r.value]).map((v) => pct(label, big(v))[1]), any = all.join(" or ");
   switch (r.op) {
     case "between": return `${name}: ${all[0]} to ${all[1] ?? "?"}`;
     case "gte": return `${name}: ${any} or more`;

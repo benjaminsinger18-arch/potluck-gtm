@@ -31,7 +31,7 @@ test("company icons: off until pressed, one request a site, kept after a reload"
   await expect(row("Red One")).toBeVisible();
   expect(asked).toEqual([]);
   await page.getByRole("button", { name: "Icons", exact: true }).click();
-  await expect(row("Red One").locator("img")).toHaveAttribute("src", /^data:image\/png/);
+  await expect(row("Red One").locator("img:visible")).toHaveAttribute("src", /^data:image\/png/);
   await expect.poll(() => [...asked].sort()).toEqual(["bad.example", "none.example", "one.example"]);
   await expect(row("No Icon").locator("img")).toHaveCount(0);
   await expect(row("Bad Icon").locator("img")).toHaveCount(0);
@@ -41,7 +41,7 @@ test("company icons: off until pressed, one request a site, kept after a reload"
   await page.reload();
   await page.getByLabel("Password", { exact: true }).fill(TEST_PASSPHRASE);
   await page.getByRole("button", { name: "Unlock" }).click();
-  await expect(row("Red One").locator("img")).toBeVisible();
+  await expect(row("Red One").locator("img:visible")).toBeVisible();
   expect(asked).toHaveLength(3);
 });
 

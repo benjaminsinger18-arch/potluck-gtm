@@ -26,8 +26,8 @@ export const TXT_SIGNATURES: [RegExp, string][] = [
   [/pardot/i, "Pardot"],
   [/klaviyo/i, "Klaviyo"],
   [/dropbox-domain-verification/i, "Dropbox"],
-  [/box-domain-verification/i, "Box"],
-  [/notion/i, "Notion"],
+  [/(?<!drop)box-domain-verification/i, "Box"],
+  [/notion(?!al)/i, "Notion"],
   [/miro-verification/i, "Miro"],
   [/figma/i, "Figma"],
   [/onetrust/i, "OneTrust"],
@@ -46,7 +46,7 @@ export const TXT_SIGNATURES: [RegExp, string][] = [
   [/wix/i, "Wix"],
   [/squarespace/i, "Squarespace"],
   [/outreach\.io|outreach-|outreach_/i, "Outreach"],
-  [/apollo/i, "Apollo"],
+  [/apollo(?!graphql)/i, "Apollo"],
   [/gong/i, "Gong"],
   [/greenhouse/i, "Greenhouse"],
   [/lever\.co/i, "Lever"],
@@ -72,7 +72,8 @@ type DohAnswer = { Answer?: { data: string }[] };
 
 export function detectTech(txt: string[], mx: string[]): string[] {
   const out = new Set<string>();
-  for (const t of txt) for (const [re, name] of TXT_SIGNATURES) if (re.test(t)) out.add(name);
+  // A tool names itself before the "=". What follows is a random code that can spell anything. SPF lines are lists of senders, so all of it counts.
+  for (const t of txt.map((x) => (/^"?v=spf1/i.test(x) ? x : x.replace(/=.*$/s, "=")))) for (const [re, name] of TXT_SIGNATURES) if (re.test(t)) out.add(name);
   for (const m of mx) for (const [re, name] of MX_SIGNATURES) if (re.test(m)) out.add(name);
   return [...out].sort();
 }

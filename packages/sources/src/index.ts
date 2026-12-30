@@ -6,7 +6,7 @@ import { githubSource, hnSource, wikidataSource, peeringdbSource, crtSource } fr
 import { websiteSource, edgarSource } from "./bridge";
 import { fdicSource } from "./fdic";
 import { mapPhoneSource } from "./map-phone";
-import { appSource, contractsSource, domainAgeSource, finlandSource, franceSource, headlinesSource, legalSource, nonprofitSource, norwaySource, npmSource, productRecallsSource, recallsSource, trialsSource, webRankSource, wikiSource } from "./records";
+import { appSource, contractsSource, czechSource, domainAgeSource, finlandSource, franceSource, grantsSource, headlinesSource, legalSource, nonprofitSource, norwaySource, npmSource, plantsSource, productRecallsSource, recallsSource, trialsSource, webRankSource, wikiSource } from "./records";
 
 export * from "./types";
 export { peopleFrom } from "./people";
@@ -14,7 +14,7 @@ export { jobFit, reachFor, readContacts } from "./contacts";
 export { fdicSource } from "./fdic";
 export { detectTech, TXT_SIGNATURES } from "./dns";
 
-export const SOURCES: Source[] = [websiteSource, mapPhoneSource, fdicSource, jobsSource, dnsSource, wikidataSource, legalSource, headlinesSource, appSource, contractsSource, domainAgeSource, webRankSource, wikiSource, franceSource, norwaySource, finlandSource, recallsSource, productRecallsSource, trialsSource, githubSource, npmSource, hnSource, peeringdbSource, crtSource, nonprofitSource, edgarSource];
+export const SOURCES: Source[] = [websiteSource, mapPhoneSource, fdicSource, jobsSource, dnsSource, wikidataSource, legalSource, headlinesSource, appSource, contractsSource, plantsSource, grantsSource, domainAgeSource, webRankSource, wikiSource, franceSource, norwaySource, finlandSource, czechSource, recallsSource, productRecallsSource, trialsSource, githubSource, npmSource, hnSource, peeringdbSource, crtSource, nonprofitSource, edgarSource];
 export const getSource = (id: string) => SOURCES.find((s) => s.id === id);
 
 /** What is known about a company, to tell whether a lookup added anything. */

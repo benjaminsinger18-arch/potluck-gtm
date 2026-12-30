@@ -146,7 +146,7 @@ export function Scoring() {
 
       <Card className="mb-6">
         <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="font-display font-bold">How they score</h2>
+          <h2 className="font-display shrink-0 font-bold">How they score</h2>
           <span className="flex items-center gap-3 text-xs text-mute">All {preview.length} companies{ws.customers.length ? ", customers too" : ""}
             {cuts && <ShimmerButton size="sm" variant="ghost" aria-label="Auto cutoffs" disabled={cuts.A === draft.tiers.A && cuts.B === draft.tiers.B} onClick={() => setDraft((d) => ({ ...d, tiers: cuts }))}>Auto</ShimmerButton>}
           </span>
@@ -200,7 +200,6 @@ export function Scoring() {
                     <Switch on={!off} onChange={(v) => setRule(r.id, { enabled: v })} label={`${r.label} on`} />
                     <input value={r.label} onChange={(e) => setRule(r.id, { label: e.target.value })} onBlur={(e) => !e.target.value.trim() && setRule(r.id, { label: r.field })}
                       className="min-w-0 flex-1 truncate bg-transparent font-semibold outline-none focus:underline focus:decoration-rind focus:underline-offset-4" aria-label={`Rule name ${ri + 1}`} />
-                    <Chip className="shrink-0 tabular-nums">{hits} hit{hits === 1 ? "" : "s"}</Chip>
                     <motion.span key={r.points} initial={{ scale: 1.3 }} animate={{ scale: 1 }}
                       className={cn("w-12 shrink-0 text-right font-mono text-lg font-bold tabular-nums", r.points > 0 ? "text-rind" : r.points < 0 ? "text-flesh" : "text-mute")}>{r.points > 0 ? "+" : ""}{round2(r.points)}</motion.span>
                   </div>
@@ -212,7 +211,8 @@ export function Scoring() {
                       <ChevronDown size={13} className={cn("shrink-0 transition-transform", open && "rotate-180")} />
                       <span className="truncate">{sayRule(r)}{fieldsFound(r.field) ? "" : " (no data)"}</span>
                     </button>
-                    <button onClick={() => setDraft((d) => ({ ...d, rules: d.rules.filter((x) => x.id !== r.id) }))} className="ml-auto shrink-0 rounded-md p-1 text-mute hover:text-flesh" aria-label={`Delete ${r.label}`}><Trash2 size={14} /></button>
+                    <Chip className="ml-auto shrink-0 tabular-nums">{hits} hit{hits === 1 ? "" : "s"}</Chip>
+                    <button onClick={() => setDraft((d) => ({ ...d, rules: d.rules.filter((x) => x.id !== r.id) }))} className="shrink-0 rounded-md p-1 text-mute hover:text-flesh" aria-label={`Delete ${r.label}`}><Trash2 size={14} /></button>
                   </div>
                   <AnimatePresence initial={false}>
                     {open && (

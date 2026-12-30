@@ -76,7 +76,7 @@ export function Dashboard() {
     { label: "To write", v: undrafted, run: () => go("drafts") },
     { label: "To send", v: toSend, run: () => go("drafts") },
     { label: "No reply yet", v: waiting, run: () => (lastSent ? openSent(lastSent) : go("drafts")) },
-    { label: "Changes to act on", v: hot, run: () => go("signals") },
+    { label: "New changes", v: hot, run: () => go("signals") },
   ];
 
   const byId = useMemo(() => new Map(showing.map((s) => [s.account.id, s])), [everyone]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -123,7 +123,7 @@ export function Dashboard() {
         </div>
         <div className="grid grid-cols-3 border-t border-line md:grid-cols-6">
           {stats.map((s) => (
-            <button key={s.label} type="button" onClick={s.run} className="py-2.5 pr-3 text-left hover:text-rind">
+            <button key={s.label} type="button" onClick={s.run} className="flex flex-col py-2.5 pr-3 text-left hover:text-rind">
               <span className="block font-display text-2xl font-bold tabular-nums">{s.v.toLocaleString()}</span>
               <span className="block text-sm leading-tight text-mute">{s.label}</span>
             </button>

@@ -115,13 +115,13 @@ function PageTabs({ active }: { active: Route }) {
   if (hub.pages.length < 2) return null;
   return (
     <nav aria-label={`${hub.label} pages`} className="page-tabs band bleed -mt-5 pt-4 pb-5 md:-mt-7 md:pb-7">
-      <ul className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+      <ul className="flex gap-1 max-sm:gap-0 overflow-x-auto [scrollbar-width:none]">
         {hub.pages.map((p) => {
           const on = active === p.id, Icon = ICONS[p.id];
           return (
             <li key={p.id}>
               <button type="button" data-nav={p.id} aria-current={on ? "page" : undefined} onClick={() => go(p.id)}
-                className={cn("relative isolate inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium -outline-offset-2 transition-colors", on ? "text-on-rind" : "text-mute hover:bg-ink-2 hover:text-zinc-100")}>
+                className={cn("relative isolate inline-flex items-center gap-2 rounded-full px-3.5 max-sm:px-3 max-sm:gap-1.5 py-1.5 text-sm font-medium -outline-offset-2 transition-colors", on ? "text-on-rind" : "text-mute hover:bg-ink-2 hover:text-zinc-100")}>
                 {on && <motion.span layoutId={id} className="absolute inset-0 -z-10 rounded-full bg-rind" transition={{ type: "spring", stiffness: 480, damping: 38 }} aria-hidden />}
                 <Icon size={15} aria-hidden /> {p.label}
               </button>
@@ -277,8 +277,8 @@ export function Shell() {
           </div>
         </header>
         {demo && (
-          <div role="note" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-line bg-ink-3 px-4 py-1.5 text-sm text-zinc-300">
-            <span>Sample data. The banks and people are made up, and nothing is saved.</span>
+          <div role="note" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-ink-3 sm:gap-x-4 px-4 py-1.5 text-sm text-zinc-300">
+            <span className="sm:hidden">Made-up sample, nothing saved.</span><span className="hidden sm:inline">Sample data. The banks and people are made up, and nothing is saved.</span>
             <button type="button" onClick={() => lockNow()} className="tap font-semibold text-rind hover:underline">{demoState.saved ? "Back to yours" : "Start your own"}</button>
           </div>
         )}

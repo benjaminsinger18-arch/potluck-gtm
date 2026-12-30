@@ -111,7 +111,7 @@ test("the numbers agree from page to page", async ({ page }) => {
   const worth = Number((await main.getByText(/worth a call\.$/).innerText()).match(/\d+/)![0]);
   const reached = Number((await main.getByText(/already contacted\.$/).innerText()).match(/\d+/)![0]);
   expect((await stat(/^A \d+ High potential targets$/)) + (await stat(/^B \d+ Contact next$/))).toBe(worth + reached);
-  const toSend = await stat(/^\d+ To send$/), toAct = await stat(/^\d+ Changes to act on$/);
+  const toSend = await stat(/^\d+ To send$/), toAct = await stat(/^\d+ New changes$/);
   await page.goto("/#/signals");
   await expect(main.getByRole("tab", { name: `Act now ${toAct}` })).toBeVisible();
   await page.goto("/#/drafts");
