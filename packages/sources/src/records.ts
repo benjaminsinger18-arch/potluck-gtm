@@ -75,13 +75,17 @@ export const webRankSource: Source = {
 /* ---------- national company registers ---------- */
 
 const inLand = (a: Account, tld: string, names: string[]) => { const c = String(a.fields.country ?? "").trim().toLowerCase(); return c ? names.includes(c) : (a.domain ?? "").toLowerCase().endsWith(`.${tld}`); };
+/** Said beside someone who runs the company when you sell to another job. */
+const inCharge = (who: string, _a: Account, ctx: SourceContext) => (/\b(?:ceo|chief executive|managing director|founder|owner|president)\b/i.test(ctx.buyer ?? "") ? "" : `${who} runs the company and can point you to the right person.`);
 /** The register's staff bands. */
 const STAFF: Record<string, string> = { "01": "1 to 2", "02": "3 to 5", "03": "6 to 9", 11: "10 to 19", 12: "20 to 49", 21: "50 to 99", 22: "100 to 199", 31: "200 to 249", 32: "250 to 499", 41: "500 to 999", 42: "1,000 to 1,999", 51: "2,000 to 4,999", 52: "5,000 to 9,999", 53: "10,000 or more" };
-type French = { nom_raison_sociale?: string | null; nom_complet?: string; etat_administratif?: string; nombre_etablissements_ouverts?: number; tranche_effectif_salarie?: string | null; date_creation?: string | null; finances?: Record<string, { ca?: number | null }> | null };
+type French = { nom_raison_sociale?: string | null; nom_complet?: string; etat_administratif?: string; nombre_etablissements_ouverts?: number; tranche_effectif_salarie?: string | null; date_creation?: string | null; finances?: Record<string, { ca?: number | null }> | null; dirigeants?: { nom?: string | null; prenoms?: string | null; qualite?: string | null; type_dirigeant?: string }[] };
+/** Who runs a French company, most senior first, in English. */
+const CHIEFS: [RegExp, string][] = [[/^(?:président.*directeur général|directeur général)$/i, "Chief Executive Officer"], [/^président(?: de sas)?$/i, "President"], [/^gérant$/i, "Managing Director"], [/^directeur général délégué$/i, "Deputy Chief Executive Officer"]];
 
 export const franceSource: Source = {
   id: "france", label: "French companies", emoji: "🇫🇷",
-  blurb: "Staff size, yearly sales, founding year and open offices, for companies in France.",
+  blurb: "Who runs it, staff size, yearly sales, founding year and open offices, for companies in France.",
   sends: "The company name, to the French government's company register. Only for companies in France.",
   hosts: ["recherche-entreprises.api.gouv.fr"], browser: true,
   async run(a, ctx) {
@@ -91,18 +95,21 @@ export const franceSource: Source = {
     const same = (j?.results ?? []).filter((r) => r.etat_administratif === "A" && [r.nom_raison_sociale, r.nom_complet].some((n) => n && norm(n) === norm(name)));
     if (same.length !== 1) return {};
     const r = same[0]!, year = Object.keys(r.finances ?? {}).filter((y) => (r.finances![y]?.ca ?? 0) > 0).sort().at(-1), staff = STAFF[r.tranche_effectif_salarie ?? ""], founded = Number(r.date_creation?.slice(0, 4));
+    const boss = CHIEFS.flatMap(([re, title]) => (r.dirigeants ?? []).filter((x) => x.type_dirigeant === "personne physique" && x.nom && x.prenoms && re.test((x.qualite ?? "").trim())).map((x) => ({ name: nice(`${x.prenoms!.split(/[\s,]+/)[0]} ${x.nom!.replace(/\s*\(.*\)/, "")}`.toUpperCase()), title })))[0];
     return { fields: {
+      ...(boss ? { contact: boss.name, contact_title: boss.title, contact_source: "French company register", contact_backup: inCharge(boss.name, a, ctx) } : {}),
       ...(staff ? { staff_band: staff } : {}), ...(year ? { sales_eur: r.finances![year]!.ca!, sales_year: Number(year) } : {}),
       ...(founded > 1600 ? { founded } : {}), ...(r.nombre_etablissements_ouverts ? { open_offices: r.nombre_etablissements_ouverts } : {}),
     } };
   },
 };
 
-type Norse = { navn: string; antallAnsatte?: number; hjemmeside?: string; stiftelsesdato?: string; konkurs?: boolean; forretningsadresse?: { poststed?: string } };
+type Roles = { rollegrupper?: { roller?: { fratraadt?: boolean; avregistrert?: boolean; type?: { kode?: string }; person?: { erDoed?: boolean; navn?: { fornavn?: string; mellomnavn?: string; etternavn?: string } } }[] }[] } | null;
+type Norse = { organisasjonsnummer?: string; telefon?: string; mobil?: string; epostadresse?: string; navn: string; antallAnsatte?: number; hjemmeside?: string; stiftelsesdato?: string; konkurs?: boolean; forretningsadresse?: { poststed?: string } };
 
 export const norwaySource: Source = {
   id: "norway", label: "Norwegian companies", emoji: "🇳🇴",
-  blurb: "The exact number of employees, founding year and town, for companies in Norway.",
+  blurb: "Who runs it, phone, email, the exact number of employees, founding year and town, for companies in Norway.",
   sends: "The company name, to Norway's company register. Only for companies in Norway.",
   hosts: ["data.brreg.no"], browser: true,
   async run(a, ctx) {
@@ -113,8 +120,11 @@ export const norwaySource: Source = {
     // The register's own website decides. Without one, only a single company with this name counts.
     const named = (site.length ? site : all).filter((r) => norm(r.navn) === norm(name)), hit = named.length === 1 ? named[0] : site.length === 1 ? site[0] : undefined;
     if (!hit) return {};
-    const founded = Number(hit.stiftelsesdato?.slice(0, 4)), town = hit.forretningsadresse?.poststed;
-    return { fields: { ...(hit.antallAnsatte ? { employees: hit.antallAnsatte } : {}), ...(founded > 1600 ? { founded } : {}), ...(town ? { city: town.charAt(0) + town.slice(1).toLowerCase() } : {}), ...(hit.konkurs ? { bankrupt: true } : {}) } };
+    const founded = Number(hit.stiftelsesdato?.slice(0, 4)), town = hit.forretningsadresse?.poststed, tel = (hit.telefon ?? hit.mobil)?.trim(), mail = hit.epostadresse?.trim().toLowerCase();
+    // The register names whoever runs the company day to day.
+    const roles = hit.organisasjonsnummer ? ((await cachedJson(ctx, `https://data.brreg.no/enhetsregisteret/api/enheter/${hit.organisasjonsnummer}/roller`).catch(() => null)) as Roles) : null;
+    const n = roles?.rollegrupper?.flatMap((g) => g.roller ?? []).find((x) => x.type?.kode === "DAGL" && !x.fratraadt && !x.avregistrert && !x.person?.erDoed)?.person?.navn, boss = n?.fornavn && n.etternavn ? nice(`${n.fornavn} ${n.etternavn}`) : "";
+    return { fields: { ...(boss ? { contact: boss, contact_title: "Managing Director", contact_source: "Norwegian company register", contact_backup: inCharge(boss, a, ctx) } : {}), ...(tel && tel.replace(/\D/g, "").length >= 8 ? { phone: /^\+/.test(tel) ? tel : `+47 ${tel}`, phone_for: "Main line" } : {}), ...(mail && /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(mail) ? { email: mail, email_for: "Shared inbox" } : {}), ...(hit.antallAnsatte ? { employees: hit.antallAnsatte } : {}), ...(founded > 1600 ? { founded } : {}), ...(town ? { city: town.charAt(0) + town.slice(1).toLowerCase() } : {}), ...(hit.konkurs ? { bankrupt: true } : {}) } };
   },
 };
 
@@ -434,7 +444,7 @@ export const nonprofitSource: Source = {
   id: "irs", label: "Nonprofit money", emoji: "🤝",
   blurb: "For US nonprofits: yearly income and assets, from their tax filings.",
   sends: "The name, to ProPublica's nonprofit search. Others are skipped.",
-  hosts: ["projects.propublica.org"], browser: false,
+  hosts: ["projects.propublica.org"], browser: false, open: true,
   async run(a, ctx) {
     const name = plainName(a), state = String(a.fields.state ?? "").toUpperCase();
     if (!NONPROFIT.test(about(a))) return {};

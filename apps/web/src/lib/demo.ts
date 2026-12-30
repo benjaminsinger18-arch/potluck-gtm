@@ -52,7 +52,7 @@ export function demoWorkspace(now = new Date()): Workspace {
       segment: "Community bank", industry: "banking", city, state, country: "US", employees: staff, offices,
       total_assets_usd: Math.round(assets * 1e6), deposits_usd: Math.round(deposits * 1e6), business_loans_usd: Math.round(loans * businessPct * 1e4), business_loan_share_pct: businessPct,
       roa_pct: roa, cost_to_income_pct: cost, bad_loans_pct: late, loan_growth_pct: loanUp, deposit_growth_pct: depositUp, bank_facts_date: "2026-09-30",
-      ...(who ? { contact: who, contact_title: title!, email: `${who.split(" ")[0]!.toLowerCase()}.${who.split(" ").at(-1)!.toLowerCase()}@${idOf(name)}` } : {}), ...(phone ? { phone } : {}),
+      ...(who ? { contact: who, contact_title: title!, email: `${who.split(" ")[0]!.toLowerCase()}.${who.split(" ").at(-1)!.toLowerCase()}@${idOf(name)}` } : {}), ...(who ? { email_for: who } : {}), ...(phone ? { phone, phone_for: who! } : {}),
     },
   });
   const all = [...PROSPECTS.map((r) => make(r, true)), ...CUSTOMERS.map((r) => make(r, false))], by = (n: string) => all.find((a) => a.name.startsWith(n))!;
@@ -69,6 +69,10 @@ export function demoWorkspace(now = new Date()): Workspace {
   add("Hatteras", { core_provider: "Fiserv", app_rating: 4.6, app_ratings: 812 }, { tech: ["Microsoft 365"] });
   add("Driftless", { open_roles: 1, core_provider: "Jack Henry" }, { jobs: [RULES[3]!] });
   add("Prairie", { months_since_merger: 3, acquired: "Smoky Hill Bank & Trust", core_provider: "Fiserv", branches_opened_1y: 1 }, { new_branches: [`Abilene, KS (${month(62)})`], tech: ["Microsoft 365", "nCino"] });
+
+  // Not everyone prints a direct line, so some lead to the front desk or a shared inbox, and say so.
+  add("Ouachita", { phone: "(318) 555-0173", phone_for: "Main line" }); add("Pecan", { phone: "(325) 555-0116", phone_for: "Main line" }); add("Teal", { phone: "(906) 555-0181", phone_for: "Lending team" });
+  add("Kishwaukee", { phone: "(815) 555-0139", phone_for: "Lending team", email: "lending@kishwaukeevalley.bank", email_for: "Lending team" }); add("Copper", { phone: "(928) 555-0152", phone_for: "Main line", email: "info@copperbasin.bank", email_for: "Shared inbox" });
 
   add("Pocosin", { core_provider: "Jack Henry" }); add("Blackwater", { core_provider: "Jack Henry" }); add("Auglaize", { core_provider: "Fiserv" }); add("Lake Bemis", { core_provider: "Jack Henry" });
 

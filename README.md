@@ -35,6 +35,7 @@ Plus packs for 13 industries you might sell to. More in the [guide's About secti
 |:---|:---|
 | **Size a market** | "Guitar players in Houston", in any wording: how many, from which sources, and where to reach them. [Market](docs/guide.md#market) |
 | **Find** | Companies that would buy from you, each checked on its own website. Also local businesses by town, and US networks and resellers if you sell to them. Free public sources. [Find](docs/guide.md#find) |
+| **Who to reach** | A name, a phone number and an email for each company, and whose each one is: the person, their department, or the main line as a backup. From their website, official registers, Wikidata and the map. [Who to reach](docs/guide.md#free-data-sources-find-info) |
 | **Rank** | Score companies with rules that fit your world and sort them into groups A, B and C. [Ranking](docs/guide.md#ranking) |
 | **Playbook** | Have one? Paste it or drop the file, and it fills in the app. No playbook? Potluck helps you make one. [Playbook](docs/guide.md#playbook) |
 | **Your style** | Your voice, words to never use, logo and color, used in every draft and across the app. [Your style](docs/guide.md#your-style) |

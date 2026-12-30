@@ -310,7 +310,7 @@ test("Privacy: shield and auto-lock persist after lock/unlock", async ({ page })
 
 /* ---------------- Data sources ---------------- */
 
-test("Data sources: helper source without the helper running says so, nothing sent", async ({ page, baseURL }) => {
+test("Data sources: US public companies work without the helper app, and nothing is sent until you press Find info", async ({ page, baseURL }) => {
   const g = guard(page, new URL(baseURL!).origin);
   await fullVault(page);
   await settings(page, "Data sources");
@@ -326,9 +326,8 @@ test("Data sources: helper source without the helper running says so, nothing se
   await page.getByRole("main").getByRole("button", { name: /Find info/ }).first().click();
   const dlg = page.getByRole("dialog", { name: "Find info" });
   await expect(dlg).toBeVisible();
-  await expect(dlg.getByText("Needs helper").first()).toBeVisible();
-  await expect(dlg.getByRole("button", { name: "Find info" })).toBeDisabled();
-  await page.screenshot({ path: `${SHOT}/find-info-needs-helper.png` });
+  await expect(dlg.getByText("Needs helper")).toHaveCount(0);
+  await expect(dlg.getByRole("button", { name: "Find info" })).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(dlg).toHaveCount(0);
   expect(g.outside).toEqual([]);

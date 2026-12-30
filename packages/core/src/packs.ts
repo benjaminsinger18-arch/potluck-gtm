@@ -49,7 +49,7 @@ const BASE_PACKS: Pack[] = [
     name: "Startup or B2B company",
     emoji: "🚀",
     blurb: "Size, industry, hiring and stack signals. Works with any CSV.",
-    sources: ["website", "fdic", "dns", "jobs", "wikidata"],
+    sources: ["website", "fdic", "ncua", "dns", "jobs", "wikidata"],
     scoring: {
       name: "Any B2B",
       tiers: { A: 0, B: 0 }, // set from the rules below (tiersFor)

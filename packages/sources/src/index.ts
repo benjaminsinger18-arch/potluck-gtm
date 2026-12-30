@@ -5,6 +5,9 @@ import { jobsSource } from "./jobs";
 import { githubSource, hnSource, wikidataSource, peeringdbSource, crtSource } from "./more";
 import { websiteSource, edgarSource } from "./bridge";
 import { fdicSource } from "./fdic";
+import { creditUnionSource } from "./credit-unions";
+import { careSource } from "./health";
+import { aiModelsSource, vehicleSource } from "./makers";
 import { mapPhoneSource } from "./map-phone";
 import { appSource, contractsSource, czechSource, domainAgeSource, finlandSource, franceSource, grantsSource, headlinesSource, legalSource, nonprofitSource, norwaySource, npmSource, plantsSource, productRecallsSource, recallsSource, trialsSource, webRankSource, wikiSource } from "./records";
 
@@ -14,16 +17,34 @@ export { jobFit, reachFor, readContacts } from "./contacts";
 export { fdicSource } from "./fdic";
 export { detectTech, TXT_SIGNATURES } from "./dns";
 
-export const SOURCES: Source[] = [websiteSource, mapPhoneSource, fdicSource, jobsSource, dnsSource, wikidataSource, legalSource, headlinesSource, appSource, contractsSource, plantsSource, grantsSource, domainAgeSource, webRankSource, wikiSource, franceSource, norwaySource, finlandSource, czechSource, recallsSource, productRecallsSource, trialsSource, githubSource, npmSource, hnSource, peeringdbSource, crtSource, nonprofitSource, edgarSource];
+export const SOURCES: Source[] = [websiteSource, mapPhoneSource, fdicSource, creditUnionSource, careSource, vehicleSource, jobsSource, dnsSource, wikidataSource, legalSource, headlinesSource, appSource, contractsSource, plantsSource, grantsSource, domainAgeSource, webRankSource, wikiSource, franceSource, norwaySource, finlandSource, czechSource, recallsSource, productRecallsSource, trialsSource, githubSource, npmSource, aiModelsSource, hnSource, peeringdbSource, crtSource, nonprofitSource, edgarSource];
 export const getSource = (id: string) => SOURCES.find((s) => s.id === id);
 
 /** What is known about a company, to tell whether a lookup added anything. */
 const facts = (a: Account) => JSON.stringify([a.fields, Object.entries(a.lists ?? {}).filter(([, l]) => l.length)]);
 
+/** What belongs together: a number and whose it is, a person and their title. Never half from one source and half from another. */
+const TOGETHER = [["phone", "phone_for"], ["email", "email_for"], ["contact", "contact_title", "contact_source", "contact_backup"]];
+/** Who to believe about a contact, best first: the company itself, then official registers, then what volunteers keep up. */
+const TRUST = ["website", "npi", "nhtsa", "ncua", "norway", "france", "edgar", "wikidata", "mapphone", "github"];
+const trust = (id: string) => { const i = TRUST.indexOf(id); return i < 0 ? TRUST.length : i; };
+
+/** Leaves out a source's contact details when better ones are there, and clears the old ones when these are better. */
+function settle(have: Account["fields"], found: Account["fields"], id: string) {
+  const fields = { ...have }, got = { ...found };
+  for (const set of TOGETHER) {
+    const main = set[0]!, cur = fields[main], from = String(fields[`_src_${main}`] ?? "");
+    if (cur === undefined || cur === null || cur === "" || from === id || String(cur) === String(got[main] ?? "")) continue;
+    if (!from || !got[main] || trust(from) <= trust(id)) for (const k of set) delete got[k];
+    else for (const k of set) { delete fields[k]; delete fields[`_src_${k}`]; }
+  }
+  return { fields, got };
+}
+
 /** Merge a source result into an account. Existing user-entered fields win over source data. */
 export function mergeResult(a: Account, r: SourceResult, sourceId: string): Account {
-  const fields = { ...a.fields };
-  for (const [k, v] of Object.entries(r.fields ?? {})) {
+  const { fields, got } = settle(a.fields, r.fields ?? {}, sourceId);
+  for (const [k, v] of Object.entries(got)) {
     const cur = fields[k];
     if (cur === undefined || cur === null || cur === "" || String(fields[`_src_${k}`] ?? "") !== "") {
       fields[k] = v;

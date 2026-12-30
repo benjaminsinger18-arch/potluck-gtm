@@ -1,10 +1,11 @@
 import { rootDomain } from "@potluck/core";
 import type { Source, SourceContext } from "./types";
-import { sleep } from "./discover/util";
+import { cleanPhone, sleep } from "./discover/util";
+import { deskName } from "./contacts";
 import { NETWORK_HOSTS, footprintOf, loadFootprint, type Footprint } from "./discover/networks";
 import { cachedJson, siteForms, slugGuesses } from "./types";
 
-type GhOrg = { public_repos?: number; blog?: string; login: string };
+type GhOrg = { public_repos?: number; blog?: string; email?: string | null; login: string };
 type GhRepo = { stargazers_count: number; language: string | null; pushed_at: string };
 
 export const githubSource: Source = {
@@ -25,7 +26,7 @@ export const githubSource: Source = {
       const langs = [...new Set(repos.map((r) => r.language).filter(Boolean) as string[])].sort();
       const stars = repos.reduce((s, r) => s + r.stargazers_count, 0);
       const recent = repos.filter((r) => Date.now() - Date.parse(r.pushed_at) < 30 * 864e5).length;
-      return { fields: { github_org: org.login, github_repos: org.public_repos ?? repos.length, github_stars: stars, github_active_30d: recent }, lists: { languages: langs } };
+      return { fields: { ...(org.email && a.domain && rootDomain(org.email.split("@")[1] ?? "") === rootDomain(a.domain) ? { email: org.email.toLowerCase(), email_for: "Shared inbox" } : {}), github_org: org.login, github_repos: org.public_repos ?? repos.length, github_stars: stars, github_active_30d: recent }, lists: { languages: langs } };
     }
     return {};
   },
@@ -56,14 +57,14 @@ export const wikidataSource: Source = {
   id: "wikidata",
   label: "Size and industry",
   emoji: "📚",
-  blurb: "Industry, HQ country, headcount, founding year, parent company, and whether it was dissolved or acquired.",
+  blurb: "Industry, HQ country, headcount, founding year, parent company, head office phone and email, the chief executive, and whether it was dissolved or acquired.",
   sends: "The company domain, to the public Wikidata SPARQL endpoint.",
   hosts: ["query.wikidata.org"],
   browser: true,
   async run(a, ctx) {
     if (!a.domain) return {};
     const d = a.domain.toLowerCase().replace(/[^a-z0-9.-]/g, "").replace(/^www\./, "");
-    const q = `SELECT ?item ?employees ?industryLabel ?countryLabel ?inception ?parentLabel ?dissolved ?ticker WHERE {
+    const q = `SELECT ?item ?employees ?industryLabel ?countryLabel ?inception ?parentLabel ?dissolved ?ticker ?phone ?mail ?ceoLabel WHERE {
   VALUES ?site { ${siteForms(d)} }
   ?item wdt:P856 ?site .
   OPTIONAL { ?item wdt:P1128 ?employees }
@@ -73,15 +74,20 @@ export const wikidataSource: Source = {
   OPTIONAL { ?item wdt:P749 ?parent }
   OPTIONAL { ?item wdt:P576 ?dissolved }
   OPTIONAL { ?item p:P414/pq:P249 ?ticker }
+  OPTIONAL { ?item wdt:P1329 ?phone }
+  OPTIONAL { ?item wdt:P968 ?mail }
+  OPTIONAL { ?item p:P169 ?run . ?run ps:P169 ?ceo ; pq:P580 ?since . FILTER NOT EXISTS { ?run pq:P582 ?ended } FILTER(?since > "${new Date().getUTCFullYear() - 5}-01-01T00:00:00Z"^^xsd:dateTime) }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
-} LIMIT 5`;
+} LIMIT 60`;
     const j = (await cachedJson(ctx, `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { headers: { accept: "application/sparql-results+json" } })) as Sparql | null;
     const b = j?.results.bindings ?? [];
     if (!b.length) return {};
     // Without an English name Wikidata answers with its own number, like "Q140991293".
     const first = (k: string) => b.map((r) => r[k]?.value).find((v) => v && !/^Q\d+$/.test(v));
     const emp = Math.max(0, ...b.map((r) => Number(r.employees?.value ?? 0)));
-    const notes: string[] = [];
+    const notes: string[] = [], one = (k: string) => { const l = [...new Set(b.map((r) => r[k]?.value).filter((v): v is string => !!v && !/^Q\d+$/.test(v)))]; return l.length === 1 ? l[0] : undefined; };
+    // A company and its product can share a website. Then there is no telling whose number it is.
+    const single = new Set(b.map((r) => r.item?.value)).size === 1 && !first("dissolved"), phone = single ? cleanPhone(first("phone")) : undefined, mail = single ? first("mail")?.replace(/^mailto:/i, "").toLowerCase() : undefined, ceo = single ? one("ceoLabel") : undefined;
     if (first("dissolved")) notes.push(`Dissolved ${first("dissolved")!.slice(0, 4)}: check before outreach`);
     if (first("parentLabel")) notes.push(`Parent company: ${first("parentLabel")}`);
     return {
@@ -93,6 +99,8 @@ export const wikidataSource: Source = {
         ...(first("parentLabel") ? { parent: first("parentLabel")! } : {}),
         ...(first("dissolved") ? { stale: true } : {}),
         ...(first("ticker") ? { ticker: first("ticker")! } : {}),
+        ...(phone ? { phone, phone_for: "Head office" } : {}), ...(mail && /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(mail) ? { email: mail, email_for: deskName(mail) || "Shared inbox" } : {}),
+        ...(ceo ? { contact: ceo, contact_title: "Chief Executive Officer", contact_source: "Wikidata", contact_backup: /\b(?:ceo|chief executive|founder|owner|president)\b/i.test(ctx.buyer ?? "") ? "" : `${ceo} runs the company, says Wikidata. Check they still do, and ask who handles this.` } : {}),
       },
       notes,
     };

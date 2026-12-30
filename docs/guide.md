@@ -79,7 +79,7 @@ You have three ways to run Potluck. All three are the same app.
 |:---|:---|:---|
 | **Website** | Quickest. | Open https://potluck-gtm.vercel.app |
 | **As an app** | You want it in your dock or on your phone's home screen. | Open the website, then "Install" in the address bar (Chrome/Edge) or Share → "Add to Home Screen" (Safari). Same vault as the website. |
-| **On your computer** | You want the sources that need the helper app (such as SEC, for US public companies), or you want to work offline. | `npx potluck-gtm serve` (needs Node.js 20+) |
+| **On your computer** | You want your own computer to ask the sources instead of Potluck's server, or you want to work offline. | `npx potluck-gtm serve` (needs Node.js 20+) |
 | **Command line only** | You live in the terminal, or you want to script it. | `npx potluck-gtm --help` (see [Command line](#command-line)) |
 
 ▶ **From password to dashboard in under 20 seconds:**
@@ -306,11 +306,14 @@ The table says exactly what each source sends, and to whom. Results are cached, 
 | Source | What you get | What it sends, and where | Runs in |
 |:---|:---|:---|:---|
 | Their website | The person who holds the job you sell to, with the number and address printed for them, what they do, LinkedIn page, careers page, news, shared inboxes, and the people named on their team page, unless its `robots.txt` says no | The company's web address, to Potluck's server, which reads the pages and keeps nothing. With `npx potluck-gtm serve`, your computer reads them instead | Browser, or helper app |
-| Map listing | A phone number, as a backup when their own website gives none | The company's name and town, to nominatim.openstreetmap.org | Browser |
+| Map listing | A phone number and email, as a backup when their own website gives none | The company's name and town, to nominatim.openstreetmap.org | Browser |
 | US bank facts (FDIC) | Assets, deposits, profit, late loans, business loans, staff, growth, branches opened and closed, and banks they bought, for US banks | Up to four words of the name, to api.fdic.gov. Only for companies that look like banks | Browser |
+| US credit union facts (NCUA) | Head office phone, members, staff, assets, deposits, late loans and branches, for US credit unions | Nothing. The official list comes with Potluck and is searched on your device | Browser |
+| US health care register | Phone number, the official in charge with their title, and the kind of care, for US hospitals, clinics, dentists and pharmacies | The company name and state, to npiregistry.cms.hhs.gov, through Potluck's server | Browser, or helper app |
+| Vehicle and parts makers | Who runs it, a phone number, an email and what they build | The company name, to vpic.nhtsa.dot.gov. Only for companies that make things | Browser |
 | Open jobs | Open jobs from public job boards | A guessed company slug (like `acme`), to the public Greenhouse, Lever, Ashby, SmartRecruiters and Workable APIs | Browser |
 | Tools they use | Email provider and SaaS tools, from public DNS records | The company domain, to Cloudflare's public DNS-over-HTTPS resolver | Browser |
-| Size and industry | Industry, HQ, size, parent company | The company domain, to the public Wikidata SPARQL endpoint | Browser |
+| Size and industry | Industry, HQ, size, parent company, head office phone and email, and the chief executive | The company domain, to the public Wikidata SPARQL endpoint | Browser |
 | Legal name and parent | Registered name, head office, parent company | The company name, to GLEIF, the public register of legal entities | Browser |
 | News headlines | Recent headlines that name the company | The company name, to the free GDELT news search (slow: one question every 8 seconds, asked last) | Browser |
 | iPhone app | Rating, number of ratings, last update | The company name, to Apple's public App Store search. Only an app that names the company's own website counts | Browser |
@@ -320,22 +323,33 @@ The table says exactly what each source sends, and to whom. Results are cached, 
 | Website age | The year the web address was registered | The company domain, to the public registry for .com, .net and .org | Browser |
 | Website rank | How busy the website is, and if that is going up or down | The company domain, to Tranco | Browser |
 | Wikipedia interest | How many people read about them last month, and if that jumped | The company domain, to Wikidata, then the article's name, to Wikipedia's page counts | Browser |
-| French companies | Staff size, yearly sales, founding year, open offices | The company name, to the French register, only for companies in France | Browser |
-| Norwegian companies | Exact number of employees, founding year, town | The company name, to the Norwegian register, only for companies in Norway | Browser |
+| French companies | Who runs it, staff size, yearly sales, founding year, open offices | The company name, to the French register, only for companies in France | Browser |
+| Norwegian companies | Who runs it, phone, email, exact number of employees, founding year, town | The company name, to the Norwegian register, only for companies in Norway | Browser |
 | Finnish companies | Line of business, founding year, town | The company name, to the Finnish register, only for companies in Finland | Browser |
 | Czech companies | Founding year, town | The company name, to the Czech register, only for companies in Czechia | Browser |
 | FDA recalls | Drug, device and food recalls of the last three years | The company name, to api.fda.gov. Only for health and food companies | Browser |
 | Product recalls | US recalls of consumer products of the last three years | The company name, to saferproducts.gov | Browser |
 | Clinical trials | Trials running now | The company name, to ClinicalTrials.gov. Only for health companies | Browser |
-| Nonprofit money | Yearly income and assets of US nonprofits | The name, to ProPublica's nonprofit search. Others are skipped | Helper app |
+| Nonprofit money | Yearly income and assets of US nonprofits | The name, to ProPublica's nonprofit search. Others are skipped. Goes through Potluck's server | Browser, or helper app |
 | GitHub | Public repos, languages, recent activity | A guessed org name, to the public GitHub API (60 lookups an hour) | Browser |
 | Developer packages | Packages on npm, and weekly downloads of the top one | The company's web name (like `acme`), to npm's public search | Browser |
+| AI models | AI models and datasets on Hugging Face, and the most used one | The company's web name (like `acme`), to huggingface.co | Browser |
 | Hacker News | Launches and mentions | The company domain, to the public HN Algolia search API | Browser |
 | Networks (PeeringDB) | Network type, exchanges, data centers, fast ports, and each new port with its place and month | Only a request for PeeringDB's public lists; your companies are matched in your browser | Browser |
 | New web pages | New subdomains, often a sign of a launch | The company domain, to crt.sh (slow: one company at a time, asked last) | Browser |
-| US public companies (SEC) | Facts on US public companies | One request to data.sec.gov, after matching the name locally against SEC's ticker list | Helper app |
+| US public companies (SEC) | Head office phone and facts on US public companies | One request to data.sec.gov, after matching the name locally against SEC's ticker list. Goes through Potluck's server | Browser, or helper app |
 
 Sources that search by name skip names too common to trust, like "First State Bank", and count a match only when the name is the same. When you know the state, it has to agree too.
+
+**Who to reach.** Press **Find contacts** above your prospects. Potluck looks in this order and stops trusting a weaker place once a better one has the answer: their own website, official registers (health care, vehicles, credit unions, Norway, France, SEC), Wikidata, then the public map. Every number and address says whose it is:
+
+- **Direct** is the person's own.
+- **Lending team**, **Sales team** and so on is that department's.
+- **Main line**, **Head office**, **Shared inbox** and **Map listing** are backups. Ask for the person by name.
+- **Likely address, not confirmed** is made from how a colleague's address is written.
+- **No contact found** shows only when every place answered and none had anything.
+
+Some websites turn automated visits away. Potluck doesn't work around that, so those rely on the registers and the map.
 
 **People:** the top person on the team page becomes **Contact**, with their title and a link to the page. The rest are kept under **People**. Pages can be out of date, so check before you write.
 

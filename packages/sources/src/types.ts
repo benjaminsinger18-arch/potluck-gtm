@@ -25,6 +25,8 @@ export interface Source {
   hosts: string[];
   /** False: the browser can't call it (CORS). It runs through the local CLI bridge. */
   browser: boolean;
+  /** Potluck's server can ask for it (api/open.ts), so the helper isn't needed on the website. */
+  open?: boolean;
   /** Seconds one company takes, for sources that must be asked slowly. They run after the rest, so a stop keeps everything else. */
   late?: number;
   run(a: Account, ctx: SourceContext): Promise<SourceResult>;

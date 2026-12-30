@@ -22,6 +22,7 @@ import { go } from "@/lib/router";
 import { SETTINGS_SECTION } from "@/lib/openOn";
 import { Chip, ConfirmButton, HelperCommand, InfoLink, Input, KeyInput, Modal, SectionTitle, Select, Switch, Textarea, onRadioKeys, radioTabIndex } from "@/components/ui";
 import { CAN_APOLLO, CAN_RESET, type DocId } from "@/lib/meta";
+import { canRun } from "@/lib/find-info";
 import { keyOk } from "@/lib/marketAi";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
@@ -283,7 +284,7 @@ function SourcesSection() {
           <div key={s.id} className="flex items-start gap-3 border-b border-line py-3.5 last:border-b-0">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{s.label}
-                {!s.browser && !(s.id === "website" && CAN_APOLLO) && <Chip className="border-peach/30 text-peach">Needs helper</Chip>}
+                {!canRun(s, false) && <Chip className="border-peach/30 text-peach">Needs helper</Chip>}
               </div>
               <p className="mt-0.5 text-sm text-mute">{s.blurb}</p>
             </div>

@@ -15,7 +15,7 @@ describe("who to reach, from their own pages", () => {
   });
   it("picks the head of your buyer's department over the president, with that person's own number and address", () => {
     const r = at(`<p>Pat Moss</p><p>President &amp; CEO</p><p>(401) 555-0101</p><p>Lee Park</p><p>Executive Vice President &amp; Chief Lending Officer</p><p>Fax: (401) 555-0109</p><p>Direct: (401) 555-0102</p><a href="mailto:Lee.Park@acme.bank">Email Lee</a>`);
-    expect(r).toEqual({ contact: expect.objectContaining({ name: "Lee Park" }), phone: "(401) 555-0102", phone_for: "Lee Park", email: "lee.park@acme.bank", email_for: "Lee Park" });
+    expect(r).toEqual({ contact: expect.objectContaining({ name: "Lee Park" }), phone: "(401) 555-0102", phone_for: "Lee Park", email: "lee.park@acme.bank", email_for: "Lee Park", others: ["Pat Moss, President & CEO: (401) 555-0101"] });
   });
   it("takes neither page furniture for people nor a neighbour's address", () => {
     const lenders = (h: string) => reachFor([{ path: "business/our-lenders", html: h }], D, B);

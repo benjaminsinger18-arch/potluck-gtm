@@ -80,7 +80,7 @@ export const websiteSource: Source = {
   browser: false,
   async run(a, ctx) {
     if (!a.domain) return {};
-    const buyer = (ctx.buyer ?? "").trim(), key = `site4:${a.domain}:${buyer.toLowerCase()}`, had = await ctx.cache?.get(key);
+    const buyer = (ctx.buyer ?? "").trim(), key = `site5:${a.domain}:${buyer.toLowerCase()}`, had = await ctx.cache?.get(key);
     if (had) return keepYours(a, had as SourceResult);
     const base = `https://${a.domain}/`;
     const load = async (path: string, dead?: () => void) => {
@@ -93,7 +93,7 @@ export const websiteSource: Source = {
     if (down) throw new Error("Website did not answer"); // the other pages would each wait just as long
     if (robotsBlocks(robots, "/")) return { notes: ["Website asks not to be scanned"] };
     const home = await load(""), links = linksFrom(home, base), own = (u: URL) => rootDomain(u.hostname) === rootDomain(a.domain);
-    const all = await crawl(a.domain, home, robots, buyer, load), teamHtml = all.filter((p) => TEAM.test(p.path.replace(/[-_]/g, " ")) && !NOT_TEAM.test(p.path)).map((p) => p.html).join(" ");
+    const all = await crawl(a.domain, home, robots, buyer, (p) => load(p)), teamHtml = all.filter((p) => TEAM.test(p.path.replace(/[-_]/g, " ")) && !NOT_TEAM.test(p.path)).map((p) => p.html).join(" ");
     const people = peopleFrom(teamHtml), boss = people.find((p) => rankOf(p.title) < 6), html = all.map((p) => p.html).join(" ");
     if (!html.trim()) throw new Error("Website did not answer");
     const text = strip(html);
@@ -107,11 +107,11 @@ export const websiteSource: Source = {
     const kw = String(a.fields.keywords ?? "").split(/[,;]/).map((k) => k.trim().toLowerCase()).filter(Boolean);
     const hits = kw.filter((k) => text.toLowerCase().includes(k));
     // With no buyer to look for, the person in charge.
-    const got = reachFor(all, a.domain, buyer, main), who = got.contact ?? (buyer ? undefined : boss), from = who && all.find((p) => p.html.includes(who.name.split(" ").at(-1)!) && p.html.includes(who.title.split(/[,/&]/)[0]!.trim().slice(0, 12)))?.path;
+    const got = reachFor(all, a.domain, buyer, main), who = got.contact ?? (buyer ? undefined : boss), from = who && all.find((p) => p.html.toLowerCase().includes(who.name.split(" ").at(-1)!.toLowerCase()) && p.html.includes(who.title.split(/[,/&]/)[0]!.trim().slice(0, 12)))?.path;
     const form = links.find((l) => own(l.url) && PAGES.contact.test(l.url.pathname))?.url.href;
     const out: SourceResult = {
       fields: { ...(about ? { about } : {}), ...(got.phone ? { phone: got.phone, phone_for: got.phone_for! } : {}), ...(got.email ? { email: got.email, email_for: got.email_for! } : {}), ...(got.likely ? { email_likely: got.likely } : {}), contact_backup: got.stand_in ?? "", ...(form ? { contact_page: form } : {}), ...(linkedin ? { linkedin } : {}), ...(jobs ? { careers_page: jobs } : {}), ...(hiring ? { site_hiring: true } : {}), ...(who ? { contact: who.name, contact_title: who.title, contact_source: base + (from ?? "") } : {}) },
-      lists: { ...(people.length ? { people: people.map((p) => `${p.name}, ${p.title}`) } : {}), news, role_emails: roleEmails, keyword_hits: hits },
+      lists: { ...(got.others?.length ? { other_contacts: got.others } : {}), ...(people.length ? { people: people.map((p) => `${p.name}, ${p.title}`) } : {}), news, role_emails: roleEmails, keyword_hits: hits },
       notes: roleEmails.length ? ["Role inboxes found: use only for a first touch you'd be happy to defend; never market to NOC/support."] : [],
     };
     await ctx.cache?.set(key, out);
@@ -120,17 +120,17 @@ export const websiteSource: Source = {
 };
 
 type Tickers = Record<string, { cik_str: number; ticker: string; title: string }>;
-type Subs = { sicDescription?: string; stateOfIncorporation?: string; addresses?: { business?: { stateOrCountry?: string } }; filings?: { recent?: { form: string[]; filingDate: string[] } } };
+type Subs = { phone?: string | null; sicDescription?: string; stateOfIncorporation?: string; addresses?: { business?: { stateOrCountry?: string } }; filings?: { recent?: { form: string[]; filingDate: string[] } } };
 
 /** SEC EDGAR: public US companies, SIC industry, recent 8-K events. Runs via the CLI bridge (no browser CORS). */
 export const edgarSource: Source = {
   id: "edgar",
   label: "US public companies (SEC)",
   emoji: "🏛️",
-  blurb: "For US-listed companies: industry code, HQ state and recent 8-K filings (exec changes, deals).",
+  blurb: "For US-listed companies: head office phone, industry code, HQ state and recent 8-K filings (exec changes, deals).",
   sends: "The company name, matched locally against SEC's public ticker list; then one request to data.sec.gov.",
   hosts: ["www.sec.gov", "data.sec.gov"],
-  browser: false,
+  browser: false, open: true,
   async run(a, ctx) {
     const t = (await cachedJson(ctx, "https://www.sec.gov/files/company_tickers.json")) as Tickers | null;
     if (!t) return {};
@@ -144,7 +144,7 @@ export const edgarSource: Source = {
     const cutoff = Date.now() - 90 * 864e5;
     const eightK = r ? r.form.map((f, i) => [f, r.filingDate[i]!] as const).filter(([f, d]) => f === "8-K" && Date.parse(d) > cutoff).map(([, d]) => `8-K ${d}`) : [];
     return {
-      fields: { ticker: hit.ticker, sic: s?.sicDescription ?? "", hq_state: s?.addresses?.business?.stateOrCountry ?? "", public: true },
+      fields: { ...(/^\(/.test(cleanPhone(s?.phone) ?? "") ? { phone: cleanPhone(s?.phone)!, phone_for: "Head office" } : {}), ticker: hit.ticker, sic: s?.sicDescription ?? "", hq_state: s?.addresses?.business?.stateOrCountry ?? "", public: true },
       lists: { filings: eightK },
     };
   },

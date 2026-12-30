@@ -7,6 +7,7 @@ import { SOURCES, type Source } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { bridgeAlive, bridgeToken } from "@/lib/bridge";
 import { canRun, findInfo, minutesFor } from "@/lib/find-info";
+import { FindContacts } from "@/components/FindContacts";
 import { CHANNEL_ICON, CHANNEL_SAY, keyOf, startDraft } from "@/lib/draft";
 import { Ways } from "@/components/Ways";
 import { buyerOf, emailWay, phoneWay } from "@/lib/reach";
@@ -121,7 +122,7 @@ function ImportModal({ open, onClose, prospects }: { open: boolean; onClose: () 
 }
 
 /** The places most people want. The rest are one press away. */
-const MAIN = new Set(["website", "fdic", "jobs", "dns", "wikidata"]);
+const MAIN = new Set(["website", "fdic", "ncua", "jobs", "dns", "wikidata"]);
 
 function EnrichModal({ open, onClose, targets: all }: { open: boolean; onClose: () => void; targets: Account[] }) {
   const { ws, update, note } = useWs();
@@ -324,7 +325,7 @@ function Detail({ s, nav, onClose }: { s: ScoredAccount; nav?: PanelNav; onClose
           <H3>What we know</H3>
           <FieldList a={a} skip={shown} />
         </>}
-        {Object.entries(a.lists ?? {}).filter(([, l]) => l.length).map(([k, l]) => (
+        {Object.entries(a.lists ?? {}).filter(([k, l]) => l.length && k !== "other_contacts").map(([k, l]) => (
           <div key={k} className="mb-4">
             <H3>{NAMES[k] ?? k} <span className="tabular-nums">{l.length}</span></H3>
             <div className="flex flex-wrap gap-1.5">{l.slice(0, 30).map((x, i) => <Chip key={`${i}-${x}`}>{x}</Chip>)}{l.length > 30 && <Chip>+{l.length - 30}</Chip>}</div>
@@ -465,6 +466,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
               {q && <button onClick={() => setQ("")} aria-label="Clear search" className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-mute hover:text-zinc-100"><X size={14} /></button>}
             </div>
           </div>
+          {prospects && <FindContacts list={sorted.slice(0, limit).filter((s) => ["A", "B", "C"].includes(s.tier)).map((s) => s.account)} />}
           <div className="overflow-x-auto">
             <CompanyTable rows={sorted.slice(0, limit)} onReach={(s, c) => startDraft(update, ws, s, c)} icons={!!ws.icons} open={sel} onOpen={open} touched={touched}
               head={{ sorted: sort, group: <SortBy k="group" label="Group" sort={sort} onSort={toggleSort} />, name: <SortBy k="name" label="Company" sort={sort} onSort={toggleSort} />, score: <SortBy k="score" label="Score" sort={sort} onSort={toggleSort} /> }} />

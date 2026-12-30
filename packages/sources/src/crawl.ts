@@ -31,7 +31,7 @@ export async function crawl(domain: string, home: string, robots: string, buyer:
   const note = (path: string, text: string) => { const n = pageWorth(path, text, buyer), k = key(path); if (n && !seen.has(k) && !robotsBlocks(robots, `/${path}`)) worth.set(path, Math.max(n, worth.get(path) ?? 0)); };
   const read = (html: string, at: string) => { for (const l of linksFrom(html, `https://${domain}/${at}`)) if (l.url.hostname.replace(/^www\./, "") === host) note(l.url.pathname.slice(1), l.text); };
   read(home, "");
-  for (const p of ["about", "contact"]) if (![...worth.keys()].some((x) => x.toLowerCase().includes(p))) note(p, "");
+  for (const [p, more] of [["about", []], ["contact", ["contact-us", "pages/contact"]]] as [string, string[]][]) if (![...worth.keys()].some((x) => x.toLowerCase().includes(p))) for (const x of [p, ...more]) note(x, "");
   let map = false;
   for (let round = 0; round < 5 && pages.length <= budget; round++) {
     // The site's own list of pages, when its menu doesn't lead to a staff page.

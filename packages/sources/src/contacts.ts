@@ -1,5 +1,5 @@
 import { rootDomain } from "@potluck/core";
-import { cleanPhone } from "./discover/util";
+import { cleanPhone, niceName } from "./discover/util";
 import { isName, isTitle } from "./people";
 
 /**
@@ -9,7 +9,7 @@ import { isName, isTitle } from "./people";
 export interface Person { name: string; title: string; phone?: string; email?: string }
 export interface Line { label: string; phone?: string; email?: string }
 export interface Page { path: string; html: string }
-export interface Reach { contact?: Person; phone?: string; phone_for?: string; email?: string; email_for?: string; /** Not printed anywhere: made from how at least two colleagues' addresses are written. */ likely?: string; /** Set when the contact isn't in the department you asked for. */ stand_in?: string }
+export interface Reach { contact?: Person; phone?: string; phone_for?: string; email?: string; email_for?: string; /** Not printed anywhere: made from how at least two colleagues' addresses are written. */ likely?: string; /** Set when the contact isn't in the department you asked for. */ stand_in?: string; /** Others there with a printed number or address, best first: "Jane Doe, VP Lending: (401) 555-0102, jane@acme.bank". */ others?: string[] }
 
 /** The part of a company a job belongs to: how its pages name it, and look-alikes that are someone else's desk. */
 const DESKS: { job: RegExp; desk: RegExp; best?: RegExp; not?: RegExp; label: string }[] = [
@@ -86,6 +86,7 @@ export function readContacts(html: string, domain: string, team?: string, roster
     if (!got && t.length > 60 && !/\b(?:former|retire[ds]?|retiring|retirement|late|passed away|succeeds?)\b/i.test(t)) for (const x of t.matchAll(PROSE)) if (isName(x[1]!) && !people.some((p) => p.name === x[1])) people.push({ name: x[1]!, title: x[2]!.trim() });
     // "The board has named Tina Call President & CEO", "Paul Pick's Transition to Chief Lending Officer".
     if (!got) for (const re of MOVED) { const x = t.match(re); if (x && isName(x[1]!) && !people.some((p) => p.name === x[1])) people.push({ name: x[1]!, title: x[2]!.trim() }); }
+    if (got) got.name = niceName(got.name); // KIRK TANNER
     if (got) got.title = got.title.replace(/^[A-Z]\w+: /, "").replace(/\s*\b(?:learn|read|view|see) (?:more|bio|profile)\b.*$/i, "").replace(/[\s,;/&-]+$/, "");
     if (got) { who = people.find((p) => p.name === got.name); if (!who) people.push(who = got); left = 9; }
     // Another name without a title, or a new heading far below: what follows isn't theirs.
@@ -117,6 +118,7 @@ const SENIOR: [RegExp, number][] = [[/\bexecutive vice|\bevp\b/i, 30], [/\bsenio
 export function jobFit(title: string, buyer: string): number {
   title = title.replace(/[\s,/&]+$/, "");
   const t = title.toLowerCase().replace(/&/g, "and"), b = buyer.toLowerCase().replace(/&/g, "and").trim(), d = deskOf(buyer), rank = SENIOR.find(([re]) => re.test(title))?.[1] ?? 0;
+  if (/\bformer(?:ly)?\b|\bretired\b|\bemerit\w+|\bboard member\b|\bmember of the board\b/i.test(title)) return 0;
   if (b && t.includes(b)) return 110;
   if (d && new RegExp(`\\bchief [\\w& ]*?${d.desk.source}`, "i").test(title) && !d.not?.test(title)) return (/\bchief credit\b/i.test(title) && !d.best?.test(title) ? 84 : 92) + (d.best?.test(title) ? 6 : 0); // whoever runs the lending comes before whoever approves it
   if (/\b(?:assistant|asst|associate|trainee|intern)\b(?! vice)/i.test(title) && !/vice president/i.test(title)) return d?.desk.test(title) && !d.not?.test(title) ? 45 : 0;
@@ -127,7 +129,7 @@ export function jobFit(title: string, buyer: string): number {
 }
 
 /** When nobody in the department is named: someone senior who can pass you on. Lower is weaker. */
-const standIn = (title: string) => (/\b(?:mortgage|human resources|marketing|audit|compliance|teller|board|insurance|wealth|trust officer|former|retired|emeritus)\b/i.test(title) ? 0 : /\bchief operating|\bcoo\b/i.test(title) ? 16 : /\bchief financial|\bcfo\b/i.test(title) ? 14 : /\b(?:regional|market|branch|city|area|community|division) (?:bank )?(?:president|manager)/i.test(title) ? 13 : /\bexecutive vice|\bevp\b|\bchief\b/i.test(title) ? 12 : /\bsenior vice|\bsvp\b/i.test(title) ? 10 : /\bvice president|\bvp\b|\bmanager\b/i.test(title) ? 6 : 0);
+const standIn = (title: string) => (/\b(?:mortgage|human resources|marketing|audit|compliance|teller|board|insurance|wealth|trust officer|former|retired|emerit\w+)\b/i.test(title) ? 0 : /\bchief operating|\bcoo\b/i.test(title) ? 16 : /\bchief financial|\bcfo\b/i.test(title) ? 14 : /\b(?:regional|market|branch|city|area|community|division) (?:bank )?(?:president|manager)/i.test(title) ? 13 : /\bexecutive vice|\bevp\b|\bchief\b/i.test(title) ? 12 : /\bsenior vice|\bsvp\b/i.test(title) ? 10 : /\bvice president|\bvp\b|\bmanager\b/i.test(title) ? 6 : 0);
 
 const WAYS: [string, (f: string, l: string) => string][] = [["first.last", (f, l) => `${f}.${l}`], ["flast", (f, l) => f[0] + l], ["firstlast", (f, l) => f + l], ["first_last", (f, l) => `${f}_${l}`], ["firstl", (f, l) => f + l[0]], ["f.last", (f, l) => `${f[0]}.${l}`], ["last", (_, l) => l], ["first", (f) => f], ["lastf", (f, l) => l + f[0]]];
 const split = (name: string) => { const w = name.replace(/["“(][^"”)]*["”)]/g, " ").replace(/,? (?:Jr|Sr|II|III|IV)\.?$/, "").replace(/^(?:Dr|Mr|Mrs|Ms)\.? /, "").toLowerCase().split(/\s+/).map((x) => x.replace(/[^a-z]/g, "")).filter((x) => x.length > 1); return w.length > 1 ? [w[0]!, w.at(-1)!] as const : undefined; };
@@ -135,7 +137,18 @@ const split = (name: string) => { const w = name.replace(/["“(][^"”)]*["”)
 export function likelyEmail(name: string, staff: Person[]): string | undefined {
   const me = split(name), known = staff.flatMap((p) => { const n = split(p.name); return p.email && n ? [{ n, box: p.email.split("@")[0]!, host: p.email.split("@")[1]! }] : []; });
   const best = WAYS.map(([, f]) => ({ f, hits: known.filter((k) => f(...k.n) === k.box).length })).sort((a, b) => b.hits - a.hits)[0]!;
-  return me && best.hits >= 2 && best.hits >= known.length * 0.8 ? `${best.f(...me)}@${known[0]!.host}` : undefined;
+  // One colleague is enough when their address can only be read one way.
+  const sure = best.hits >= 2 ? best.hits >= known.length * 0.8 : known.length === 1 && best.hits === 1 && WAYS.filter(([, f]) => f(...known[0]!.n) === known[0]!.box).length === 1;
+  return me && sure ? `${best.f(...me)}@${known[0]!.host}` : undefined;
+}
+
+/** Inboxes that would only annoy: they are for applicants, reporters, lawyers or machines. */
+const NEVER = /^(?:hr|human.?resources?|careers?|jobs?|recruit\w*|talent|resumes?|privacy|dpo|gdpr|legal|abuse|fraud|e?crime|phishing|security|spam|web.?master|post.?master|no.?reply|do.?not.?reply|noc|unsubscribe|donotsell|ada|accessibility|public.?safety|police|emergency|title.?ix|registrar|alumni|library)\b/i;
+const FRONT = /^(?:info|information|inquir\w*|contact|contactus|hello|hi|office|general|admin|service|mail|mybank|bank|customer.?(?:service|care|support)\w*|ask\w*|team|welcome|reception|frontdesk)$/i;
+/** Whose a printed address is, judged by the address alone. */
+export function deskName(email: string): string {
+  const box = email.split("@")[0]!, own = box.replace(/[._-]+/g, " ").trim(), d = [["private bank", "Private banking"], ["insur", "Insurance"], ["mortg|homeloan", "Mortgage"], ["investor|^ir$", "Investor"], ["wealth|\\btrust\\b|invest", "Wealth"], ["admission|^admit", "Admissions"], ["cash|treasury", "Cash management"], ["deposit|account", "Accounts"], ["^(?:press|media|news|pr)\\b", "Press"], ["^(?:tech )?support|help", "Support"]].find(([re]) => new RegExp(re!, "i").test(own.replace("privatebanking", "private banking")));
+  return d ? `${d[1]} team` : DESKS.find((x) => x.job.test(own))?.label.concat(" team") ?? "";
 }
 
 /** The best person, number and address for this buyer across a company's pages. */
@@ -154,7 +167,7 @@ export function reachFor(pages: Page[], domain: string, buyer: string, main?: st
   const contact = [...all.values()].map((p) => ({ p, f: jobFit(p.title, buyer) + (p.phone ? 2 : 0) + (p.email ? 2 : 0) })).filter((x) => x.f >= 20).sort((a, b) => b.f - a.f)[0]?.p
     ?? [...all.values()].map((p) => ({ p, f: standIn(p.title) })).filter((x) => x.f).sort((a, b) => b.f - a.f)[0]?.p;
   const stand_in = contact && buyer && jobFit(contact.title, buyer) < 45 ? `Their site doesn't name ${/^[aeiou]/i.test(buyer) ? "an" : "a"} ${buyer}. ${contact.name} can point you to the right person.` : undefined;
-  const desk = (k: "phone" | "email") => { const fits = !d ? [] : lines.filter((l) => l[k] && !(l.phone && (junk.has(l.phone) || seen.has(l.phone))) && d.desk.test(l.label) && !d.not?.test(l.label) && !(l.email && DESKS.some((x) => x !== d && x.job.test(l.email!.split("@")[0]!.replace(/[._-]+/g, " "))))); return fits.find((l) => d!.best?.test(l.label)) ?? fits[0]; };
+  const desk = (k: "phone" | "email") => { const fits = !d ? [] : lines.filter((l) => l[k] && !(l.email && NEVER.test(l.email.split("@")[0]!.replace(/[._-]+/g, " "))) && !(l.phone && (junk.has(l.phone) || seen.has(l.phone))) && d.desk.test(l.label) && !d.not?.test(l.label) && !(l.email && DESKS.some((x) => x !== d && x.job.test(l.email!.split("@")[0]!.replace(/[._-]+/g, " "))))); return fits.find((l) => d!.best?.test(l.label)) ?? fits[0]; };
   // matt.zonno@ on the page of Matthew Zonno.
   const last = contact?.name.replace(/,? (?:Jr|Sr|II|III|IV)\.?$/, "").split(" ").at(-1)!.toLowerCase().replace(/[^a-z]/g, "") ?? "";
   if (contact && !contact.email && last.length > 3) contact.email = lines.find((l) => l.email?.split("@")[0]!.replace(/[^a-z]/g, "").endsWith(last))?.email;
@@ -163,8 +176,12 @@ export function reachFor(pages: Page[], domain: string, buyer: string, main?: st
   // The number printed most is the main one. Never a lost-card or phone-banking line, never one person's desk.
   const often = new Map<string, number>();
   read.forEach((r, i) => { for (const p of new Set(r.lines.flatMap((l) => l.phone ?? []))) if (!junk.has(p) && !(seen.has(p) && (said.get(p) ?? 0) < 3)) often.set(p, (often.get(p) ?? 0) + (!use[i]!.path ? 3 : /contact/i.test(use[i]!.path) ? 4 : 2) + (r.lines.some((l) => l.phone === p && /\b(?:main|customer|general|call|corporate|contact|administrative|headquarters)\b/i.test(l.label)) ? 1 : 0) + (/^\(8(?:00|33|44|55|66|77|88)\)/.test(p) ? 1 : 0)); });
-  const front = [...often].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (main && !junk.has(main) && !seen.has(main) ? main : undefined) ?? [...seen].find(([, n]) => n > 2)?.[0], info = lines.find((l) => /^(?:info|information|inquir\w*|contact|contactus|hello|customerservice|customer\.service|service|mail|mybank|bank)@/i.test(l.email ?? ""))?.email;
-  const phone = direct ? [direct, contact!.name] : dl && dl.phone !== front ? [dl.phone!, `${d!.label} team`] : front ? [front, "Main line"] : [], email = contact?.email ? [contact.email, contact.name] : de ? [de.email!, `${d!.label} team`] : info ? [info, "Shared inbox"] : [];
+  const front = [...often].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (main && !junk.has(main) && !seen.has(main) ? main : undefined) ?? [...seen].find(([, n]) => n > 2)?.[0], info = lines.find((l) => l.email && FRONT.test(l.email.split("@")[0]!))?.email;
+  // Nobody better: a colleague, then another department. Each says whose it is.
+  const mates = [...all.values()].filter((p) => p !== contact && (p.phone || p.email)).map((p) => ({ p, f: Math.max(jobFit(p.title, buyer), standIn(p.title)) })).filter((x) => x.f > 0).sort((x, y) => y.f - x.f), mate = mates.find((x) => x.p.email && !/\b(?:human resources|marketing|audit|teller)\b/i.test(x.p.title))?.p;
+  const spare = lines.flatMap((l) => (l.email && !NEVER.test(l.email.split("@")[0]!.replace(/[._-]+/g, " ")) && deskName(l.email) ? [l.email] : [])), else_ = spare.find((e) => !/^(?:Press|Investor|Support)/.test(deskName(e))) ?? spare[0];
+  const phone = direct ? [direct, contact!.name] : dl && dl.phone !== front ? [dl.phone!, `${d!.label} team`] : front ? [front, "Main line"] : [], email = contact?.email ? [contact.email, contact.name] : de ? [de.email!, `${d!.label} team`] : info ? [info, "Shared inbox"] : mate ? [mate.email!, `${mate.name}, ${mate.title}`] : else_ ? [else_, deskName(else_)] : [];
+  const others = mates.slice(0, 5).map(({ p }) => `${p.name}, ${p.title}: ${[p.phone, p.email].filter(Boolean).join(", ")}`);
   const likely = contact && !contact.email ? likelyEmail(contact.name, [...all.values()]) : undefined;
-  return { ...(contact ? { contact } : {}), ...(likely ? { likely } : {}), ...(stand_in ? { stand_in } : {}), ...(phone[0] ? { phone: phone[0], phone_for: phone[1] } : {}), ...(email[0] ? { email: email[0], email_for: email[1] } : {}) };
+  return { ...(contact ? { contact } : {}), ...(likely ? { likely } : {}), ...(stand_in ? { stand_in } : {}), ...(phone[0] ? { phone: phone[0], phone_for: phone[1] } : {}), ...(email[0] ? { email: email[0], email_for: email[1] } : {}), ...(others.length ? { others } : {}) };
 }

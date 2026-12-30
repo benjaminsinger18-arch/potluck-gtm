@@ -13,12 +13,23 @@ async function start(page: Page) {
   await page.getByRole("button", { name: "Close tour" }).click();
 }
 
+/** The registers and the map know nothing, unless a test says otherwise. */
+async function quiet(page: Page, map: unknown[] = []) {
+  let asked = 0;
+  const open = (body: unknown) => ({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
+  await page.route("https://query.wikidata.org/**", (r) => r.fulfill(open({ results: { bindings: [] } })));
+  await page.route("**/api/open", (r) => r.fulfill(open({})));
+  await page.route("https://nominatim.openstreetmap.org/**", (r) => { asked++; return r.fulfill(open(map)); });
+  return () => asked;
+}
+
 test("One tap finds the right person, their number and their address on the company's own site", async ({ page }) => {
   const html: Record<string, string> = {
     "": `<a href="/about/our-team">Our team</a><p>Lost card</p><a href="tel:8885550100">888-555-0100</a>`,
     "about/our-team": `<p>Pat Moss</p><p>President and CEO</p><p>(401) 555-0101</p><p>Lee Park</p><p>EVP</p><p>Chief Lending Officer</p><p>(401) 555-0102</p><a href="mailto:lee.park@acme.example">Email</a>`,
   };
   await page.route("**/api/site", (r) => { const { path } = r.request().postDataJSON() as { path: string }; return r.fulfill({ contentType: "application/json", body: JSON.stringify({ text: html[path] ?? null }) }); });
+  await quiet(page);
   await start(page);
   await page.goto("/#/prospects");
   await page.getByRole("main").getByRole("button", { name: /^Add/ }).first().click();
@@ -27,17 +38,16 @@ test("One tap finds the right person, their number and their address on the comp
   await page.getByRole("row", { name: /Acme Bank/ }).click({ position: { x: 20, y: 20 } });
   const who = page.getByRole("dialog", { name: /Acme Bank/ }).getByRole("group", { name: "Who to reach" });
   await expect(who.getByRole("link", { name: "Find the number" })).toBeVisible();
-  await who.getByRole("button", { name: /on acme\.example/ }).click();
+  await who.getByRole("button", { name: /^Find the/ }).click();
   await expect(who).toContainText("Pat Moss");
   await expect(who.getByText(/888\D+555/)).toHaveCount(0); // the lost-card line
   await expect(who.getByRole("link", { name: "(401) 555-0101" })).toHaveAttribute("href", "tel:4015550101");
   await expect(who.getByRole("link", { name: /on LinkedIn/ })).toHaveAttribute("href", /search\/results\/people\/\?keywords=Acme%20Bank/);
 });
 
-test("The public map is asked only by its own button, and its number is marked as a backup", async ({ page }) => {
-  let asked = 0;
+test("The public map is asked last, and its number is marked as a backup", async ({ page }) => {
   await page.route("**/api/site", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ text: (r.request().postDataJSON() as { path: string }).path ? null : "<p>Welcome to Acme Bank</p>" }) }));
-  await page.route("https://nominatim.openstreetmap.org/**", (r) => { asked++; return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify([{ name: "Acme Bank", display_name: "Acme Bank, Main St, Salina, Kansas", extratags: { phone: "+1-785-555-0100" } }]) }); });
+  const asked = await quiet(page, [{ name: "Acme Bank", display_name: "Acme Bank, Main St, Salina, Kansas", extratags: { phone: "+1-785-555-0100" } }]);
   await start(page);
   await page.goto("/#/prospects");
   await page.getByRole("main").getByRole("button", { name: /^Add/ }).first().click();
@@ -45,12 +55,31 @@ test("The public map is asked only by its own button, and its number is marked a
   await page.getByRole("button", { name: "Add 1", exact: true }).click();
   await page.getByRole("row", { name: /Acme Bank/ }).click({ position: { x: 20, y: 20 } });
   const who = page.getByRole("dialog", { name: /Acme Bank/ }).getByRole("group", { name: "Who to reach" });
-  await who.getByRole("button", { name: /on acme\.example/ }).click();
-  const map = who.getByRole("button", { name: /OpenStreetMap \(sends their name and town\)/ });
-  await expect(map).toBeVisible();
-  expect(asked).toBe(0);
-  await map.click();
+  expect(asked()).toBe(0);
+  await who.getByRole("button", { name: /^Find the/ }).click();
   await expect(who.getByRole("link", { name: "(785) 555-0100" })).toBeVisible();
   await expect(who).toContainText("From the public map, not their website.");
-  expect(asked).toBe(1);
+  expect(asked()).toBe(1);
+});
+
+test("One press fills the whole list, says whose each number is, and says so when there is nothing", async ({ page }) => {
+  const sites: Record<string, string> = {
+    "one.example": `<p>Lee Park</p><p>Chief Lending Officer</p><p>(401) 555-0102</p><a href="mailto:lee.park@one.example">Email</a>`,
+    "two.example": `<p>Main</p><a href="tel:4015550100">401-555-0100</a><p>info@two.example</p>`, "three.example": "<p>Hello</p>",
+  };
+  await page.route("**/api/site", (r) => { const b = r.request().postDataJSON() as { domain: string; path: string }; return r.fulfill({ contentType: "application/json", body: JSON.stringify({ text: b.path ? null : sites[b.domain] ?? null }) }); });
+  await quiet(page);
+  await start(page);
+  await page.goto("/#/prospects");
+  await page.getByRole("main").getByRole("button", { name: /^Add/ }).first().click();
+  await page.getByLabel("CSV text").fill("company,domain,city,state\nOne Works,one.example,Salina,KS\nTwo Works,two.example,Salina,KS\nThree Works,three.example,Salina,KS");
+  await page.getByRole("button", { name: "Add 3", exact: true }).click();
+  await expect(page.getByText("Not looked up yet").first()).toBeVisible();
+  await page.getByRole("button", { name: "Find contacts" }).click();
+  const row = (n: string) => page.getByRole("row", { name: new RegExp(n) });
+  await expect(row("One Works").getByRole("link", { name: /555-0102/ })).toContainText("Direct");
+  await expect(row("One Works").getByRole("link", { name: "Lee Park on LinkedIn" })).toBeVisible();
+  await expect(row("Two Works")).toContainText("Main line"); await expect(row("Two Works")).toContainText("Shared inbox");
+  await expect(row("Three Works")).toContainText("No contact found");
+  await expect(page.getByRole("button", { name: "Find contacts" })).toHaveCount(0);
 });
