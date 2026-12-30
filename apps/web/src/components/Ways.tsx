@@ -39,7 +39,8 @@ export function Ways({ a, letter }: { a: Account; letter?: Draft }) {
   };
   useEffect(() => { if (allowed && !full && !tried.has(key)) void look(false); }, [key, allowed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const likely = likelyWay(a, letter), stand = t("contact_backup"), others = a.lists?.other_contacts ?? [];
+  const likely = likelyWay(a, letter), stand = t("contact_backup"), // Not again what is already above.
+    others = (a.lists?.other_contacts ?? []).filter((o) => !o.split(/: (?=[^:]*$)/)[1]?.split(", ").every((h) => h === t("phone") || h === t("email")));
   const rows = [{ k: "call", Icon: Phone, w: phone }, { k: "email", Icon: Mail, w: email }, ...(likely ? [{ k: "likely", Icon: Mail, w: likely }] : []), { k: "linkedin", Icon: UserRound, w: linkedin }];
   return (
     <div aria-label="Who to reach" role="group" aria-busy={busy}>

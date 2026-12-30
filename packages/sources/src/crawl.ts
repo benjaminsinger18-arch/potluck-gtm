@@ -2,16 +2,19 @@ import { linksFrom, robotsBlocks } from "./bridge";
 import { deskLink, jobFit, otherDesk, reachFor, type Page } from "./contacts";
 
 const words = (p: string) => { try { p = decodeURIComponent(p); } catch { /* as written */ } return p.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[-_/.+]+/g, " "); };
-const STAFF = /\b(?:our ?team|team|teams|leadership|our people|management|officers?|executives?|staff|lenders?|bankers?|directors?|board|employees|who we are|meet (?:us|the|our)|directory|ouremployees|ourteam|aboutus)\b/i;
+const STAFF = /\b(?:our ?team|team|teams|leadership|our people|(?:our|senior|executive|the|meet|bank) management|management team|officers?|executives?|staff|lenders?|bankers?|directors?|board|employees|who we are|meet (?:us|the|our)|directory|ouremployees|ourteam|aboutus)\b/i;
 const NEWS = /\b(?:promot\w+|appoint\w*|named|names|joins|welcomes?|hires?|leadership (?:transition|change)|new (?:chief|president|senior|vice|lender|banker))\b/i;
-const SKIP = /\.(?:pdf|jpe?g|png|gif|svg|webp|zip|docx?|xlsx?|mp4|ics|vcf|xml|css|js)$|\b(?:log ?in|sign ?in|privacy|terms|rates?|calculators?|disclosures?|sitemap|search|forgot|enroll|apply|application|careers?|jobs?|faqs?|scholarship|holiday|checking|savings|cards?|e ?statements?|mobile|cookie|accessibility|unsubscribe|feed|tag|author|category|wp json)\b/i;
+const FILE = /\.(?:pdf|jpe?g|png|gif|svg|webp|avif|ico|zip|docx?|xlsx?|pptx?|mp[34]|ics|vcf|xml|css|js|json)$/i;
+/** "named-a-leader-in-the-2026-report": an article, unless it says someone got a job. */
+const article = (path: string) => (path.replace(/\/+$/, "").split("/").at(-1) ?? "").split(/[-_]/).length > 5 && !/promot|appoint|joins|welcom|hires|chief|president|officer|\bceo\b|lender|banker|our-?team/i.test(path);
+const SKIP = /\b(?:log ?in|sign ?in|privacy|terms|rates?|calculators?|disclosures?|sitemap|search|forgot|enroll|apply|application|careers?|jobs?|faqs?|scholarship|holiday|customers|case stud(?:y|ies)|webinars?|checking|savings|cards?|e ?statements?|mobile|cookie|accessibility|unsubscribe|feed|tag|author|category|wp json)\b/i;
 /** What the server that reads websites will open for the browser. */
 export const OPENABLE = /^((?=[\w./-]*(about|company|contact|career|job|team|join|leader|people|management|officer|executive|staff|who-we-are|lend|loan|commercial|business|bank|credit|department|directory|branch|location|service|sales|market|financ|purchas|procure|operation|technolog|human-resources|lead|direct|board|meet|connect|investor|govern|news|press|promot|appoint|named|join|welcome|history|offices|sitemap|find|reach|help|support|people|employ|story|founder|family|borrow|lender|mortgage))[\w./-]{1,120})$/i;
 
 /** How likely a page names someone to reach. 0: don't open it. */
 export function pageWorth(path: string, text: string, buyer: string): number {
-  if (!path || !OPENABLE.test(path) || path.includes("..")) return 0;
-  const t = `${words(path)} ${text}`, staff = STAFF.test(t);
+  if (!path || !OPENABLE.test(path) || path.includes("..") || FILE.test(path) || article(path)) return 0;
+  const t = `${words(path)} ${text}`, staff = STAFF.test(t) || /^management$/i.test(text.trim()) || /(?:^|\/)management(?:\.\w+|\/)?$/i.test(path);
   if (SKIP.test(words(path)) && !(staff && /\b(?:our ?team|leadership|staff|officers?|directors?)\b/i.test(words(path)))) return 0;
   const depth = path.split("/").length, desk = deskLink(buyer, text, path), other = otherDesk(buyer, path);
   const n = (staff ? 10 : 0) + (desk ? 7 : 0) + (/\bcontact/i.test(t) ? 7 : 0) + (/\bleadership spotlight|\bjoins\b/i.test(t) ? 3 : 0) + (/\babout|\bhistory\b|\bwho we\b/i.test(t) ? 5 : 0) + (/\b(?:locations?|branch(?:es)?|offices?)\b/i.test(t) ? 4 : 0) + (NEWS.test(t) ? 6 : 0) + (/\b(?:investor|governance|news ?room|press)\b/i.test(t) ? 2 : 0);

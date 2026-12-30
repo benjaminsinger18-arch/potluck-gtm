@@ -9,6 +9,7 @@ import { creditUnionSource } from "./credit-unions";
 import { careSource } from "./health";
 import { aiModelsSource, vehicleSource } from "./makers";
 import { mapPhoneSource } from "./map-phone";
+import { truckSource } from "./trucks";
 import { appSource, contractsSource, czechSource, domainAgeSource, finlandSource, franceSource, grantsSource, headlinesSource, legalSource, nonprofitSource, norwaySource, npmSource, plantsSource, productRecallsSource, recallsSource, trialsSource, webRankSource, wikiSource } from "./records";
 
 export * from "./types";
@@ -17,7 +18,7 @@ export { jobFit, reachFor, readContacts } from "./contacts";
 export { fdicSource } from "./fdic";
 export { detectTech, TXT_SIGNATURES } from "./dns";
 
-export const SOURCES: Source[] = [websiteSource, mapPhoneSource, fdicSource, creditUnionSource, careSource, vehicleSource, jobsSource, dnsSource, wikidataSource, legalSource, headlinesSource, appSource, contractsSource, plantsSource, grantsSource, domainAgeSource, webRankSource, wikiSource, franceSource, norwaySource, finlandSource, czechSource, recallsSource, productRecallsSource, trialsSource, githubSource, npmSource, aiModelsSource, hnSource, peeringdbSource, crtSource, nonprofitSource, edgarSource];
+export const SOURCES: Source[] = [websiteSource, mapPhoneSource, fdicSource, creditUnionSource, careSource, vehicleSource, truckSource, jobsSource, dnsSource, wikidataSource, legalSource, headlinesSource, appSource, contractsSource, plantsSource, grantsSource, domainAgeSource, webRankSource, wikiSource, franceSource, norwaySource, finlandSource, czechSource, recallsSource, productRecallsSource, trialsSource, githubSource, npmSource, aiModelsSource, hnSource, peeringdbSource, crtSource, nonprofitSource, edgarSource];
 export const getSource = (id: string) => SOURCES.find((s) => s.id === id);
 
 /** What is known about a company, to tell whether a lookup added anything. */
@@ -26,7 +27,7 @@ const facts = (a: Account) => JSON.stringify([a.fields, Object.entries(a.lists ?
 /** What belongs together: a number and whose it is, a person and their title. Never half from one source and half from another. */
 const TOGETHER = [["phone", "phone_for"], ["email", "email_for"], ["contact", "contact_title", "contact_source", "contact_backup"]];
 /** Who to believe about a contact, best first: the company itself, then official registers, then what volunteers keep up. */
-const TRUST = ["website", "npi", "nhtsa", "ncua", "norway", "france", "edgar", "wikidata", "mapphone", "github"];
+const TRUST = ["website", "npi", "nhtsa", "ncua", "norway", "france", "edgar", "wikidata", "trucks", "mapphone", "github"];
 const trust = (id: string) => { const i = TRUST.indexOf(id); return i < 0 ? TRUST.length : i; };
 
 /** Leaves out a source's contact details when better ones are there, and clears the old ones when these are better. */
@@ -35,7 +36,9 @@ function settle(have: Account["fields"], found: Account["fields"], id: string) {
   for (const set of TOGETHER) {
     const main = set[0]!, cur = fields[main], from = String(fields[`_src_${main}`] ?? "");
     if (cur === undefined || cur === null || cur === "" || from === id || String(cur) === String(got[main] ?? "")) continue;
-    if (!from || !got[main] || trust(from) <= trust(id)) for (const k of set) delete got[k];
+    // A press or investor inbox gives way to anybody who works there.
+    const press = main === "email" && /^(?:Press|Investor)/.test(String(fields.email_for ?? "")) && !/^(?:Press|Investor)/.test(String(got.email_for ?? ""));
+    if (!from || !got[main] || (!press && trust(from) <= trust(id))) for (const k of set) delete got[k];
     else for (const k of set) { delete fields[k]; delete fields[`_src_${k}`]; }
   }
   return { fields, got };
@@ -52,6 +55,9 @@ export function mergeResult(a: Account, r: SourceResult, sourceId: string): Acco
     }
   }
   const lists = { ...(a.lists ?? {}), ...(r.lists ?? {}) };
+  // More people to try, from more than one place. The company's own site first, nobody twice.
+  const mine = a.lists?.other_contacts ?? [], more = r.lists?.other_contacts;
+  if (more?.length) { const who = new Set<string>(); lists.other_contacts = (sourceId === "website" ? [...more, ...mine] : [...mine, ...more]).filter((o) => { const n = o.split(",")[0]!.toLowerCase(); return !who.has(n) && !!who.add(n); }).slice(0, 8); }
   if (r.notes?.length) lists.notes = [...new Set([...(a.lists?.notes ?? []), ...r.notes])];
   const next = { ...a, fields, lists };
   return facts(next) === facts(a) ? a : { ...next, updatedAt: new Date().toISOString() };

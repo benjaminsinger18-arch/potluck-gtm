@@ -22,13 +22,14 @@ export function linkedinWay(a: Account, buyer: string): Way {
 /** Whose number or address it is, in words. A list you brought along doesn't say, so then neither do we. */
 function whoseIs(a: Account, k: "phone" | "email", value: string): string {
   const said = text(a.fields[`${k}_for`]), who = text(a.fields.contact);
-  if (said) return said;
+  // "Jan Roe, truck fleet" is just Jan Roe when Jan Roe is who we show.
+  if (said) return who && said.startsWith(`${who},`) ? who : said;
   if (k === "phone") return who ? `Listed for ${who}` : /^\D*1?\D*8(?:00|33|44|55|66|77|88)\D/.test(value) ? "Main line, toll-free" : "Company number";
   const box = value.split("@")[0]!.toLowerCase().replace(/[^a-z]/g, ""), last = who.replace(/,? (?:Jr|Sr|II|III|IV)\.?$/, "").split(" ").at(-1)!.toLowerCase().replace(/[^a-z]/g, ""), first = who.split(" ")[0]!.toLowerCase();
   return who && ((last.length > 2 && box.includes(last.slice(0, 6))) || (first.length > 1 && box === first)) ? who : /^(?:info|sales|hello|contact|office|admin|partners|support|service|customer)/.test(box) ? "Shared inbox" : "Company address";
 }
 /** What a number is when it isn't the person's own. */
-const LINES: Record<string, string> = { "Main line": "Main line.", "Main line, toll-free": "Main line.", "Head office": "Head office, from an official register.", "Map listing": "From the public map, not their website.", "Vehicle safety contact": "Their contact at the US road safety agency.", "Company number": "The company's number. The list it came from doesn't say whose desk." };
+const LINES: Record<string, string> = { "Main line": "Main line.", "Main line, toll-free": "Main line.", "Head office": "Head office, from an official register.", "Map listing": "From the public map, not their website.", "Vehicle safety contact": "Their contact at the US road safety agency.", "Truck fleet office": "The office that runs their trucks, from the US truck register.", "Company number": "The company's number. The list it came from doesn't say whose desk." };
 
 /** Only a number someone published. Never a guess. */
 export function phoneWay(a: Account, buyer = ""): Way {
@@ -54,7 +55,7 @@ export function emailWay(a: Account, buyer: string, letter?: { subject: string; 
 /** Made from how their colleagues' addresses are written. Shown beside the real one, never instead of it. */
 export function likelyWay(a: Account, letter?: { subject: string; body: string }): Way | null {
   const e = text(a.fields.email_likely);
-  if (!e || text(a.fields.email_for) === text(a.fields.contact)) return null;
+  if (!e || (text(a.fields.email) && whoseIs(a, "email", text(a.fields.email)) === text(a.fields.contact))) return null;
   const q = letter ? `?subject=${encodeURIComponent(letter.subject)}&body=${encodeURIComponent(letter.body)}` : "";
   return { href: `mailto:${e}${q.length < 1900 ? q : ""}`, text: e, known: false, backup: "Likely address, from how their colleagues' are written. Not confirmed." };
 }

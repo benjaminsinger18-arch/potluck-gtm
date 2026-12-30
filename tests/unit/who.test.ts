@@ -9,7 +9,7 @@ import { reachable, wants, wasChecked } from "../../apps/web/src/lib/contacts";
 import { contactLine } from "../../apps/web/src/components/ContactCell";
 import { OPEN, POST } from "../../api/open";
 import { PATH } from "../../api/site";
-import { OPENABLE } from "../../packages/sources/src/crawl";
+import { OPENABLE, pageWorth } from "../../packages/sources/src/crawl";
 
 const co = (name: string, fields: Account["fields"] = {}, domain = "acme.com"): Account => ({ id: name, name, domain, fields, lists: {} });
 const run = (id: string, a: Account, answer: (url: string) => unknown, buyer?: string) => getSource(id)!.run(a, { buyer, fetch: (async (u: string) => new Response(JSON.stringify(answer(String(u))))) as typeof fetch });
@@ -88,6 +88,52 @@ describe("official registers with a phone or a name", () => {
     const m = (o = {}) => ({ Mfr_Name: "ACME TRAILERS, INC.", City: "Pella", ContactEmail: "jroe@acme.com", ContactPhone: "(401) 555-0100", PrincipalFirstName: "Jan", PrincipalLastName: "Roe", PrincipalPosition: "President", VehicleTypes: [{ Name: "Trailer" }], ...o });
     expect(await run("nhtsa", co("Acme Trailers"), () => ({ Results: [m()] }))).toMatchObject({ fields: { contact: "Jan Roe", email: "jroe@acme.com", email_for: "Vehicle safety contact" }, lists: { builds: ["Trailer"] } });
     expect(await run("nhtsa", co("Acme Trailers", { city: "Tulsa" }), () => ({ Results: [m({ ContactEmail: "x@other.com" })] }))).toEqual({});
+  });
+});
+
+describe("companies that run trucks", () => {
+  const year = new Date().getFullYear(), row = (o = {}) => ({ legal_name: "ACME BREWING CO INC", phy_city: "PELLA", phy_state: "IA", phone: "4015550100", email_address: "JROE@acme.com", company_officer_1: "KIM VALE", company_officer_2: "JAN ROE", power_units: "17", total_drivers: "15", carrier_operation: "A", mcs150_date: `${year - 1}0617`, ...o });
+  const ask = (a: Account, ...rows: object[]) => run("trucks", a, () => rows), us = { city: "Pella", state: "IA" };
+  it("gives the person whose address it is, and says what they do", async () => {
+    const got = await ask(co("Acme Brewing", us), row());
+    expect(got).toMatchObject({ fields: { contact: "Jan Roe", phone: "(401) 555-0100", phone_for: "Truck fleet office", email: "jroe@acme.com", email_for: "Jan Roe, truck fleet", power_units: 17, drivers: 15, interstate: true } });
+    const a = mergeResult(co("Acme Brewing", us), got, "trucks");
+    expect(emailWay(a, "").whose).toBe("Jan Roe");
+    expect(emailWay({ ...a, fields: { ...a.fields, contact: "Lee Park" } }, "").backup).toBe("Jan Roe, truck fleet. Ask them to pass it on.");
+  });
+  it("never takes an employee's own trucking business, a namesake elsewhere, or an old filing", async () => {
+    const a = co("Acme Brewing", us);
+    expect(await ask(a, row({ legal_name: "ROE HAULING LLC" }))).toEqual({});
+    expect(await ask(a, row({ email_address: "x@gmail.com", phy_city: "TULSA", phy_state: "OK" }))).toEqual({});
+    expect(await ask(a, row({ mcs150_date: "20110101" }))).toEqual({});
+  });
+  it("leaves out an address that isn't the company's, but keeps the phone", async () => {
+    const got = await ask(co("Acme Brewing", us), row({ email_address: "acmebeer@gmail.com" }));
+    expect(got.fields).toMatchObject({ phone: "(401) 555-0100", contact: "Kim Vale" }); expect(got.fields!.email).toBeUndefined();
+  });
+  it("asks nothing about companies in other countries", async () => {
+    expect(await run("trucks", co("Acme", { country: "Norway" }), () => { throw new Error("asked"); })).toEqual({});
+  });
+  it("adds people to try without losing the others or saying one twice", () => {
+    let a = mergeResult(co("Acme"), { lists: { other_contacts: ["Lee Park, VP: lpark@acme.com"] } }, "website");
+    a = mergeResult(a, { lists: { other_contacts: ["Jan Roe, Officer: jroe@acme.com", "Lee Park, Officer: lpark@acme.com"] } }, "trucks");
+    expect(a.lists!.other_contacts).toEqual(["Lee Park, VP: lpark@acme.com", "Jan Roe, Officer: jroe@acme.com"]);
+  });
+  it("puts anybody who works there before the press office", () => {
+    const a = mergeResult(co("Acme"), { fields: { email: "press@acme.com", email_for: "Press team" } }, "website");
+    expect(mergeResult(a, { fields: { email: "jroe@acme.com", email_for: "Jan Roe, truck fleet" } }, "trucks").fields.email).toBe("jroe@acme.com");
+  });
+});
+
+describe("who really works there", () => {
+  it("skips a customer quoted on the page", () => {
+    const say = "<p>“Acme changed how our whole team works, and we would never go back.”</p><p>Andy Reis</p><p>Chief Operating Officer</p>";
+    expect(reachFor([{ path: "", html: say }], "acme.com", "Head of Operations").contact).toBeUndefined();
+    expect(reachFor([{ path: "", html: say }, { path: "team", html: "<p>Andy Reis</p><p>Chief Operating Officer</p>" }], "acme.com", "Head of Operations").contact?.name).toBe("Andy Reis");
+  });
+  it("doesn't open pictures or long articles as if they were staff pages", () => {
+    for (const p of ["hubfs/about-us.png", "community/vegetation-management/tree-requests", "named-leader-gartner-quadrant-metadata-management-2026", "customers/acme-story"]) expect(pageWorth(p, "", "Head of Operations"), p).toBe(0);
+    for (const p of ["about/management", "our-company/leadership", "team", "news/jan-roe-promoted-to-chief-lending-officer"]) expect(pageWorth(p, "", "Head of Operations"), p).toBeGreaterThan(5);
   });
 });
 

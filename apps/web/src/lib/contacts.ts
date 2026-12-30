@@ -5,7 +5,7 @@ import { CAN_APOLLO } from "./meta";
 import { today } from "./utils";
 
 /** Where a contact can come from, in the order we believe them. The map is asked last, only when there is still no number. */
-const FIRST = ["website", "npi", "nhtsa", "ncua", "norway", "france", "edgar", "wikidata"], MAP = "mapphone";
+const FIRST = ["website", "npi", "nhtsa", "ncua", "norway", "france", "edgar", "wikidata", "trucks"], MAP = "mapphone";
 export const CONTACT_SOURCES = [...FIRST, MAP];
 const pick = (ids: string[], bridge: boolean) => SOURCES.filter((s) => ids.includes(s.id) && canRun(s, bridge));
 export const contactHosts = (bridge: boolean) => pick(CONTACT_SOURCES, bridge).flatMap((s: Source) => s.hosts);

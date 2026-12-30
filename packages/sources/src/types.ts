@@ -32,12 +32,12 @@ export interface Source {
   run(a: Account, ctx: SourceContext): Promise<SourceResult>;
 }
 
-export async function cachedJson(ctx: SourceContext, url: string, init?: RequestInit): Promise<unknown> {
+export async function cachedJson(ctx: SourceContext, url: string, init?: RequestInit, ms = 15_000): Promise<unknown> {
   const key = `src:${url}${typeof init?.body === "string" ? init.body : ""}`;
   const hit = await ctx.cache?.get(key);
   if (hit !== undefined) return hit;
   // One slow server must not hold up the rest. PeeringDB's big lists set their own, longer limit.
-  const slow = AbortSignal.timeout(15_000);
+  const slow = AbortSignal.timeout(ms);
   const res = await ctx.fetch(url, { ...init, signal: ctx.signal ? AbortSignal.any([ctx.signal, slow]) : slow }).catch((e: unknown) => { throw slow.aborted ? new Error(`${new URL(url).host} took too long`) : e; });
   if (res.status === 404) { await ctx.cache?.set(key, null); return null; }
   if (!res.ok) throw new Error(`${new URL(url).host} returned ${res.status}`);

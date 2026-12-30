@@ -311,6 +311,7 @@ The table says exactly what each source sends, and to whom. Results are cached, 
 | US credit union facts (NCUA) | Head office phone, members, staff, assets, deposits, late loans and branches, for US credit unions | Nothing. The official list comes with Potluck and is searched on your device | Browser |
 | US health care register | Phone number, the official in charge with their title, and the kind of care, for US hospitals, clinics, dentists and pharmacies | The company name and state, to npiregistry.cms.hhs.gov, through Potluck's server | Browser, or helper app |
 | Vehicle and parts makers | Who runs it, a phone number, an email and what they build | The company name, to vpic.nhtsa.dot.gov. Only for companies that make things | Browser |
+| Companies with trucks | A named officer, phone number, work email, trucks and drivers, for any US company that runs its own trucks | The company's name, state and web address, to data.transportation.gov | Browser |
 | Open jobs | Open jobs from public job boards | A guessed company slug (like `acme`), to the public Greenhouse, Lever, Ashby, SmartRecruiters and Workable APIs | Browser |
 | Tools they use | Email provider and SaaS tools, from public DNS records | The company domain, to Cloudflare's public DNS-over-HTTPS resolver | Browser |
 | Size and industry | Industry, HQ, size, parent company, head office phone and email, and the chief executive | The company domain, to the public Wikidata SPARQL endpoint | Browser |
