@@ -14,6 +14,7 @@ export * from "./packs";
 export * from "./playbook";
 export * from "./plan";
 export * from "./voice";
+export * from "./makers";
 export * from "./industry-packs";
 export * from "./categories";
 export * from "./regions";

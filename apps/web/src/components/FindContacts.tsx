@@ -30,7 +30,7 @@ export function FindContacts({ list }: { list: Account[] }) {
         // What you changed while it was looking wins.
         let put = some;
         const show = (now: Account[]) => { const by = new Map(now.map((a) => [a.id, a])), was = put; put = now; update((w) => ({ ...w, accounts: w.accounts.map((a) => { const got = by.get(a.id); return !got ? a : was.includes(a) ? got : { ...got, ...a, fields: { ...got.fields, ...a.fields }, lists: { ...got.lists, ...a.lists } }; }) })); };
-        const r = await findContacts(some, ctl.signal, bridge, buyerOf(ws), show); failed = r.failed; show(r.accounts);
+        const r = await findContacts(some, ctl.signal, bridge, (a) => buyerOf(ws, a), show); failed = r.failed; show(r.accounts);
         found += r.accounts.filter(reachable).length;
         setAt({ done: Math.min(i + BATCH, left.length), of: left.length });
       }

@@ -5,7 +5,7 @@ import { CALL, CHANNELS, LINKEDIN, channelOf, contextFrom, draftFor, emailsFor, 
 import { personalPrompt, templatePrompt, withVoice } from "@potluck/ai";
 import { useWs } from "@/lib/store";
 import { runPrompt, previewPrompt, splitSubject } from "@/lib/ai";
-import { download, sayDay, today, cn } from "@/lib/utils";
+import { download, sayDay, today, cn, plural } from "@/lib/utils";
 import { go } from "@/lib/router";
 import { Ways } from "@/components/Ways";
 import { CHANNEL_ICON, CHANNEL_SAY, clearOpen, keyOf, takeOpen, templatesFor } from "@/lib/draft";
@@ -31,7 +31,6 @@ const LIST_MAX = 200;
 const LABELS: Record<string, string> = { product: "your product", valueProp: "what it does", company: "your company", sender: "your name", first_name: "their first name" };
 const label = (k: string) => LABELS[k] ?? k.replace(/_/g, " ");
 const countMarks = (d: Draft) => (`${d.subject}\n${d.body}`.match(MARK) ?? []).length + (d.subject.trim() || channelOf(d) !== "email" ? 0 : 1);
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function marked(text: string) {
   const out: ReactNode[] = [];

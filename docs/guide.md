@@ -480,7 +480,7 @@ The **Act now** tab lists new triggers on group A and B accounts that don't have
 
 **Who to reach** sits on top of every company and every draft: a name and job title, a phone number, an email address and LinkedIn. Press **Find the ... on their website** and Potluck reads the company's own pages for whoever holds the job you sell to (the first buyer in your playbook). The number is theirs when the site prints one, else the department's line, else the main line, and it says which. Fax, lost-card and phone banking lines are never used. When the site gives no number, a second button asks OpenStreetMap; it sends the company's name and town, and the number is marked as a backup from the public map.
 
-When the best answer isn't there, Potluck uses the next best one and marks it **Backup**: a senior person who can point you on, the main line, a shared inbox, their contact form, or a search. A **likely address** is worked out only when at least two colleagues' printed addresses follow one pattern, and it is marked as not confirmed. LinkedIn opens a people search for that person at that company; Potluck doesn't read LinkedIn.
+When the best answer isn't there, Potluck uses the next best one and says whose it is: a senior person who can point you on, the main line, a shared inbox, their contact form, or a search. A **likely address** is worked out only when at least two colleagues' printed addresses follow one pattern, and it is marked as not confirmed. LinkedIn opens a people search for that person at that company; Potluck doesn't read LinkedIn.
 
 Three tabs, one for each way to reach out: **Cold email**, **LinkedIn** and **Call script**. Each has its own drafts and templates.
 

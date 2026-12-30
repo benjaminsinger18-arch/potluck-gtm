@@ -14,7 +14,7 @@ import { useIcons } from "@/lib/icons";
 import { CAN_APOLLO } from "@/lib/meta";
 import { sayChange } from "@/components/Fields";
 import { CompanyTable } from "@/components/CompanyTable";
-import { openSent, startDraft } from "@/lib/draft";
+import { openSent } from "@/lib/draft";
 import { SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { PotOfGold } from "./PotOfGold";
@@ -132,7 +132,7 @@ export function Dashboard() {
       </section>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <Panel flush title={list === "prospects" ? "Top prospects" : "Top companies"} to={ws.accounts.length ? () => openAccounts("all", undefined, list) : undefined}>
-          {top.length ? <CompanyTable rows={top} onReach={(s, c) => startDraft(update, ws, s, c)} icons={!!ws.icons} touched={touched} onOpen={(id) => openAccounts("all", id, list)} />
+          {top.length ? <CompanyTable rows={top} reach icons={!!ws.icons} touched={touched} onOpen={(id) => openAccounts("all", id, list)} />
             : <div className="flex flex-col items-center gap-3 px-4 py-12 text-sm text-mute">None yet.{!ws.accounts.length && <ShimmerButton variant="ghost" onClick={() => openOn("potluck:import")}>Add companies</ShimmerButton>}</div>}
         </Panel>
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-1">

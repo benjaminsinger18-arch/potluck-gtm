@@ -123,15 +123,19 @@ test("the numbers agree from page to page", async ({ page }) => {
 test("write or call straight from a row, with the number in sight", async ({ page }) => {
   await page.goto("/#demo");
   const main = page.locator("main");
-  await main.getByRole("button", { name: "Call script for Palouse Country Bank" }).click();
+  await main.getByRole("button", { name: "Call Palouse Country Bank" }).click();
+  const box = page.getByRole("dialog");
+  await expect(box.getByRole("link", { name: "Call (509) 555-0186" })).toHaveAttribute("href", "tel:5095550186");
+  await box.getByRole("button", { name: "Open the script" }).click();
   await expect(page.locator("main h1")).toHaveText("Drafts");
-  await expect(page.getByRole("article").getByRole("link", { name: "(509) 555-0186" })).toHaveAttribute("href", "tel:5095550186");
-  for (const [k, tab] of [["Cold email", "Cold email"], ["LinkedIn", "LinkedIn"]] as const) {
-    await page.goto("/#/prospects");
-    await main.getByRole("button", { name: `${k} for Driftless State Bank` }).click();
-    await expect(main.getByRole("tab", { name: new RegExp(`^${tab}`) })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("article")).toContainText("Driftless State Bank");
-  }
+  await expect(page.getByRole("article")).toContainText("Palouse Country Bank");
+  await page.goto("/#/prospects");
+  await main.getByRole("button", { name: "Email Driftless State Bank" }).click();
+  await expect(box.getByRole("link", { name: /^Email \S+@/ })).toHaveAttribute("href", /^mailto:[^?]+@[^?]+\?subject=/);
+  await box.getByRole("button", { name: "Close" }).click();
+  // LinkedIn needs no box: it opens the person in a new tab.
+  const li = main.getByRole("link", { name: "LinkedIn for Driftless State Bank" });
+  await expect(li).toHaveAttribute("target", "_blank"); await expect(li).toHaveAttribute("href", /linkedin\.com\/(?:in|search\/results\/people)\//);
   await page.goto("/#/prospects");
   await page.getByRole("row", { name: /^Penobscot Valley Bank/ }).click();
   const panel = page.getByRole("dialog");
@@ -140,6 +144,6 @@ test("write or call straight from a row, with the number in sight", async ({ pag
   // On a phone the same three sit under the name, in words.
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(main.getByRole("button", { name: "Call script for Penobscot Valley Bank" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Call Penobscot Valley Bank" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

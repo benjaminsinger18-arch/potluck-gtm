@@ -1,10 +1,13 @@
-import type { ReactNode } from "react";
-import { CHANNELS, groupOf, sayName, typeOf, type OutreachChannel, type ScoredAccount } from "@potluck/core";
+import { useState, type ReactNode } from "react";
+import { CHANNELS, groupOf, sayName, typeOf, type ScoredAccount } from "@potluck/core";
 import { CAN_APOLLO } from "@/lib/meta";
 import { cn, sayDay } from "@/lib/utils";
-import { CHANNEL_ICON, CHANNEL_SAY } from "@/lib/draft";
+import { CHANNEL_ICON } from "@/lib/draft";
+import { buyerOf, linkedinWay } from "@/lib/reach";
+import { useWs } from "@/lib/store";
 import { CompanyIcon, TierBadge } from "@/components/ui";
 import { ContactCell, contactLine } from "@/components/ContactCell";
+import { ReachDialog } from "@/components/ReachDialog";
 
 const METAL: Record<string, string> = { A: "metal-A", B: "metal-B", C: "metal-C" };
 export const placeText = (s: ScoredAccount) => [s.account.fields.city, s.account.fields.state ?? s.account.fields.country].filter(Boolean).join(", ");
@@ -12,23 +15,27 @@ const cell = "px-3 py-2.5 align-middle";
 // Columns come in by the width of the table, not the screen, so the name always keeps room.
 const at = { md: "hidden @2xl:table-cell", lg: "hidden @3xl:table-cell", xl: "hidden @4xl:table-cell", "2xl": "hidden @5xl:table-cell", "3xl": "hidden @7xl:table-cell" };
 
-/** Write to them straight from the row: email, LinkedIn, or a script with the number to call. */
-function Reach({ s, onReach, words }: { s: ScoredAccount; onReach: (s: ScoredAccount, c: OutreachChannel) => void; words?: boolean }) {
+type OnReach = (s: ScoredAccount, c: "call" | "email") => void;
+/** Reach them straight from the row: the email to that person, their LinkedIn in a new tab, or the number to call. */
+function Reach({ s, onReach, words }: { s: ScoredAccount; onReach: OnReach; words?: boolean }) {
+  const { ws } = useWs();
   if (!["A", "B", "C"].includes(s.tier)) return null; // customers and excluded ones don't get cold messages
   return (
     <span className={cn("flex", words ? "gap-1" : "gap-0.5")}>
-      {CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id], phone = c.id === "call" && s.account.fields.phone; return (
-        <button key={c.id} type="button" title={phone ? `Call script, ${phone}` : CHANNEL_SAY[c.id]} aria-label={`${CHANNEL_SAY[c.id]} for ${s.account.name}`} onClick={() => onReach(s, c.id)}
-          className={cn("inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-rind hover:bg-rind/10", words ? "gap-1 border border-line px-2 text-xs font-semibold" : "w-9")}><Icon size={words ? 14 : 17} aria-hidden />{words && c.label}</button>
-      ); })}
+      {CHANNELS.map((c) => {
+        const Icon = CHANNEL_ICON[c.id], look = cn("inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-rind hover:bg-rind/10", words ? "gap-1 border border-line px-2 text-xs font-semibold" : "w-9"), inside = <><Icon size={words ? 14 : 17} aria-hidden />{words && c.label}</>;
+        if (c.id === "linkedin") { const w = linkedinWay(s.account, buyerOf(ws, s.account)); return <a key={c.id} href={w.href} target="_blank" rel="noreferrer noopener" title={w.text} aria-label={`LinkedIn for ${s.account.name}`} className={look}>{inside}</a>; }
+        const id = c.id, say = id === "call" ? "Call" : "Email";
+        return <button key={id} type="button" title={say} aria-label={`${say} ${s.account.name}`} onClick={() => onReach(s, id)} className={look}>{inside}</button>;
+      })}
     </span>
   );
 }
 
 /** Companies as rows: group, name, type, place, contact, score. A row opens on click; the tick box and the website don't. */
-export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open, head, touched, onReach }: {
+export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open, head, touched, reach: canReach }: {
   /** Adds the message buttons to each row. */
-  onReach?: (s: ScoredAccount, c: OutreachChannel) => void;
+  reach?: boolean;
   /** Who you already contacted, shown next to the name. */
   touched?: Map<string, { last: string; replied?: string }>;
   rows: ScoredAccount[]; icons: boolean; onOpen: (id: string) => void; open?: string | null;
@@ -36,6 +43,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
   /** Sortable headings for group, company and score, when the screen has them. */
   head?: { group: ReactNode; name: ReactNode; score: ReactNode; sorted?: { key: "group" | "name" | "score"; dir: 1 | -1 } | null };
 }) {
+  const [to, setTo] = useState<{ s: ScoredAccount; c: "call" | "email" } | null>(null), onReach: OnReach | undefined = canReach ? (s, c) => setTo({ s, c }) : undefined;
   const all = !!picked && rows.length > 0 && rows.every((s) => picked.has(s.account.id));
   const aria = (k: "group" | "name" | "score") => (head ? (head.sorted?.key === k ? (head.sorted.dir === 1 ? "ascending" : "descending") : "none") : undefined);
   // A column nobody fills only squeezes the names.
@@ -50,6 +58,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
   const under = !typeCol ? "" : wide ? "@7xl:hidden" : "@4xl:hidden";
   return (
     <div className="@container">
+    {to && <ReachDialog s={to.s} channel={to.c} onClose={() => setTo(null)} />}
     <table className="w-full table-fixed text-sm">
       <thead>
         <tr className="border-b border-line text-left text-xs text-zinc-400">

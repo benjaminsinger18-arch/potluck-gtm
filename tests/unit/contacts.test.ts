@@ -15,7 +15,7 @@ describe("who to reach, from their own pages", () => {
   });
   it("picks the head of your buyer's department over the president, with that person's own number and address", () => {
     const r = at(`<p>Pat Moss</p><p>President &amp; CEO</p><p>(401) 555-0101</p><p>Lee Park</p><p>Executive Vice President &amp; Chief Lending Officer</p><p>Fax: (401) 555-0109</p><p>Direct: (401) 555-0102</p><a href="mailto:Lee.Park@acme.bank">Email Lee</a>`);
-    expect(r).toEqual({ contact: expect.objectContaining({ name: "Lee Park" }), phone: "(401) 555-0102", phone_for: "Lee Park", email: "lee.park@acme.bank", email_for: "Lee Park", others: ["Pat Moss, President & CEO: (401) 555-0101"] });
+    expect(r).toEqual({ contact: expect.objectContaining({ name: "Lee Park" }), phone: "(401) 555-0102", phone_for: "Lee Park", email: "lee.park@acme.bank", email_for: "Lee Park", style: "first.last@acme.bank", others: ["Pat Moss, President & CEO: (401) 555-0101"] });
   });
   it("takes neither page furniture for people nor a neighbour's address", () => {
     const lenders = (h: string) => reachFor([{ path: "business/our-lenders", html: h }], D, B);
@@ -66,6 +66,14 @@ describe("who to reach, from their own pages", () => {
   });
   it("uses the department's line before the main one, and says which it is", () => {
     expect(at(`<p>Main Office</p><p>(401) 555-0100</p><p>Commercial Lending</p><p>(401) 555-0150</p>`, "contact")).toMatchObject({ phone: "(401) 555-0150", phone_for: "Lending team" });
+  });
+  it("puts named people before the main line, and keeps the main line", () => {
+    const page = `<p>Main Office</p><p>(401) 555-0100</p><p>Pat Moss</p><p>Chief Lending Officer</p><p>Lee Park</p><p>Vice President, Commercial Lending</p><p>(401) 555-0102</p><p>lee.park@acme.bank</p>`;
+    expect(at(page, "contact")).toMatchObject({ contact: { name: "Pat Moss" }, phone: "(401) 555-0102", phone_for: "Lee Park, Vice President, Commercial Lending", main: "(401) 555-0100", likely: "pat.moss@acme.bank" });
+  });
+  it("reads a title above the name, and one that starts with a comma", () => {
+    const cards = "<p>Loan Officer</p><p>Cody Hanne</p><p>NMLS MLO# 27460</p><p>(401) 555-0111</p><p>Nic Achee</p><p>, Senior Vice President/Commercial Lending Officer NMLS1180010</p><p>nic.achee@acme.bank</p>";
+    expect(readContacts(cards, D).people).toEqual([{ name: "Cody Hanne", title: "Loan Officer", phone: "(401) 555-0111" }, { name: "Nic Achee", title: "Senior Vice President/Commercial Lending Officer", email: "nic.achee@acme.bank" }]);
   });
   it("leaves out other companies' addresses and other desks", () => {
     expect(at(`<p>Our agency</p><a href="mailto:hi@agency.example">hi@agency.example</a><p>Careers</p><a href="mailto:hr@acme.bank">hr@acme.bank</a>`, "contact").email).toBeUndefined();

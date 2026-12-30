@@ -81,7 +81,7 @@ export const websiteSource: Source = {
   browser: false,
   async run(a, ctx) {
     if (!a.domain) return {};
-    const buyer = (ctx.buyer ?? "").trim(), key = `site5:${a.domain}:${buyer.toLowerCase()}`, had = await ctx.cache?.get(key);
+    const buyer = (ctx.buyer ?? "").trim(), key = `site6:${a.domain}:${buyer.toLowerCase()}`, had = await ctx.cache?.get(key);
     if (had) return keepYours(a, had as SourceResult);
     const base = `https://${a.domain}/`;
     const load = async (path: string, dead?: () => void) => {
@@ -111,7 +111,7 @@ export const websiteSource: Source = {
     const got = reachFor(all, a.domain, buyer, main), who = got.contact ?? (buyer ? undefined : boss), from = who && all.find((p) => p.html.toLowerCase().includes(who.name.split(" ").at(-1)!.toLowerCase()) && p.html.includes(who.title.split(/[,/&]/)[0]!.trim().slice(0, 12)))?.path;
     const form = links.find((l) => own(l.url) && PAGES.contact.test(l.url.pathname))?.url.href;
     const out: SourceResult = {
-      fields: { ...(about ? { about } : {}), ...(got.phone ? { phone: got.phone, phone_for: got.phone_for! } : {}), ...(got.email ? { email: got.email, email_for: got.email_for! } : {}), ...(got.likely ? { email_likely: got.likely } : {}), contact_backup: got.stand_in ?? "", ...(form ? { contact_page: form } : {}), ...(linkedin ? { linkedin } : {}), ...(jobs ? { careers_page: jobs } : {}), ...(hiring ? { site_hiring: true } : {}), ...(who ? { contact: who.name, contact_title: who.title, contact_source: base + (from ?? "") } : {}) },
+      fields: { ...(about ? { about } : {}), ...(got.phone ? { phone: got.phone, phone_for: got.phone_for! } : {}), ...(got.email ? { email: got.email, email_for: got.email_for! } : {}), ...(got.likely ? { email_likely: got.likely } : {}), ...(got.style ? { email_style: got.style } : {}), ...(got.main ? { main_phone: got.main } : {}), contact_backup: got.stand_in ?? "", ...(form ? { contact_page: form } : {}), ...(linkedin ? { linkedin } : {}), ...(jobs ? { careers_page: jobs } : {}), ...(hiring ? { site_hiring: true } : {}), ...(who ? { contact: who.name, contact_title: who.title, contact_source: base + (from ?? "") } : {}) },
       lists: { ...(got.others?.length ? { other_contacts: got.others } : {}), ...(people.length ? { people: people.map((p) => `${p.name}, ${p.title}`) } : {}), news, role_emails: roleEmails, keyword_hits: hits },
       notes: roleEmails.length ? ["Role inboxes found: use only for a first touch you'd be happy to defend; never market to NOC/support."] : [],
     };

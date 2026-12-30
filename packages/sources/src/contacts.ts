@@ -9,7 +9,7 @@ import { isName, isQuote, isTitle } from "./people";
 export interface Person { name: string; title: string; phone?: string; email?: string }
 export interface Line { label: string; phone?: string; email?: string }
 export interface Page { path: string; html: string }
-export interface Reach { contact?: Person; phone?: string; phone_for?: string; email?: string; email_for?: string; /** Not printed anywhere: made from how at least two colleagues' addresses are written. */ likely?: string; /** Set when the contact isn't in the department you asked for. */ stand_in?: string; /** Others there with a printed number or address, best first: "Jane Doe, VP Lending: (401) 555-0102, jane@acme.bank". */ others?: string[] }
+export interface Reach { contact?: Person; phone?: string; phone_for?: string; email?: string; email_for?: string; /** Not printed anywhere: made from how colleagues' addresses are written. */ likely?: string; /** How they write their people's addresses: "first.last@acme.com". */ style?: string; /** The switchboard, when the number given is somebody's own. */ main?: string; /** Set when the contact isn't in the department you asked for. */ stand_in?: string; /** Others there with a printed number or address, best first: "Jane Doe, VP Lending: (401) 555-0102, jane@acme.bank". */ others?: string[] }
 
 /** The part of a company a job belongs to: how its pages name it, and look-alikes that are someone else's desk. */
 const DESKS: { job: RegExp; desk: RegExp; best?: RegExp; not?: RegExp; label: string }[] = [
@@ -75,14 +75,19 @@ export function readContacts(html: string, domain: string, team?: string, roster
   roster ||= !!team && bits.some((t) => t.length < 70 && /\b(?:contact|meet|your|our)\b.*\b(?:lenders?|loan officers?|bankers?|relationship managers?)\b/i.test(t));
   // A line in quotation marks above a name is praise, nearly always from a customer. Their boss is no use here.
   const praise = (i: number, title: string) => isQuote(bits[i - 1]) && !(own && letters(title).includes(letters(own)));
+  // "Loan Officer", then "Cody Hanneman", then his number: the job comes first, as on every card of that page.
+  const above = (i: number) => { const b = bits[i - 1] ?? "", next = bits.slice(i + 1, i + 3).join(" "); return b.length < 60 && isTitle(b) && !isName(bits[i - 2] ?? "") && !/[.?!:]$|\b(?:our|meet|your|contact|find)\b/i.test(b) && (licensed.has(i) || phonesIn(next).length > 0 || every(next).length > 0) ? b : ""; };
   let who: Person | undefined, left = 0;
+  // "David Emerson, Ph.D."
+  bits.forEach((t, i) => { const plain = t.replace(/(?:,? (?:Ph\.? ?D\.?|M\.?B\.?A\.?|CPA|J\.?D\.?|CFA|Ed\.? ?D\.?|M\.?D\.?|CTP|SHRM-S?CP))+$/, ""); if (plain !== t && isName(plain)) bits[i] = plain; });
   bits.forEach((t, i) => {
     // "Jane Doe, VP", "Jane Doe- VP", "Jane Doe Vice President".
     const ways = [t.match(/^(.{4,44}?)(?:\s?, |\s?[-–|] )(.{2,90}?)(?=$|\s*(?:\(?\d{3}\)?[\s.-]|\S+@|nmls))/i), t.match(/^(.{4,44}?) ((?:chief|senior|executive|assistant|first|regional|vice|president|[aes]?vp|c[efolit]o|director|founder|commercial|business|loan|lending|credit) ?.{0,80}?)(?=$|\s*(?:\(?\d{3}\)?[\s.-]|\S+@|nmls))/i)], m = ways.find((x) => x && isName(x[1]!) && isTitle(x[2]!));
     // A title is often broken over lines: "VP/Commercial", then "Loan Officer".
-    const under = () => { const l: string[] = []; for (let k = i + 1; k < bits.length && l.length < 3; k++) { const b = bits[k]!; if (b.length > 80 || isName(b) || /\d{3}|@/.test(b) || !(isTitle(b) || HALF.test(b))) break; l.push(b); } const s = l.join(l[0] && /(?:[/&,-]|\band)$/i.test(l[0]) ? " " : ", "); return isTitle(s) || l.some(isTitle) ? s.replace(/^((?:[aes]?vp|(?:\w+ )?vice president)\/\w+), (loan|lending|banking)/i, "$1 $2") : ""; };
+    const under = () => { const l: string[] = []; for (let k = i + 1; k < bits.length && l.length < 3; k++) { const b = bits[k]!.replace(/^[,–-]\s*/, "").replace(/\s*\bnmls.*$/i, ""); if (b.length > 80 || isName(b) || /\d{3}|@/.test(b) || !(isTitle(b) || HALF.test(b))) break; l.push(b); } const s = l.join(l[0] && /(?:[/&,-]|\band)$/i.test(l[0]) ? " " : ", "); return isTitle(s) || l.some(isTitle) ? s.replace(/^((?:[aes]?vp|(?:\w+ )?vice president)\/\w+), (loan|lending|banking)/i, "$1 $2") : ""; };
     const got = m ? { name: m[1]!, title: m[2]!.replace(/^[A-Z]\w+: /, "") }
       : isName(t) ? (under() ? { name: t, title: under() }
+        : above(i) ? { name: t, title: above(i) }
         : team && /\p{Ll}/u.test(t) && (licensed.has(i) || (roster && [1, 2, 3, 4, 5].some((k) => bits[i + k] && !bits.slice(i + 1, i + k + 1).some(isName) && mails(bits[i + k]!).some((e) => theirs(t, e))))) ? { name: t, title: team } : undefined) : undefined;
     if (got && praise(i, got.title)) { who = undefined; return; }
     // "Dana Fields, Chief Lending Officer, said": their own news, for the top job only.
@@ -136,13 +141,20 @@ const standIn = (title: string) => (/\b(?:mortgage|human resources|marketing|aud
 
 const WAYS: [string, (f: string, l: string) => string][] = [["first.last", (f, l) => `${f}.${l}`], ["flast", (f, l) => f[0] + l], ["firstlast", (f, l) => f + l], ["first_last", (f, l) => `${f}_${l}`], ["firstl", (f, l) => f + l[0]], ["f.last", (f, l) => `${f[0]}.${l}`], ["last", (_, l) => l], ["first", (f) => f], ["lastf", (f, l) => l + f[0]]];
 const split = (name: string) => { const w = name.replace(/["“(][^"”)]*["”)]/g, " ").replace(/,? (?:Jr|Sr|II|III|IV)\.?$/, "").replace(/^(?:Dr|Mr|Mrs|Ms)\.? /, "").toLowerCase().split(/\s+/).map((x) => x.replace(/[^a-z]/g, "")).filter((x) => x.length > 1); return w.length > 1 ? [w[0]!, w.at(-1)!] as const : undefined; };
-/** Their address, when at least two colleagues' printed addresses all follow one pattern. */
-export function likelyEmail(name: string, staff: Person[]): string | undefined {
-  const me = split(name), known = staff.flatMap((p) => { const n = split(p.name); return p.email && n ? [{ n, box: p.email.split("@")[0]!, host: p.email.split("@")[1]! }] : []; });
-  const best = WAYS.map(([, f]) => ({ f, hits: known.filter((k) => f(...k.n) === k.box).length })).sort((a, b) => b.hits - a.hits)[0]!;
+/** How a company writes its people's addresses, like "first.last@acme.com": when at least two colleagues' addresses agree, or one that can only be read one way. */
+export function emailStyle(staff: { name: string; email?: string }[], loose: string[] = []): string | undefined {
+  const known = staff.flatMap((p) => { const n = split(p.name); return p.email && n ? [{ n, box: p.email.split("@")[0]!, host: p.email.split("@")[1]! }] : []; });
+  // Nobody's name beside them, but steven.garrish@ says it by itself.
+  if (!known.length) { const said = loose.filter((e) => /^[a-z]{3,}\.[a-z]{3,}@/.test(e) && !NEVER.test(e.replace(/\./g, " ")) && !deskName(e) && !/\b(?:service|care|branch|bank|customer|member|office|team|center|store|orders?|main|north|south|east|west)\b/.test(e.split("@")[0]!.replace(/\./g, " "))); return said.length && loose.every((e) => said.includes(e) || !!deskName(e) || FRONT.test(e.split("@")[0]!)) ? `first.last@${said[0]!.split("@")[1]}` : undefined; }
+  const best = WAYS.map(([way, f]) => ({ way, f, hits: known.filter((k) => f(...k.n) === k.box).length })).sort((a, b) => b.hits - a.hits)[0]!;
   // One colleague is enough when their address can only be read one way.
   const sure = best.hits >= 2 ? best.hits >= known.length * 0.8 : known.length === 1 && best.hits === 1 && WAYS.filter(([, f]) => f(...known[0]!.n) === known[0]!.box).length === 1;
-  return me && sure ? `${best.f(...me)}@${known[0]!.host}` : undefined;
+  return sure ? `${best.way}@${known.find((k) => best.f(...k.n) === k.box)!.host}` : undefined;
+}
+/** This person's address, written the way their colleagues' are. Not confirmed by anybody, and always shown as such. */
+export function emailIn(style: string, name: string): string | undefined {
+  const [way, host] = style.split("@"), f = WAYS.find(([w]) => w === way)?.[1], me = split(name);
+  return f && me && host ? `${f(...me)}@${host}` : undefined;
 }
 
 /** Inboxes that would only annoy: they are for applicants, reporters, lawyers or machines. */
@@ -169,7 +181,9 @@ export function reachFor(pages: Page[], domain: string, buyer: string, main?: st
   for (const p of all.values()) if (/^(?:our |the )?(?:co-?)?founders?\W*$/i.test(p.title) && use.some((g) => { const t = g.html.replace(/<[^>]+>/g, " "); for (let k = t.indexOf(p.name); k >= 0; k = t.indexOf(p.name, k + 1)) if (/\b1[89]\d\d\b/.test(t.slice(Math.max(0, k - 400), k + 400))) return true; return false; })) all.delete(p.name);
   // A number printed beside many people is the switchboard, not a direct line.
   const seen = new Map<string, number>(); for (const p of all.values()) if (p.phone) seen.set(p.phone, (seen.get(p.phone) ?? 0) + 1);
-  const contact = [...all.values()].map((p) => ({ p, f: jobFit(p.title, buyer) + (p.phone ? 2 : 0) + (p.email ? 2 : 0) })).filter((x) => x.f >= 20).sort((a, b) => b.f - a.f)[0]?.p
+  const contact = [...all.values()].map((p) => ({ p, fit: jobFit(p.title, buyer) })).filter((x) => x.fit >= 20)
+    // Somebody in the department you can really reach comes before their boss you can't.
+    .map(({ p, fit }) => ({ p, f: fit + (fit < 50 ? 1 : 5) * ((p.phone && seen.get(p.phone)! < 3 ? 2 : 0) + (p.email ? 2 : 0)) })).sort((a, b) => b.f - a.f)[0]?.p
     ?? [...all.values()].map((p) => ({ p, f: standIn(p.title) })).filter((x) => x.f).sort((a, b) => b.f - a.f)[0]?.p;
   const stand_in = contact && buyer && jobFit(contact.title, buyer) < 45 ? `Their site doesn't name ${/^[aeiou]/i.test(buyer) ? "an" : "a"} ${buyer}. ${contact.name} can point you to the right person.` : undefined;
   const desk = (k: "phone" | "email") => { const fits = !d ? [] : lines.filter((l) => l[k] && !(l.email && NEVER.test(l.email.split("@")[0]!.replace(/[._-]+/g, " "))) && !(l.phone && (junk.has(l.phone) || seen.has(l.phone))) && d.desk.test(l.label) && !d.not?.test(l.label) && !(l.email && DESKS.some((x) => x !== d && x.job.test(l.email!.split("@")[0]!.replace(/[._-]+/g, " "))))); return fits.find((l) => d!.best?.test(l.label)) ?? fits[0]; };
@@ -177,16 +191,21 @@ export function reachFor(pages: Page[], domain: string, buyer: string, main?: st
   const last = contact?.name.replace(/,? (?:Jr|Sr|II|III|IV)\.?$/, "").split(" ").at(-1)!.toLowerCase().replace(/[^a-z]/g, "") ?? "";
   if (contact && !contact.email && last.length > 3) contact.email = lines.find((l) => l.email?.split("@")[0]!.replace(/[^a-z]/g, "").endsWith(last))?.email;
   // An address like lending@ says whose it is by itself.
-  const direct = contact?.phone && seen.get(contact.phone)! < 3 ? contact.phone : undefined, dl = desk("phone"), de = lines.find((l) => l.email && !!d?.desk.test(l.email.split("@")[0]!) && !d.not?.test(l.email.split("@")[0]!)) ?? desk("email");
+  const direct = contact?.phone && seen.get(contact.phone)! < 3 && !(/^\(8(?:00|33|44|55|66|77|88)\)/.test(contact.phone) && !/ext/.test(contact.phone)) ? contact.phone : undefined, dl = desk("phone"), de = lines.find((l) => l.email && !!d?.desk.test(l.email.split("@")[0]!) && !d.not?.test(l.email.split("@")[0]!)) ?? desk("email");
   // The number printed most is the main one. Never a lost-card or phone-banking line, never one person's desk.
   const often = new Map<string, number>();
   read.forEach((r, i) => { for (const p of new Set(r.lines.flatMap((l) => l.phone ?? []))) if (!junk.has(p) && !(seen.has(p) && (said.get(p) ?? 0) < 3)) often.set(p, (often.get(p) ?? 0) + (!use[i]!.path ? 3 : /contact/i.test(use[i]!.path) ? 4 : 2) + (r.lines.some((l) => l.phone === p && /\b(?:main|customer|general|call|corporate|contact|administrative|headquarters)\b/i.test(l.label)) ? 1 : 0) + (/^\(8(?:00|33|44|55|66|77|88)\)/.test(p) ? 1 : 0)); });
   const front = [...often].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (main && !junk.has(main) && !seen.has(main) ? main : undefined) ?? [...seen].find(([, n]) => n > 2)?.[0], info = lines.find((l) => l.email && FRONT.test(l.email.split("@")[0]!))?.email;
   // Nobody better: a colleague, then another department. Each says whose it is.
-  const mates = [...all.values()].filter((p) => p !== contact && (p.phone || p.email)).map((p) => ({ p, f: Math.max(jobFit(p.title, buyer), standIn(p.title)) })).filter((x) => x.f > 0).sort((x, y) => y.f - x.f), mate = mates.find((x) => x.p.email && !/\b(?:human resources|marketing|audit|teller)\b/i.test(x.p.title))?.p;
+  // Toll-free, or printed again elsewhere without a name: that is the company's number, whoever it stands next to.
+  const shared = (p: string) => seen.get(p)! > 2 || (/^\(8(?:00|33|44|55|66|77|88)\)/.test(p) && !/ext/.test(p)) || (said.get(p) ?? 0) > 1;
+  const mates = [...all.values()].map((p) => (p.phone && shared(p.phone) ? { ...p, phone: undefined } : p)).filter((p) => p.name !== contact?.name && (p.phone || p.email)).map((p) => ({ p, f: Math.max(jobFit(p.title, buyer), standIn(p.title)) })).filter((x) => x.f > 0).sort((x, y) => y.f - x.f), ok = (x: { p: Person }) => !/\b(?:human resources|marketing|audit|teller)\b/i.test(x.p.title), near = (k: "phone" | "email") => mates.find((x) => x.p[k] && jobFit(x.p.title, buyer) >= 50)?.p, mate = (k: "phone" | "email") => mates.find((x) => x.p[k] && x.f >= 10 && ok(x))?.p, of = (p: Person) => `${p.name}, ${p.title}`;
   const spare = lines.flatMap((l) => (l.email && !NEVER.test(l.email.split("@")[0]!.replace(/[._-]+/g, " ")) && deskName(l.email) ? [l.email] : [])), else_ = spare.find((e) => !/^(?:Press|Investor|Support)/.test(deskName(e))) ?? spare[0];
-  const phone = direct ? [direct, contact!.name] : dl && dl.phone !== front ? [dl.phone!, `${d!.label} team`] : front ? [front, "Main line"] : [], email = contact?.email ? [contact.email, contact.name] : de ? [de.email!, `${d!.label} team`] : info ? [info, "Shared inbox"] : mate ? [mate.email!, `${mate.name}, ${mate.title}`] : else_ ? [else_, deskName(else_)] : [];
+  // A person first, always: their own, then a colleague's in the same department, then the department, then somebody senior. The switchboard and the shared inbox come last.
+  const [np, ne, mp, me] = [near("phone"), near("email"), mate("phone"), mate("email") ?? mates.find((x) => x.p.email && ok(x))?.p];
+  const phone = direct ? [direct, contact!.name] : np ? [np.phone!, of(np)] : dl && dl.phone !== front ? [dl.phone!, `${d!.label} team`] : mp ? [mp.phone!, of(mp)] : front ? [front, "Main line"] : [];
+  const email = contact?.email ? [contact.email, contact.name] : ne ? [ne.email!, of(ne)] : de ? [de.email!, `${d!.label} team`] : me ? [me.email!, of(me)] : info ? [info, "Shared inbox"] : else_ ? [else_, deskName(else_)] : [];
   const others = mates.slice(0, 5).map(({ p }) => `${p.name}, ${p.title}: ${[p.phone, p.email].filter(Boolean).join(", ")}`);
-  const likely = contact && !contact.email ? likelyEmail(contact.name, [...all.values()]) : undefined;
-  return { ...(contact ? { contact } : {}), ...(likely ? { likely } : {}), ...(stand_in ? { stand_in } : {}), ...(phone[0] ? { phone: phone[0], phone_for: phone[1] } : {}), ...(email[0] ? { email: email[0], email_for: email[1] } : {}), ...(others.length ? { others } : {}) };
+  const style = emailStyle([...all.values()], [...new Set(lines.flatMap((l) => l.email ?? []))].filter((e, _, l) => l.length > 1 || !e)), likely = contact && !contact.email && style ? emailIn(style, contact.name) : undefined;
+  return { ...(contact ? { contact } : {}), ...(likely ? { likely } : {}), ...(style ? { style } : {}), ...(front && phone[0] !== front ? { main: front } : {}), ...(stand_in ? { stand_in } : {}), ...(phone[0] ? { phone: phone[0], phone_for: phone[1] } : {}), ...(email[0] ? { email: email[0], email_for: email[1] } : {}), ...(others.length ? { others } : {}) };
 }

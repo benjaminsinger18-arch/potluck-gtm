@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buyerOf, emailWay, likelyWay, linkedinWay, phoneWay } from "../../apps/web/src/lib/reach";
+import { buyerOf, emailWay, emailWays, likelyWay, linkedinWay, phoneWay, phoneWays } from "../../apps/web/src/lib/reach";
 import type { Account } from "../../packages/core/src/index";
 
 const co = (name: string, fields: Account["fields"] = {}, lists: Account["lists"] = {}): Account => ({ id: "x", name, fields, lists, updatedAt: "" });
@@ -22,14 +22,15 @@ describe("where the LinkedIn, phone and email buttons lead", () => {
     expect(buyerOf({ icp: { buyer: "Head of Ops, COO" }, packId: "financial-services" } as never)).toBe("Head of Ops");
     expect(buyerOf({ icp: {}, packId: "financial-services" } as never).length).toBeGreaterThan(1);
   });
-  it("says so when a way is only a backup", () => {
+  it("says whose each way is, and puts the person before the switchboard", () => {
     const a = co("Acme", { contact: "Pat Moss", contact_title: "President", contact_backup: "Their site doesn't name a CFO.", phone: "(401) 555-0100", phone_for: "Main line", email: "info@acme.com", email_for: "Shared inbox", email_likely: "pmoss@acme.com" });
-    expect(phoneWay(a, "CFO").backup).toBe("Main line. Ask for Pat Moss.");
-    expect(emailWay(a, "CFO").backup).toMatch(/^Shared inbox/);
-    expect(likelyWay(a)!.backup).toMatch(/Not confirmed/);
+    expect(phoneWay(a).whose).toBe("Main line");
+    expect(emailWays(a, "CFO").map((w) => [w.text, w.whose])).toEqual([["pmoss@acme.com", "Pat Moss, likely address"], ["info@acme.com", "Shared inbox"]]);
+    expect(phoneWays(co("Acme", { contact: "Jo Park", phone: "(401) 555-0102", phone_for: "Jo Park", main_phone: "(401) 555-0100" })).map((w) => w.whose)).toEqual(["Jo Park", "Main line"]);
+    expect(likelyWay(co("Acme", { contact: "Jo Park", email_style: "first.last@acme.com" }))!.text).toBe("jo.park@acme.com");
     expect(words(linkedinWay(a, "CFO").href)).toBe("Acme CFO"); // the job, not the stand-in
     const direct = co("Acme", { contact: "Jo Park", phone: "(401) 555-0102", phone_for: "Jo Park", email: "jo@acme.com", email_for: "Jo Park" });
-    for (const w of [phoneWay(direct, "CFO"), emailWay(direct, "CFO"), linkedinWay(direct, "CFO")]) expect(w.backup).toBeUndefined();
+    for (const w of [phoneWay(direct), emailWay(direct, "CFO")]) expect(w.whose).toBe("Jo Park");
   });
   it("never makes up a number or an address", () => {
     for (const w of [phoneWay(co("Acme")), phoneWay(co("Acme", { phone: "n/a" })), emailWay(co("Acme", {}, { role_emails: ["noc@acme.com"] }), "CFO"), emailWay(co("Acme", { email: "none" }), "CFO")]) {

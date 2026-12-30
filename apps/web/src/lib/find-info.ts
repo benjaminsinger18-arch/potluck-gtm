@@ -15,7 +15,7 @@ export const canRun = (s: Source, bridge: boolean) => s.browser || bridge || via
 export const minutesFor = (n: number, sources: Source[]) => { const m = (n * Math.max(0, ...sources.map((s) => s.late ?? 0))) / 60; return m < 1 ? 0 : Math.round(m); };
 
 /** Looks companies up in the sources given. Fast ones first; whatever came back is in `accounts`, even after a stop. */
-export async function findInfo(targets: Account[], sources: Source[], signal: AbortSignal, onProgress?: (done: number, total: number, name: string) => void, buyer?: string): Promise<{ accounts: Account[]; errors: { account: string; source: string; error: string }[]; failed?: string }> {
+export async function findInfo(targets: Account[], sources: Source[], signal: AbortSignal, onProgress?: (done: number, total: number, name: string) => void, buyerFor?: (a: Account) => string): Promise<{ accounts: Account[]; errors: { account: string; source: string; error: string }[]; failed?: string }> {
   const direct = window.fetch.bind(window);
   const groups = [
     { sources: sources.filter((s) => s.browser && !s.late), fetch: direct, at: 6 },
@@ -29,7 +29,7 @@ export async function findInfo(targets: Account[], sources: Source[], signal: Ab
     await withFeature("enrich", async () => {
       for (const [i, g] of groups.entries()) {
         if (signal.aborted) break;
-        const r = await enrich(accounts, g.sources, { fetch: g.fetch, cache: sourceCache, signal, buyer }, (d, t, a) => onProgress?.(Math.floor((i * t + d) / steps), t, a.name), g.at);
+        const r = await enrich(accounts, g.sources, { fetch: g.fetch, cache: sourceCache, signal, buyerFor }, (d, t, a) => onProgress?.(Math.floor((i * t + d) / steps), t, a.name), g.at);
         accounts = r.accounts; errors.push(...r.errors);
       }
       if (signal.aborted || !late.length) return;

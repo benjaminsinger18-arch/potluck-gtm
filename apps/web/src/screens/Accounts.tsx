@@ -153,7 +153,7 @@ function EnrichModal({ open, onClose, targets: all }: { open: boolean; onClose: 
     abort.current = ctl;
     setRunning(true);
     setProg({ done: 0, total: targets.length, label: "Starting…" });
-    const { accounts, errors, failed } = await findInfo(targets, runnable, ctl.signal, (done, total, label) => setProg({ done, total, label }), buyerOf(ws));
+    const { accounts, errors, failed } = await findInfo(targets, runnable, ctl.signal, (done, total, label) => setProg({ done, total, label }), (x) => buyerOf(ws, x));
     setRunning(false);
     abort.current = null;
     if (failed) toast(`Stopped: ${failed}`, "info");
@@ -262,9 +262,9 @@ function Detail({ s, nav, onClose }: { s: ScoredAccount; nav?: PanelNav; onClose
     toast(`${a.name} excluded`, "ok", () => update((w) => ({ ...w, excludes: w.excludes.filter((e) => !(e.name === a.name && e.domain === a.domain)) })));
     onClose();
   };
-  const prospect = isProspect(s), buyer = buyerOf(ws);
+  const prospect = isProspect(s), buyer = buyerOf(ws, a);
   // Under "Who to reach" already.
-  const shown = [...(a.fields.contact ? ["contact", "contact_title"] : []), ...(phoneWay(a, buyer).text.includes(String(a.fields.phone || "?")) ? ["phone"] : []), ...(emailWay(a, buyer).text.includes(String(a.fields.email || "?")) ? ["email"] : [])];
+  const shown = [...(a.fields.contact ? ["contact", "contact_title"] : []), ...(phoneWay(a).text.includes(String(a.fields.phone || "?")) ? ["phone"] : []), ...(emailWay(a, buyer).text.includes(String(a.fields.email || "?")) ? ["email"] : [])];
   const [looking, setLooking] = useState("");
   const look = useRef<AbortController | null>(null);
   useEffect(() => () => look.current?.abort(), []);
@@ -273,7 +273,7 @@ function Detail({ s, nav, onClose }: { s: ScoredAccount; nav?: PanelNav; onClose
     if (!use.length) { toast("Pick where to look first: press Find info above the list.", "info"); return; }
     const ctl = look.current = new AbortController();
     setLooking("Looking");
-    const { accounts: [got], errors, failed } = await findInfo([a], use, ctl.signal, undefined, buyerOf(ws));
+    const { accounts: [got], errors, failed } = await findInfo([a], use, ctl.signal, undefined, (x) => buyerOf(ws, x));
     if (ctl.signal.aborted) return;
     setLooking("");
     if (got && got !== a) update((w) => ({ ...w, accounts: w.accounts.map((x) => (x.id === a.id ? got : x)) }));
@@ -468,7 +468,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
           </div>
           {prospects && <FindContacts list={sorted.slice(0, limit).filter((s) => ["A", "B", "C"].includes(s.tier)).map((s) => s.account)} />}
           <div className="overflow-x-auto">
-            <CompanyTable rows={sorted.slice(0, limit)} onReach={(s, c) => startDraft(update, ws, s, c)} icons={!!ws.icons} open={sel} onOpen={open} touched={touched}
+            <CompanyTable rows={sorted.slice(0, limit)} reach icons={!!ws.icons} open={sel} onOpen={open} touched={touched}
               head={{ sorted: sort, group: <SortBy k="group" label="Group" sort={sort} onSort={toggleSort} />, name: <SortBy k="name" label="Company" sort={sort} onSort={toggleSort} />, score: <SortBy k="score" label="Score" sort={sort} onSort={toggleSort} /> }} />
             {rows.length === 0 && (
               <div className="px-4 py-10 text-center text-sm text-mute">

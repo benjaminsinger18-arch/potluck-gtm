@@ -13,8 +13,9 @@ import { truckSource } from "./trucks";
 import { appSource, contractsSource, czechSource, domainAgeSource, finlandSource, franceSource, grantsSource, headlinesSource, legalSource, nonprofitSource, norwaySource, npmSource, plantsSource, productRecallsSource, recallsSource, trialsSource, webRankSource, wikiSource } from "./records";
 
 export * from "./types";
-export { peopleFrom } from "./people";
-export { jobFit, reachFor, readContacts } from "./contacts";
+import { isName } from "./people";
+export { isName, peopleFrom } from "./people";
+export { emailIn, jobFit, reachFor, readContacts } from "./contacts";
 export { fdicSource } from "./fdic";
 export { detectTech, TXT_SIGNATURES } from "./dns";
 
@@ -30,14 +31,18 @@ const TOGETHER = [["phone", "phone_for"], ["email", "email_for"], ["contact", "c
 const TRUST = ["website", "npi", "nhtsa", "ncua", "norway", "france", "edgar", "wikidata", "trucks", "mapphone", "github"];
 const trust = (id: string) => { const i = TRUST.indexOf(id); return i < 0 ? TRUST.length : i; };
 
+const SHARED = /^(?:Main line|Head office|Map listing|Company number|Shared inbox|Company address|Press|Investor|Support)/;
+
 /** Leaves out a source's contact details when better ones are there, and clears the old ones when these are better. */
 function settle(have: Account["fields"], found: Account["fields"], id: string) {
   const fields = { ...have }, got = { ...found };
   for (const set of TOGETHER) {
     const main = set[0]!, cur = fields[main], from = String(fields[`_src_${main}`] ?? "");
     if (cur === undefined || cur === null || cur === "" || from === id || String(cur) === String(got[main] ?? "")) continue;
-    // A press or investor inbox gives way to anybody who works there.
-    const press = main === "email" && /^(?:Press|Investor)/.test(String(fields.email_for ?? "")) && !/^(?:Press|Investor)/.test(String(got.email_for ?? ""));
+    // A switchboard or shared inbox gives way to a named person, wherever that came from. The main number is kept beside it.
+    const whose = (f: Account["fields"]) => String(f[`${main}_for`] ?? ""), named = (s: string) => isName(s.split(",")[0]!);
+    const press = (main === "phone" || main === "email") && ((named(whose(got)) && SHARED.test(whose(fields))) || (/^(?:Press|Investor)/.test(whose(fields)) && !/^(?:Press|Investor)/.test(whose(got))));
+    if (press && main === "phone" && got.phone && !fields.main_phone) { fields.main_phone = cur; fields._src_main_phone = from; }
     if (!from || !got[main] || (!press && trust(from) <= trust(id))) for (const k of set) delete got[k];
     else for (const k of set) { delete fields[k]; delete fields[`_src_${k}`]; }
   }
@@ -77,8 +82,9 @@ export async function enrich(
     while (next < out.length && !ctx.signal?.aborted) {
       const i = next++;
       let a = out[i]!;
+      const mine = ctx.buyerFor ? { ...ctx, buyer: ctx.buyerFor(a) } : ctx;
       // Every source is a different server, so one company asks them all at once. Added in order, so the first source still wins.
-      const got = await Promise.all(sources.map((s) => (down(s) ? null : s.run(a, ctx).then((r) => { bad.set(s.id, 0); return r; }, (e: Error) => {
+      const got = await Promise.all(sources.map((s) => (down(s) ? null : s.run(a, mine).then((r) => { bad.set(s.id, 0); return r; }, (e: Error) => {
         if (!ctx.signal?.aborted) { errors.push({ account: a.name, source: s.id, error: e.message }); bad.set(s.id, (bad.get(s.id) ?? 0) + 1); }
         return null;
       }))));

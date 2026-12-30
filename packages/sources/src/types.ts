@@ -7,6 +7,8 @@ export interface SourceContext {
   signal?: AbortSignal;
   /** The job you sell to, like "Chief Lending Officer". A company's own site is read for that person, their number and their address. */
   buyer?: string;
+  /** The same, when it depends on the company. */
+  buyerFor?: (a: Account) => string;
 }
 
 export interface SourceResult {

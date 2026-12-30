@@ -1,5 +1,5 @@
 import {
-  CALL, LINKEDIN, NO_BRAND, getPack, withPersonal, type Account, type Brand, type Draft, type FeatureDef, type Lift, type LogEntry, type MatchEntry, type OutreachChannel,
+  CALL, LINKEDIN, NO_BRAND, getPack, withPersonal, type Account, type Brand, type Draft, type FeatureDef, type Lift, type LogEntry, type Makers, type MatchEntry, type OutreachChannel,
   type ScoringConfig, type SenderProfile, type SignalEvent, type Template,
 } from "@potluck/core";
 import type { ProviderConfig } from "@potluck/ai";
@@ -15,6 +15,8 @@ export interface Workspace {
   onboarded: boolean;
   packId: string;
   icp: Record<string, string>;
+  /** Who decides, where you changed the guess. */
+  makers: Makers;
   profile: SenderProfile;
   config: ScoringConfig;
   templates: Template[];
@@ -65,6 +67,7 @@ export function freshWorkspace(packId = "generic-b2b"): Workspace {
     onboarded: false,
     packId: p.id,
     icp: {},
+    makers: {},
     profile: { company: "", product: "", valueProp: "", senderName: "", postalAddress: "", optOutLine: "", euWarning: false },
     config: structuredClone(p.scoring),
     templates: structuredClone(p.templates),

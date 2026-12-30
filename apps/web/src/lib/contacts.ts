@@ -19,13 +19,13 @@ export const wasChecked = (a: Account) => has(a, "contact_checked");
 export const wants = (a: Account) => !wasChecked(a) && !(has(a, "contact") && has(a, "phone") && has(a, "email"));
 
 /** Asks every place for these companies. A company is marked as checked only when each place answered. `early` gets what the quick places found, so a slow register holds nothing up. */
-export async function findContacts(list: Account[], signal: AbortSignal, bridge: boolean, buyer?: string, early?: (accounts: Account[]) => void): Promise<{ accounts: Account[]; failed?: string }> {
-  const one = await findInfo(list.filter((a) => a.domain || a.name), pick(FIRST, bridge), signal, undefined, buyer);
+export async function findContacts(list: Account[], signal: AbortSignal, bridge: boolean, buyerFor?: (a: Account) => string, early?: (accounts: Account[]) => void): Promise<{ accounts: Account[]; failed?: string }> {
+  const one = await findInfo(list.filter((a) => a.domain || a.name), pick(FIRST, bridge), signal, undefined, buyerFor);
   let accounts = one.accounts; const errors = [...one.errors];
   const none = accounts.filter((a) => !(has(a, "contact") && has(a, "phone") && has(a, "email")));
   if (none.length && !signal.aborted && !one.failed) {
     if (none.some((a) => !list.includes(a))) early?.(accounts);
-    const two = await findInfo(none, pick(LAST, bridge), signal, undefined, buyer), by = new Map(two.accounts.map((a) => [a.id, a]));
+    const two = await findInfo(none, pick(LAST, bridge), signal, undefined, buyerFor), by = new Map(two.accounts.map((a) => [a.id, a]));
     accounts = accounts.map((a) => by.get(a.id) ?? a); errors.push(...two.errors);
   }
   if (signal.aborted || one.failed) return { accounts, failed: one.failed };

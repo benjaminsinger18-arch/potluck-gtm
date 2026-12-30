@@ -1,7 +1,7 @@
 import { norm, rootDomain } from "@potluck/core";
 import { cachedJson, type Source } from "./types";
 import { cleanPhone, niceName } from "./discover/util";
-import { NEVER, theirs } from "./contacts";
+import { emailStyle, NEVER, theirs } from "./contacts";
 import { isName } from "./people";
 import { isCommon, plainName } from "./records";
 
@@ -42,14 +42,18 @@ export const truckSource: Source = {
     if (!where) return {};
     const once = (url: string) => turn(async () => (ctx.signal?.aborted ? null : cachedJson(ctx, url, undefined, 12_000))), ask = (url: string) => once(url).catch((e: Error) => { if (ctx.signal?.aborted || !/too long|returned (?:429|5)/.test(e.message)) throw e; return once(url); });
     const rows = ((await ask(`https://data.transportation.gov/resource/az4n-8mr2.json?${new URLSearchParams({ $select: "legal_name,dba_name,phy_city,phy_state,phone,email_address,company_officer_1,company_officer_2,power_units,total_drivers,carrier_operation,hm_ind,mcs150_date", $where: `status_code='A' and (${where})`, $order: "mcs150_date DESC", $limit: "50" })}`)) ?? []) as Row[];
+    // Everybody there who ever filed shows how the company writes its addresses, whoever the filing was for.
+    const boxes = rows.filter((r) => domain && rootDomain(r.email_address?.split("@")[1] ?? "") === domain).map((r) => ({ email: r.email_address!.trim().toLowerCase(), names: [r.company_officer_1, r.company_officer_2].map((n) => niceName((n ?? "").trim())).filter(isName) }));
+    const style = emailStyle(boxes.flatMap(({ email, names }) => { const n = names.find((x) => theirs(x, email)); return n ? [{ name: n, email }] : []; }), boxes.map((b) => b.email)), hint = style ? { email_style: style } : {};
     // An old filing names people who have left.
     const since = `${new Date().getFullYear() - YEARS}`, best = rows.filter((r) => (r.mcs150_date ?? "") >= since).map((r) => ({ r, n: sameCarrier(r, name, domain, city, state) })).filter((x) => x.n).sort((x, y) => y.n - x.n || Number(y.r.power_units ?? 0) - Number(x.r.power_units ?? 0))[0];
-    if (!best) return {};
+    if (!best) return style ? { fields: hint } : {};
     const { r } = best, box = r.email_address?.trim().toLowerCase() ?? "", mail = domain && rootDomain(box.split("@")[1] ?? "") === domain && !NEVER.test(box.split("@")[0]!.replace(/[._-]+/g, " ")) ? box : "", phone = cleanPhone(r.phone);
     const people = [r.company_officer_1, r.company_officer_2].map((n) => niceName((n ?? "").trim())).filter(isName), who = people.find((p) => mail && theirs(p, mail)) ?? people[0], direct = !!who && !!mail && theirs(who, mail);
     const title = "Officer on the US truck register", trucks = Number(r.power_units), drivers = Number(r.total_drivers), ways = [phone, mail].filter(Boolean).join(", ");
     return {
       fields: {
+        ...hint,
         ...(who ? { contact: who, contact_title: title, contact_source: "US truck register", contact_backup: `${who} signs for the company's trucks and can point you to the right person.` } : {}),
         ...(phone ? { phone, phone_for: "Truck fleet office" } : {}), ...(mail ? { email: mail, email_for: direct ? `${who}, truck fleet` : "Truck fleet contact" } : {}),
         // One yard of a big company says nothing about the whole fleet.

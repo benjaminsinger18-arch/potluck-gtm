@@ -38,7 +38,6 @@ test("One tap finds the right person, their number and their address on the comp
   await page.getByRole("button", { name: "Add 1", exact: true }).click();
   await page.getByRole("row", { name: /Acme Bank/ }).click({ position: { x: 20, y: 20 } });
   const who = page.getByRole("dialog", { name: /Acme Bank/ }).getByRole("group", { name: "Who to reach" });
-  await expect(who.getByRole("link", { name: "Find the number" })).toBeVisible();
   await who.getByRole("button", { name: /^Find the/ }).click();
   await expect(who).toContainText("Pat Moss");
   await expect(who.getByText(/888\D+555/)).toHaveCount(0); // the lost-card line
@@ -59,7 +58,7 @@ test("The public map is asked last, and its number is marked as a backup", async
   expect(asked()).toBe(0);
   await who.getByRole("button", { name: /^Find the/ }).click();
   await expect(who.getByRole("link", { name: "(785) 555-0100" })).toBeVisible();
-  await expect(who).toContainText("From the public map, not their website.");
+  await expect(who).toContainText("Map listing"); await expect(who).not.toContainText("Backup");
   expect(asked()).toBe(1);
 });
 

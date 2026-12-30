@@ -99,13 +99,13 @@ describe("companies that run trucks", () => {
     expect(got).toMatchObject({ fields: { contact: "Jan Roe", phone: "(401) 555-0100", phone_for: "Truck fleet office", email: "jroe@acme.com", email_for: "Jan Roe, truck fleet", power_units: 17, drivers: 15, interstate: true } });
     const a = mergeResult(co("Acme Brewing", us), got, "trucks");
     expect(emailWay(a, "").whose).toBe("Jan Roe");
-    expect(emailWay({ ...a, fields: { ...a.fields, contact: "Lee Park" } }, "").backup).toBe("Jan Roe, truck fleet. Ask them to pass it on.");
+    expect(emailWay({ ...a, fields: { ...a.fields, contact: "Lee Park" } }, "").whose).toBe("Jan Roe, truck fleet");
   });
   it("never takes an employee's own trucking business, a namesake elsewhere, or an old filing", async () => {
     const a = co("Acme Brewing", us);
-    expect(await ask(a, row({ legal_name: "ROE HAULING LLC" }))).toEqual({});
+    expect(await ask(a, row({ legal_name: "ROE HAULING LLC" }))).toEqual({ fields: { email_style: "flast@acme.com" } }); // only how they write addresses
     expect(await ask(a, row({ email_address: "x@gmail.com", phy_city: "TULSA", phy_state: "OK" }))).toEqual({});
-    expect(await ask(a, row({ mcs150_date: "20110101" }))).toEqual({});
+    expect(await ask(a, row({ mcs150_date: "20110101" }))).toEqual({ fields: { email_style: "flast@acme.com" } });
   });
   it("leaves out an address that isn't the company's, but keeps the phone", async () => {
     const got = await ask(co("Acme Brewing", us), row({ email_address: "acmebeer@gmail.com" }));
