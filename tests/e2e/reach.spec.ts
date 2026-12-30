@@ -14,10 +14,11 @@ async function start(page: Page) {
 }
 
 /** The registers and the map know nothing, unless a test says otherwise. */
-async function quiet(page: Page, map: unknown[] = []) {
+async function quiet(page: Page, map: unknown[] = [], trucks: unknown[] | Promise<unknown[]> = []) {
   let asked = 0;
   const open = (body: unknown) => ({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
   await page.route("https://query.wikidata.org/**", (r) => r.fulfill(open({ results: { bindings: [] } })));
+  await page.route("https://data.transportation.gov/**", async (r) => r.fulfill(open(await trucks)));
   await page.route("**/api/open", (r) => r.fulfill(open({})));
   await page.route("https://nominatim.openstreetmap.org/**", (r) => { asked++; return r.fulfill(open(map)); });
   return () => asked;
@@ -82,4 +83,21 @@ test("One press fills the whole list, says whose each number is, and says so whe
   await expect(row("Two Works")).toContainText("Main line"); await expect(row("Two Works")).toContainText("Shared inbox");
   await expect(row("Three Works")).toContainText("No contact found");
   await expect(page.getByRole("button", { name: "Find contacts" })).toHaveCount(0);
+});
+
+test("A slow register holds nothing up, and its person is added when it answers", async ({ page }) => {
+  let answer: (rows: unknown[]) => void = () => {};
+  await page.route("**/api/site", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ text: (r.request().postDataJSON() as { path: string }).path ? null : `<p>Main</p><a href="tel:4015550100">401-555-0100</a>` }) }));
+  await quiet(page, [], new Promise<unknown[]>((r) => { answer = r; }));
+  await start(page);
+  await page.goto("/#/prospects");
+  await page.getByRole("main").getByRole("button", { name: /^Add/ }).first().click();
+  await page.getByLabel("CSV text").fill("company,domain,city,state\nAcme Brewing,acme.example,Pella,IA");
+  await page.getByRole("button", { name: "Add 1", exact: true }).click();
+  await page.getByRole("button", { name: "Find contacts" }).click();
+  const row = page.getByRole("row", { name: /Acme Brewing/ });
+  await expect(row).toContainText("(401) 555-0100"); await expect(row).not.toContainText("Jan Roe");
+  answer([{ legal_name: "ACME BREWING CO", phy_city: "PELLA", phy_state: "IA", phone: "4015550199", email_address: "jroe@acme.example", company_officer_1: "JAN ROE", power_units: "9", mcs150_date: `${new Date().getFullYear()}0101` }]);
+  await expect(row).toContainText("Jan Roe"); await expect(row).toContainText("jroe@acme.example");
+  await expect(row).toContainText("(401) 555-0100"); // their own site's number stays
 });

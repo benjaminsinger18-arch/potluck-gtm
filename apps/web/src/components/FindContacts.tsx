@@ -27,10 +27,10 @@ export function FindContacts({ list }: { list: Account[] }) {
     await allowDuring(contactHosts(bridge), async () => {
       for (let i = 0; i < left.length && !ctl.signal.aborted && !failed; i += BATCH) {
         const some = left.slice(i, i + BATCH); some.forEach((a) => tried.current.add(a.id));
-        const r = await findContacts(some, ctl.signal, bridge, buyerOf(ws)); failed = r.failed;
-        const by = new Map(r.accounts.map((a) => [a.id, a]));
         // What you changed while it was looking wins.
-        update((w) => ({ ...w, accounts: w.accounts.map((a) => { const got = by.get(a.id); return !got ? a : some.includes(a) ? got : { ...got, ...a, fields: { ...got.fields, ...a.fields }, lists: { ...got.lists, ...a.lists } }; }) }));
+        let put = some;
+        const show = (now: Account[]) => { const by = new Map(now.map((a) => [a.id, a])), was = put; put = now; update((w) => ({ ...w, accounts: w.accounts.map((a) => { const got = by.get(a.id); return !got ? a : was.includes(a) ? got : { ...got, ...a, fields: { ...got.fields, ...a.fields }, lists: { ...got.lists, ...a.lists } }; }) })); };
+        const r = await findContacts(some, ctl.signal, bridge, buyerOf(ws), show); failed = r.failed; show(r.accounts);
         found += r.accounts.filter(reachable).length;
         setAt({ done: Math.min(i + BATCH, left.length), of: left.length });
       }

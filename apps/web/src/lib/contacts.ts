@@ -4,9 +4,9 @@ import { canRun, findInfo } from "./find-info";
 import { CAN_APOLLO } from "./meta";
 import { today } from "./utils";
 
-/** Where a contact can come from, in the order we believe them. The map is asked last, only when there is still no number. */
-const FIRST = ["website", "npi", "nhtsa", "ncua", "norway", "france", "edgar", "wikidata", "trucks"], MAP = "mapphone";
-export const CONTACT_SOURCES = [...FIRST, MAP];
+/** Where a contact can come from, in the order we believe them. The slower ones are asked last, only when something is still missing. */
+const FIRST = ["website", "npi", "nhtsa", "ncua", "norway", "france", "edgar", "wikidata"], LAST = ["trucks", "mapphone"];
+export const CONTACT_SOURCES = [...FIRST, ...LAST];
 const pick = (ids: string[], bridge: boolean) => SOURCES.filter((s) => ids.includes(s.id) && canRun(s, bridge));
 export const contactHosts = (bridge: boolean) => pick(CONTACT_SOURCES, bridge).flatMap((s: Source) => s.hosts);
 
@@ -18,13 +18,14 @@ export const wasChecked = (a: Account) => has(a, "contact_checked");
 /** Worth asking about: something is missing and nobody looked yet. */
 export const wants = (a: Account) => !wasChecked(a) && !(has(a, "contact") && has(a, "phone") && has(a, "email"));
 
-/** Asks every place for these companies. A company is marked as checked only when each place answered. */
-export async function findContacts(list: Account[], signal: AbortSignal, bridge: boolean, buyer?: string): Promise<{ accounts: Account[]; failed?: string }> {
+/** Asks every place for these companies. A company is marked as checked only when each place answered. `early` gets what the quick places found, so a slow register holds nothing up. */
+export async function findContacts(list: Account[], signal: AbortSignal, bridge: boolean, buyer?: string, early?: (accounts: Account[]) => void): Promise<{ accounts: Account[]; failed?: string }> {
   const one = await findInfo(list.filter((a) => a.domain || a.name), pick(FIRST, bridge), signal, undefined, buyer);
   let accounts = one.accounts; const errors = [...one.errors];
-  const none = accounts.filter((a) => !has(a, "phone"));
+  const none = accounts.filter((a) => !(has(a, "contact") && has(a, "phone") && has(a, "email")));
   if (none.length && !signal.aborted && !one.failed) {
-    const two = await findInfo(none, pick([MAP], bridge), signal, undefined, buyer), by = new Map(two.accounts.map((a) => [a.id, a]));
+    if (none.some((a) => !list.includes(a))) early?.(accounts);
+    const two = await findInfo(none, pick(LAST, bridge), signal, undefined, buyer), by = new Map(two.accounts.map((a) => [a.id, a]));
     accounts = accounts.map((a) => by.get(a.id) ?? a); errors.push(...two.errors);
   }
   if (signal.aborted || one.failed) return { accounts, failed: one.failed };

@@ -28,13 +28,15 @@ export function Ways({ a, letter }: { a: Account; letter?: Draft }) {
     // Pressing the button is a yes to every place it names, from then on.
     if (asked && !allowed) update((w) => ({ ...w, sources: [...new Set([...w.sources, ...CONTACT_SOURCES])] }));
     const bridge = await bridgeAlive(bridgeToken()).catch(() => false);
-    const { accounts: [got], failed } = await allowDuring(contactHosts(bridge), () => findContacts([a], new AbortController().signal, bridge, buyer)).catch((e: unknown) => ({ accounts: [a], failed: (e as Error).message }));
-    setBusy(false);
-    if (got && got !== a) update((w) => ({
-      ...w, accounts: w.accounts.map((x) => (x.id === a.id ? got : x)),
+    let was = a;
+    const put = (got?: Account) => { if (!got || got === was) return; const old = was; was = got; update((w) => ({
+      ...w, accounts: w.accounts.map((x) => (x.id !== a.id ? x : x === old ? got : { ...got, ...x, fields: { ...got.fields, ...x.fields }, lists: { ...got.lists, ...x.lists } })), // what you changed meanwhile wins
       // Written before we knew who it was for.
       drafts: w.drafts.map((d) => { const first = String(got.fields.contact ?? "").replace(/^(?:Dr|Mr|Mrs|Ms)\.? /, "").split(" ")[0]; return d.accountId === a.id && !d.sent && first && !who ? { ...d, body: d.body.replace(/^(Hi|Hello|Hey) there\b/, `$1 ${first}`) } : d; }),
-    }));
+    })); };
+    const { accounts: [got], failed } = await allowDuring(contactHosts(bridge), () => findContacts([a], new AbortController().signal, bridge, buyer, ([x]) => put(x))).catch((e: unknown) => ({ accounts: [a], failed: (e as Error).message }));
+    setBusy(false);
+    put(got);
     if (asked) toast(failed ?? (got && reachable(got) ? "Found someone to reach" : got && wasChecked(got) ? "No contact found" : "Some places didn't answer. Try again later."), !failed && got && reachable(got) ? "ok" : "info");
   };
   useEffect(() => { if (allowed && !full && !tried.has(key)) void look(false); }, [key, allowed]); // eslint-disable-line react-hooks/exhaustive-deps
