@@ -8,6 +8,8 @@ import { emailWay, phoneWay } from "../../apps/web/src/lib/reach";
 import { reachable, wants, wasChecked } from "../../apps/web/src/lib/contacts";
 import { contactLine } from "../../apps/web/src/components/ContactCell";
 import { OPEN, POST } from "../../api/open";
+import { PATH } from "../../api/site";
+import { OPENABLE } from "../../packages/sources/src/crawl";
 
 const co = (name: string, fields: Account["fields"] = {}, domain = "acme.com"): Account => ({ id: name, name, domain, fields, lists: {} });
 const run = (id: string, a: Account, answer: (url: string) => unknown, buyer?: string) => getSource(id)!.run(a, { buyer, fetch: (async (u: string) => new Response(JSON.stringify(answer(String(u))))) as typeof fetch });
@@ -47,6 +49,14 @@ describe("second choices on their own site", () => {
     expect(at("<p>Ann Bell</p><p>Vice President, Sales</p><p>abell@acme.com</p>")).toMatchObject({ email: "abell@acme.com" });
     expect(at("<p>Newsroom</p><p>press@acme.com</p>")).toMatchObject({ email: "press@acme.com", email_for: "Press team" });
     expect(at("<p>Apply</p><p>careers@acme.com</p><p>privacy@acme.com</p>").email).toBeUndefined();
+  });
+  it("doesn't send you to a founder from another century", () => {
+    expect(at("<p>In 1945 she mixed the first blend.</p><p>Ruth Bell</p><p>Founder</p>").contact).toBeUndefined();
+    expect(at("<p>Ruth Bell</p><p>Founder</p>").contact?.name).toBe("Ruth Bell");
+  });
+  it("only follows links the server will open", () => {
+    for (const p of ["about/our-story", "contact-us", "pages/our-team", "products/tea", "knowledge-center/", "company/leadership.html"]) expect(PATH.test(p), p).toBe(OPENABLE.test(p));
+    expect(OPENABLE.test("about/our-story")).toBe(true); expect(OPENABLE.test("products/tea")).toBe(false);
   });
   it("doesn't read headlines and page furniture as people", () => {
     for (const n of ["King Named", "Announces Next", "Shape Up Playbook", "Finance Office", "Microsoft Azure Arc", "Kim Langley Admission", "Explore Columbus Grove"]) expect(isName(n), n).toBe(false);

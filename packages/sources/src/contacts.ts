@@ -162,6 +162,8 @@ export function reachFor(pages: Page[], domain: string, buyer: string, main?: st
   const lines = read.flatMap((r) => r.lines), tally = (l: string[]) => l.reduce((m, p) => m.set(p, (m.get(p) ?? 0) + 1), new Map<string, number>());
   const said = tally(lines.flatMap((l) => l.phone ?? [])), bad = tally(read.flatMap((r) => r.junk)), junk = { has: (p: string) => (bad.get(p) ?? 0) > (said.get(p) ?? 0) };
   for (const p of read.flatMap((r) => r.people)) { const had = all.get(p.name); all.set(p.name, had ? { ...(jobFit(p.title, buyer) > jobFit(had.title, buyer) ? p : had), phone: had.phone ?? p.phone, email: had.email ?? p.email } : { ...p }); }
+  // "Ruth, founder, 1945" is the company's history, not someone who picks up the phone.
+  for (const p of all.values()) if (/^(?:our |the )?(?:co-?)?founders?\W*$/i.test(p.title) && use.some((g) => { const t = g.html.replace(/<[^>]+>/g, " "); for (let k = t.indexOf(p.name); k >= 0; k = t.indexOf(p.name, k + 1)) if (/\b1[89]\d\d\b/.test(t.slice(Math.max(0, k - 400), k + 400))) return true; return false; })) all.delete(p.name);
   // A number printed beside many people is the switchboard, not a direct line.
   const seen = new Map<string, number>(); for (const p of all.values()) if (p.phone) seen.set(p.phone, (seen.get(p.phone) ?? 0) + 1);
   const contact = [...all.values()].map((p) => ({ p, f: jobFit(p.title, buyer) + (p.phone ? 2 : 0) + (p.email ? 2 : 0) })).filter((x) => x.f >= 20).sort((a, b) => b.f - a.f)[0]?.p

@@ -6,7 +6,7 @@ const STAFF = /\b(?:our ?team|team|teams|leadership|our people|management|office
 const NEWS = /\b(?:promot\w+|appoint\w*|named|names|joins|welcomes?|hires?|leadership (?:transition|change)|new (?:chief|president|senior|vice|lender|banker))\b/i;
 const SKIP = /\.(?:pdf|jpe?g|png|gif|svg|webp|zip|docx?|xlsx?|mp4|ics|vcf|xml|css|js)$|\b(?:log ?in|sign ?in|privacy|terms|rates?|calculators?|disclosures?|sitemap|search|forgot|enroll|apply|application|careers?|jobs?|faqs?|scholarship|holiday|checking|savings|cards?|e ?statements?|mobile|cookie|accessibility|unsubscribe|feed|tag|author|category|wp json)\b/i;
 /** What the server that reads websites will open for the browser. */
-export const OPENABLE = /^[\w./-]{1,120}$/;
+export const OPENABLE = /^((?=[\w./-]*(about|company|contact|career|job|team|join|leader|people|management|officer|executive|staff|who-we-are|lend|loan|commercial|business|bank|credit|department|directory|branch|location|service|sales|market|financ|purchas|procure|operation|technolog|human-resources|lead|direct|board|meet|connect|investor|govern|news|press|promot|appoint|named|join|welcome|history|offices|sitemap|find|reach|help|support|people|employ|story|founder|family|borrow|lender|mortgage))[\w./-]{1,120})$/i;
 
 /** How likely a page names someone to reach. 0: don't open it. */
 export function pageWorth(path: string, text: string, buyer: string): number {

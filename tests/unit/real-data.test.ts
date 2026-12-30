@@ -108,7 +108,7 @@ describe("connectors", () => {
     expect(r.notes).toEqual([]);
   });
   it("SEC: the same start isn't the same company", async () => {
-    const run = (name: string) => getSource("edgar")!.run(acct({ name }), ctx((u) => (u.includes("tickers") ? json({ 0: { cik_str: 1, ticker: "FBT", title: "FIRST BANKERS TRUST" }, 1: { cik_str: 2, ticker: "AAPL", title: "Apple Inc." }, 2: { cik_str: 3, ticker: "BAC", title: "BANK OF AMERICA CORP /DE/" } }) : json({}))));
+    const run = (name: string) => getSource("edgar")!.run(acct({ name }), ctx((u) => (u.includes("sec-companies") ? json({ rows: [[1, "FBT", "FIRST BANKERS TRUST"], [2, "AAPL", "Apple Inc."], [3, "BAC", "BANK OF AMERICA CORP /DE/"]] }) : json({}))));
     expect(await run("First Bank")).toEqual({});
     expect((await run("Apple")).fields).toMatchObject({ ticker: "AAPL" });
     expect((await run("Bank of America, National Association")).fields).toMatchObject({ ticker: "BAC" });

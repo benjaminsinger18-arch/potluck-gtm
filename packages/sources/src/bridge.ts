@@ -1,5 +1,6 @@
 import { norm, rootDomain, type Account } from "@potluck/core";
 import type { Source, SourceResult } from "./types";
+import { ownFile } from "./own-file";
 import { cachedJson } from "./types";
 import { cleanPhone } from "./discover/util";
 import { peopleFrom, rankOf } from "./people";
@@ -119,7 +120,8 @@ export const websiteSource: Source = {
   },
 };
 
-type Tickers = Record<string, { cik_str: number; ticker: string; title: string }>;
+/** One line of the file scripts/sec-companies.mjs makes. */
+type Listed = [cik: number, ticker: string, name: string];
 type Subs = { phone?: string | null; sicDescription?: string; stateOfIncorporation?: string; addresses?: { business?: { stateOrCountry?: string } }; filings?: { recent?: { form: string[]; filingDate: string[] } } };
 
 /** SEC EDGAR: public US companies, SIC industry, recent 8-K events. Runs via the CLI bridge (no browser CORS). */
@@ -128,23 +130,22 @@ export const edgarSource: Source = {
   label: "US public companies (SEC)",
   emoji: "🏛️",
   blurb: "For US-listed companies: head office phone, industry code, HQ state and recent 8-K filings (exec changes, deals).",
-  sends: "The company name, matched locally against SEC's public ticker list; then one request to data.sec.gov.",
-  hosts: ["www.sec.gov", "data.sec.gov"],
+  sends: "SEC's own number for the company, to data.sec.gov. The name is matched on your device first, against a list that comes with Potluck.",
+  hosts: ["data.sec.gov"],
   browser: false, open: true,
   async run(a, ctx) {
-    const t = (await cachedJson(ctx, "https://www.sec.gov/files/company_tickers.json")) as Tickers | null;
-    if (!t) return {};
+    const { rows } = await ownFile<{ rows: Listed[] }>(ctx, "sec-companies.json");
     // The whole name has to match: "First Bank" is not "First Bankers Trust". SEC adds a state to some ("/DE/").
     const n = norm(a.name.replace(/[,\s]+(?:national association|n\.?\s?a\.?)\s*$/i, ""));
-    const hit = n.length < 3 ? undefined : Object.values(t).find((c) => norm(c.title.replace(/\s*\/[a-z]{2,3}\/?\s*$/i, "")) === n);
+    const hit = n.length < 3 ? undefined : rows.find((c) => norm(c[2].replace(/\s*\/[a-z]{2,3}\/?\s*$/i, "")) === n);
     if (!hit) return {};
-    const cik = String(hit.cik_str).padStart(10, "0");
+    const cik = String(hit[0]).padStart(10, "0");
     const s = (await cachedJson(ctx, `https://data.sec.gov/submissions/CIK${cik}.json`)) as Subs | null;
     const r = s?.filings?.recent;
     const cutoff = Date.now() - 90 * 864e5;
     const eightK = r ? r.form.map((f, i) => [f, r.filingDate[i]!] as const).filter(([f, d]) => f === "8-K" && Date.parse(d) > cutoff).map(([, d]) => `8-K ${d}`) : [];
     return {
-      fields: { ...(/^\(/.test(cleanPhone(s?.phone) ?? "") ? { phone: cleanPhone(s?.phone)!, phone_for: "Head office" } : {}), ticker: hit.ticker, sic: s?.sicDescription ?? "", hq_state: s?.addresses?.business?.stateOrCountry ?? "", public: true },
+      fields: { ...(/^\(/.test(cleanPhone(s?.phone) ?? "") ? { phone: cleanPhone(s?.phone)!, phone_for: "Head office" } : {}), ticker: hit[1], sic: s?.sicDescription ?? "", hq_state: s?.addresses?.business?.stateOrCountry ?? "", public: true },
       lists: { filings: eightK },
     };
   },

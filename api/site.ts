@@ -2,7 +2,7 @@ import { read, reply, sameSite, tooMany, visitor } from "./_guard.js";
 import { get, HOST, ok } from "./icon.js";
 
 /** Reads one public page of a company's website for Find info: the homepage, robots.txt, or an about, team, contact, careers or department page. Nothing is stored or logged. */
-export const PATH = /^(robots\.txt|[\w/-]*sitemap[\w-]*\.xml|(?=[\w./-]*(about|company|contact|career|job|team|join|leader|people|management|officer|executive|staff|who-we-are|lend|loan|commercial|business|bank|credit|department|directory|branch|location|service|sales|market|financ|purchas|procure|operation|technolog|human-resources|lead|direct|board|meet|connect|investor|govern|news|press|promot|appoint|named|join|welcome|history|offices|sitemap|find|reach|help|support|people|employ))[\w./-]{1,120})?$/i;
+export const PATH = /^(robots\.txt|[\w/-]*sitemap[\w-]*\.xml|(?=[\w./-]*(about|company|contact|career|job|team|join|leader|people|management|officer|executive|staff|who-we-are|lend|loan|commercial|business|bank|credit|department|directory|branch|location|service|sales|market|financ|purchas|procure|operation|technolog|human-resources|lead|direct|board|meet|connect|investor|govern|news|press|promot|appoint|named|join|welcome|history|offices|sitemap|find|reach|help|support|people|employ|story|founder|family|borrow|lender|mortgage))[\w./-]{1,120})?$/i;
 
 /** Only what Find info reads: page details, links and text. Scripts, styles and drawings go, which keeps the answer small. */
 export const slim = (html: string) => html

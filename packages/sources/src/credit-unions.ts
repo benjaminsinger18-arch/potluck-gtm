@@ -1,5 +1,6 @@
 import { norm, type Account, type FieldValue } from "@potluck/core";
-import type { Source, SourceContext } from "./types";
+import type { Source } from "./types";
+import { ownFile } from "./own-file";
 import { cleanPhone, niceName } from "./discover/util";
 
 /** One line of the file scripts/credit-unions.mjs makes. */
@@ -9,14 +10,6 @@ interface File { date: string; rows: Row[] }
 const KIND = /\bcredit unions?\b|\b[fe]?cu\b/i;
 /** "Navy Federal Credit Union", "NAVY FCU" and "Navy" are one name here. */
 const bare = (n: string) => norm(n.replace(/&/g, " and ").replace(/\b(?:federal |state |employees'? )?credit union\b|\bf\.?c\.?u\.?\b|\be?cu\b|\bfederal\b|\binc\b\.?|^the\s/gi, " "));
-
-let file: Promise<File> | undefined;
-/** The app's own copy, so nobody is told which credit union you look up. */
-const load = (ctx: SourceContext) => (file ??= (async () => {
-  const at = `${"location" in globalThis ? "" : "https://potluck-gtm.vercel.app"}/credit-unions.json`, r = await ctx.fetch(at);
-  if (!r.ok) throw new Error("The credit union list didn't load");
-  return (await r.json()) as File;
-})().catch((e: unknown) => { file = undefined; throw e; }));
 
 /** The one credit union this is, or none: many share a name, so the state and town have to agree when they are known. */
 export function findUnion(a: Account, rows: Row[]): Row | undefined {
@@ -34,7 +27,7 @@ export const creditUnionSource: Source = {
   hosts: [], browser: true,
   async run(a, ctx) {
     if (!KIND.test(`${a.name} ${a.fields.industry ?? ""} ${a.fields.segment ?? ""} ${a.domain ?? ""}`)) return {};
-    const f = await load(ctx), r = findUnion(a, f.rows);
+    const f = await ownFile<File>(ctx, "credit-unions.json"), r = findUnion(a, f.rows);
     if (!r) return {};
     const [id, , , city, state, tel, year, members, assets, deposits, loans, late, business, staff, branches, income] = r, phone = cleanPhone(tel), share = (n: number) => Math.round((n / loans) * 1000) / 10;
     const fields: Record<string, FieldValue> = { ncua_charter: id, city: niceName(city), state, country: "US", bank_facts_date: f.date, net_income_usd: income };

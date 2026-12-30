@@ -5,7 +5,6 @@ import { get } from "./icon.js";
 export const OPEN = [
   /^https:\/\/npiregistry\.cms\.hhs\.gov\/api\/\?[\w%=&.*+~-]{1,400}$/,
   /^https:\/\/projects\.propublica\.org\/nonprofits\/api\/v2\/(?:search\.json\?q=[\w%.*+~-]{1,200}|organizations\/\d{1,9}\.json)$/,
-  /^https:\/\/www\.sec\.gov\/files\/company_tickers\.json$/,
   /^https:\/\/data\.sec\.gov\/submissions\/CIK\d{10}\.json$/,
 ];
 

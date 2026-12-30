@@ -337,7 +337,7 @@ The table says exactly what each source sends, and to whom. Results are cached, 
 | Hacker News | Launches and mentions | The company domain, to the public HN Algolia search API | Browser |
 | Networks (PeeringDB) | Network type, exchanges, data centers, fast ports, and each new port with its place and month | Only a request for PeeringDB's public lists; your companies are matched in your browser | Browser |
 | New web pages | New subdomains, often a sign of a launch | The company domain, to crt.sh (slow: one company at a time, asked last) | Browser |
-| US public companies (SEC) | Head office phone and facts on US public companies | One request to data.sec.gov, after matching the name locally against SEC's ticker list. Goes through Potluck's server | Browser, or helper app |
+| US public companies (SEC) | Head office phone and facts on US public companies | SEC's number for the company, to data.sec.gov. The name is matched on your device, against a list that comes with Potluck. Goes through Potluck's server | Browser, or helper app |
 
 Sources that search by name skip names too common to trust, like "First State Bank", and count a match only when the name is the same. When you know the state, it has to agree too.
 
