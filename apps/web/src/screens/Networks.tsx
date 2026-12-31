@@ -3,10 +3,10 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { Check, Globe, Plus, RefreshCw, Search, Sparkles } from "lucide-react";
 import { openSources } from "@/lib/openOn";
 import { STATES, applyLookalike, computeLift, dedupe, getPack, scoreAll, type Account, type FeatureDef, type ScoredAccount } from "@potluck/core";
-import { NETWORK_HOSTS, NETWORK_TYPES, TooSoon, fillFrom, loadNetworks, matchOwn } from "@potluck/sources";
+import { NETWORK_HOSTS, NETWORK_TYPES, TooSoon, fillFrom, matchOwn } from "@potluck/sources";
 import { useWs } from "@/lib/store";
-import { sourceCache } from "@/lib/vault";
-import { BlockedError, withFeature } from "@/lib/egress";
+import { BlockedError } from "@/lib/egress";
+import { networks } from "@/lib/web-lookup";
 import { session, type NetworkSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Card, Chip, Empty, Input, ScoreBar, Segmented, Select, TierBadge } from "@/components/ui";
@@ -45,7 +45,7 @@ const facts = (a: Account) => {
 const details = (a: Account): [string, string][] => {
   const f = a.fields, g = (v: unknown) => (Number(v) > 0 ? `${Number(v).toLocaleString()}G` : "");
   return ([
-    ["Type", TYPE.get(String(f.net_type)) ?? String(f.net_type ?? "")], ["Place", [f.city, f.state].filter(Boolean).join(", ")],
+    ["Type", TYPE.get(String(f.net_type)) ?? String(f.net_type ?? "")], ["Location", [f.city, f.state].filter(Boolean).join(", ")],
     ["Exchanges", String(f.ix_count || "")], ["Data centers", String(f.fac_count || f.data_centers || "")],
     ["Fastest port", g(f.max_port_g)], ["All fast ports", g(f.total_port_g)], ["New ports, 6 months", String(f.new_ports || "")], ["Traffic", String(f.traffic ?? "")],
   ] as [string, string][]).filter(([, v]) => v);
@@ -74,12 +74,12 @@ export function Networks() {
     run.current = ctl;
     setBusy(true); setError("");
     try {
-      const l = await withFeature("find", () => loadNetworks({ fetch: window.fetch.bind(window), cache: sourceCache, signal: ctl.signal }));
+      const l = await networks();
       if (ctl.signal.aborted) return;
       setList(l);
     } catch (e) {
       if (!ctl.signal.aborted) setError(e instanceof BlockedError ? "Source is off" : e instanceof TooSoon ? `PeeringDB's hourly limit. ${e.message}` : "No answer");
-    } finally { void sourceCache.flush().catch(() => undefined); if (run.current === ctl) { run.current = null; setBusy(false); } }
+    } finally { if (run.current === ctl) { run.current = null; setBusy(false); } }
   }, []);
   // Once the source is on, the list is just there. The delay lets a new permission take effect first.
   useEffect(() => {

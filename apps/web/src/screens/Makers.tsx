@@ -1,6 +1,5 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { Search } from "lucide-react";
-import type { Account } from "@potluck/core";
 import { FindContacts } from "@/components/FindContacts";
 import { LinkedInLink } from "@/components/LinkedInLink";
 import { LinkedInIcon } from "@/components/LinkedInIcon";
@@ -10,24 +9,12 @@ import { FluidTabs } from "@/components/watermelon/fluid-tabs";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { go } from "@/lib/router";
 import { buyerOf } from "@/lib/reach";
+import { withPerson, type Box } from "@/lib/person";
 import { useWs } from "@/lib/store";
 
 const BOXES = [["contact", "Name"], ["contact_title", "Job title"], ["phone", "Phone"], ["email", "Email"], ["contact_linkedin", "LinkedIn link"]] as const;
-type Box = (typeof BOXES)[number][0];
 const COLS = { "--cols": "minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.15fr) 8.75rem minmax(0,1.75fr) minmax(0,.8fr) 2.25rem" } as CSSProperties;
 const text = (v: unknown) => String(v ?? "").trim();
-
-/** What you type is about the person in this row, so the number and address are marked as theirs. */
-export function withPerson(a: Account, k: Box, v: string): Account {
-  const f = { ...a.fields }, val = v.trim();
-  if (val) f[k] = val; else delete f[k];
-  delete f[`_src_${k}`];
-  const who = text(f.contact);
-  // A new name is a new person: the old one's profile and title came with the old name.
-  if (k === "contact") { if (a.fields.contact) { delete f.contact_linkedin; delete f.contact_title; } delete f.contact_source; }
-  if (k === "phone" || k === "email") { if (val && who) f[`${k}_for`] = who; else delete f[`${k}_for`]; }
-  return { ...a, fields: f };
-}
 
 /** The people: who decides at each company, and who Potluck should look for. */
 export function Makers() {
@@ -57,7 +44,7 @@ export function Makers() {
                   <label key={k} className="min-w-0 text-xs text-mute"><span className="xl:hidden">{label}</span>
                     <Input key={text(a.fields[k])} defaultValue={text(a.fields[k])} aria-label={`${label}, ${a.name}`} maxLength={200} title={text(a.fields[k])} placeholder={k === "contact" ? "Add a name" : "Add"} type={k === "email" ? "email" : k === "phone" ? "tel" : "text"} onBlur={(e) => save(a.id, k, e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="mt-1 truncate py-2 text-sm xl:mt-0 xl:border-transparent xl:bg-transparent xl:px-2.5 xl:shadow-none xl:placeholder:text-zinc-500 xl:hover:border-line xl:focus:bg-ink" /></label>
                 ))}
-                <LinkedInLink a={a} icon label={`LinkedIn for ${a.name}`} className="grid h-9 w-9 place-items-center rounded-lg text-zinc-300 hover:bg-rind/10 hover:text-rind"><LinkedInIcon size={17} /></LinkedInLink>
+                <LinkedInLink a={a} icon label={`LinkedIn for ${a.name}`} className="grid h-9 w-9 place-items-center rounded-lg text-linkedin hover:bg-linkedin/10"><LinkedInIcon size={17} /></LinkedInLink>
               </li>
             ))}
           </ul>

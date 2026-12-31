@@ -77,7 +77,8 @@ test("One press fills the whole list, says whose each number is, and says so whe
   await page.getByRole("button", { name: "Find contacts", exact: true }).click();
   const row = (n: string) => page.getByRole("row", { name: new RegExp(n) });
   await expect(row("One Works").getByRole("link", { name: /555-0102/ })).toContainText("Direct");
-  await expect(row("One Works").getByRole("link", { name: "Lee Park on LinkedIn" })).toBeVisible();
+  await expect(row("One Works")).toContainText("Lee Park");
+  await expect(row("One Works").getByRole("link", { name: "LinkedIn for One Works" })).toHaveAttribute("href", /Lee(%20|\+)Park/);
   await expect(row("Two Works")).toContainText("Main line"); await expect(row("Two Works")).toContainText("Shared inbox");
   await expect(row("Three Works")).toContainText("No contact found");
   await expect(page.getByRole("button", { name: "Find contacts", exact: true })).toHaveCount(0);

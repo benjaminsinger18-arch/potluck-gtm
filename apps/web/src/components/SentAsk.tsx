@@ -21,7 +21,7 @@ export function SentAsk() {
         <ul className="mt-1 max-h-60 overflow-y-auto">
           {list.map((o) => (
             <li key={o.key} className="flex items-center gap-2 py-1 pl-1">
-              {o.channel === "email" ? <Mail size={15} className="shrink-0 text-mute" aria-hidden /> : <LinkedInIcon size={15} className="shrink-0 text-mute" aria-hidden />}
+              {o.channel === "email" ? <Mail size={15} className="shrink-0 text-mute" aria-hidden /> : <LinkedInIcon size={15} className="shrink-0 text-linkedin" aria-hidden />}
               {o.channel === "email" ? <button type="button" title="Open it again" onClick={() => openReach(o.id, "email")} className="min-w-0 flex-1 truncate text-left text-sm hover:underline">{o.name}</button> : <span className="min-w-0 flex-1 truncate text-sm">{o.name}</span>}
               <button type="button" aria-label={`Sent to ${o.name}`} onClick={() => sent(o.key, o.id)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-(--btn) px-3 text-xs font-semibold text-(--on-btn)"><Check size={14} aria-hidden /> Yes</button>
               <button type="button" aria-label={`Not sent to ${o.name}`} onClick={() => settleOne(o.key)} className="grid size-8 place-items-center rounded-lg text-mute hover:bg-ink-3 hover:text-fg"><X size={15} aria-hidden /></button>

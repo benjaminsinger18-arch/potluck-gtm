@@ -2,7 +2,7 @@ import { AnimatePresence } from "motion/react";
 import { useEffect, useMemo, useRef, useState, useDeferredValue } from "react";
 import { Image as ImageIcon, Upload, Radar, Download, Search, Trash2, X, FileText, Globe, Ban, Undo2, Pencil, ArrowUp, ArrowDown, Check, MapPin } from "lucide-react";
 import { CAN_APOLLO } from "@/lib/meta";
-import { CHANNELS, COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, channelOf, coerce, dedupe, groupOf, guessColumns, isProspect, parseCsv, sortByGroup, toCsv, touches, typeOf, validDomain, type Account, type ScoredAccount } from "@potluck/core";
+import { CALL_SAY, CHANNELS, COMPUTED_PREFIX, accountsFromCsv, accountsFromDomains, buildMatcher, channelOf, coerce, dedupe, groupOf, guessColumns, isProspect, parseCsv, sortByGroup, toCsv, toLookUp, touches, typeOf, validDomain, type Account, type ScoredAccount } from "@potluck/core";
 import { SOURCES, type Source } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { bridgeAlive, bridgeToken } from "@/lib/bridge";
@@ -13,13 +13,15 @@ import { openReach } from "@/lib/motion-out";
 import { LinkedInLink } from "@/components/LinkedInLink";
 import { Ways } from "@/components/Ways";
 import { buyerOf, emailWay, phoneWay } from "@/lib/reach";
+import { Apollo } from "@/components/Apollo";
+import { Logo, hasLogo } from "@/components/Logo";
 import { Mine } from "@/components/Mine";
 import { download, sayDay, today, cn } from "@/lib/utils";
 import { SHEET_TYPES, readSheet } from "@/lib/sheet";
 import { go } from "@/lib/router";
 import { clearOpen, readOpen } from "@/lib/openOn";
 import { Card, Chip, Empty, Field, Input, Modal, SectionTitle, Select, Switch, Textarea, HelperCommand } from "@/components/ui";
-import { FieldList, NAMES, fieldsOf, nameOf } from "@/components/Fields";
+import { FieldList, Lists, fieldsOf, nameOf } from "@/components/Fields";
 import { CompanyTable } from "@/components/CompanyTable";
 import { CompanyPanel, H3, type PanelNav } from "@/components/CompanyPanel";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
@@ -189,7 +191,7 @@ function EnrichModal({ open, onClose, targets: all }: { open: boolean; onClose: 
           <ul className="divide-y divide-line rounded-xl border border-line px-3">
             {SOURCES.filter((s) => more || ws.sources.includes(s.id) || MAIN.has(s.id)).map((s) => (
               <li key={s.id} className="flex items-center gap-3 py-2.5" title={s.blurb}>
-                <span className="min-w-0 flex-1 text-sm font-semibold">{s.label}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">{hasLogo(s.id) && <Logo id={s.id} size={16} />}{s.label}</span>
                 {!can(s) && <Chip className="border-peach/40 text-peach">Needs helper</Chip>}
                 <Switch on={ws.sources.includes(s.id)} label={s.label} onChange={(on) => toggle(s, on)} />
               </li>
@@ -304,19 +306,19 @@ function Detail({ s, nav, onClose }: { s: ScoredAccount; nav?: PanelNav; onClose
     <CompanyPanel s={s} icons={!!ws.icons} onClose={onClose} nav={nav} top={<>
         <div className="mb-4"><H3>Who to reach</H3><Ways a={a} /></div>
         <div className="mb-6 grid grid-cols-2 gap-2">
-          {CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; const id = c.id; return id === "linkedin" ? <LinkedInLink key={id} a={a} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-ink-3"><Icon size={16} /> LinkedIn</LinkedInLink>
+          {CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; const id = c.id; return id === "linkedin" ? <LinkedInLink key={id} a={a} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-ink-3"><Icon size={16} className="text-linkedin" /> LinkedIn</LinkedInLink>
             : <ShimmerButton key={id} variant={id === "email" ? "melon" : "ghost"} onClick={() => openReach(a.id, id)}><Icon size={16} /> {id === "email" ? "Email" : "Call"}</ShimmerButton>; })}
           <ShimmerButton variant="ghost" onClick={() => void find()} disabled={!a.domain || !!looking}><Radar size={16} className={cn(looking && "animate-spin")} /> {looking || "Find info"}</ShimmerButton>
         </div>
       </>}>
         {ws.drafts.some((d) => d.accountId === a.id && d.sent) && (
           <div className="mb-5"><H3>So far</H3>
-            <ul className="space-y-1 text-sm">{ws.drafts.filter((d) => d.accountId === a.id && d.sent).sort((x, y) => x.sent!.localeCompare(y.sent!)).map((d) => (
-              <li key={keyOf(d)}>{channelOf(d) === "call" ? "Called" : channelOf(d) === "email" ? "Emailed" : "LinkedIn message"} {sayDay(d.sent!)}{d.replied ? <b className="text-rind">, replied {sayDay(d.replied)}</b> : <button type="button" className="tap ml-2 font-semibold text-rind hover:underline" onClick={() => { update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) ? { ...x, replied: today() } : x)) })); toast("Nice. No more follow-ups for them."); }}>They replied</button>}</li>
+            <ul className="divide-y divide-line border-y border-line text-sm">{ws.drafts.filter((d) => d.accountId === a.id && d.sent).sort((x, y) => x.sent!.localeCompare(y.sent!)).map((d) => (
+              d.calls?.length ? d.calls.map((c, i) => <li key={`${keyOf(d)} ${i}`} className="flex justify-between gap-4 py-2"><span>Called {sayDay(c.on)}</span><b className={cn("font-semibold", c.got === "answered" ? "text-rind" : "text-mute")}>{CALL_SAY[c.got]}</b></li>) :
+              <li key={keyOf(d)} className="py-2">{channelOf(d) === "call" ? "Called" : channelOf(d) === "email" ? "Emailed" : "LinkedIn message"} {sayDay(d.sent!)}{d.replied ? <b className="text-rind">, replied {sayDay(d.replied)}</b> : <button type="button" className="tap ml-2 font-semibold text-rind hover:underline" onClick={() => { update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) ? { ...x, replied: today() } : x)) })); toast("Nice. No more follow-ups for them."); }}>They replied</button>}</li>
             ))}</ul>
           </div>
         )}
-        {s.lookalikePct !== undefined && <p className="mb-5 text-sm text-zinc-300">Closer to your customers than <b className="tabular-nums">{s.lookalikePct}%</b> of the companies that differ</p>}
         {editing ? (
           <form className="mb-5 space-y-3" onSubmit={(e) => { e.preventDefault(); saveEdit(); }}>
             <label className="block text-xs text-mute">Name<Input className="mt-1" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} aria-invalid={!draft.name.trim()} /></label>
@@ -332,14 +334,9 @@ function Detail({ s, nav, onClose }: { s: ScoredAccount; nav?: PanelNav; onClose
           </form>
         ) : fields.length > 0 && <>
           <H3>What we know</H3>
-          <FieldList a={a} skip={shown} />
+          <FieldList a={a} skip={shown} more={s.lookalikePct !== undefined ? [["Like your customers", `${s.lookalikePct}%`]] : []} />
         </>}
-        {Object.entries(a.lists ?? {}).filter(([k, l]) => l.length && k !== "other_contacts").map(([k, l]) => (
-          <div key={k} className="mb-4">
-            <H3>{NAMES[k] ?? k} <span className="tabular-nums">{l.length}</span></H3>
-            <div className="flex flex-wrap gap-1.5">{l.slice(0, 30).map((x, i) => <Chip key={`${i}-${x}`}>{x}</Chip>)}{l.length > 30 && <Chip>+{l.length - 30}</Chip>}</div>
-          </div>
-        ))}
+        <Lists a={a} />
         <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-4">
           {prospect && <ShimmerButton size="sm" onClick={won}><Check size={14} /> Mark as customer</ShimmerButton>}
           {s.tier === "CUSTOMER" && <ShimmerButton variant="ghost" size="sm" onClick={lost}><Undo2 size={14} /> Not a customer</ShimmerButton>}
@@ -443,6 +440,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
           <ShimmerButton variant="ghost" onClick={() => setImp(true)}><Upload size={16} /> Add</ShimmerButton>
           <ShimmerButton variant="ghost" onClick={exportCsv} disabled={!sorted.length} aria-label={filtered ? `Export ${sorted.length} shown as CSV` : "Export CSV"} title={filtered ? `Export the ${sorted.length} shown` : "Export CSV"}><Download size={16} /><span className="hidden sm:inline">{filtered ? `Export ${sorted.length}` : "Export"}</span></ShimmerButton>
           {CAN_APOLLO && !ws.icons && mine.some((a) => a.domain) && <ShimmerButton variant="ghost" onClick={() => { update((w) => ({ ...w, icons: true })); note("Company icons turned on", "decision"); }}><ImageIcon size={16} /><span className="max-sm:sr-only">Icons</span></ShimmerButton>}
+          {CAN_APOLLO && <Apollo todo={toLookUp(mine)} merge={(got) => { const by = new Map(got.map((a) => [a.id, a])); update((w) => ({ ...w, accounts: w.accounts.map((a) => by.get(a.id) ?? a) })); }} />}
           <ShimmerButton variant="rind" onClick={() => setEnr(true)}><Radar size={16} /> Find info</ShimmerButton>
         </div>} />
       {prospects && has && <Mine counts={{ A: n("A"), B: n("B"), C: n("C"), other: scored.length - n("A") - n("B") - n("C") }} tab={tab} onTab={setTab} />}

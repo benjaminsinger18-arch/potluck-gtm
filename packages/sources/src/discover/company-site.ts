@@ -2,7 +2,7 @@ import { rootDomain, type CompanySite } from "@potluck/core";
 import { aboutFrom, linksFrom, phoneFrom, robotsBlocks } from "../bridge";
 import type { SourceContext } from "../types";
 
-const TITLE = /\b(?:chief [a-z]+(?: [a-z]+)? officer|c[eiot]o|coo|president|founder|owner|partner|principal|vice president|vp|director|head of|general manager|purchasing|procurement|operations manager|engineering manager|network (?:engineer|manager|architect))\b/gi;
+const TITLE = /\b(?:chief [a-z]+(?: [a-z]+)? officer|c[eiot]o|coo|president|founder|owner|partner|principal|vice president|vp|director|head of|general manager|purchasing|procurement|operations manager|engineering manager|(?:practice|office|property|plant|store|facilities) manager|superintendent|administrator|dean|chancellor|network (?:engineer|manager|architect))\b/gi;
 const plain = (html: string) => html.replace(/<script\b[\s\S]*?<\/script[^>]*>|<style\b[\s\S]*?<\/style[^>]*>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#(?:39|8217);|&rsquo;|&apos;/g, "'").replace(/&[a-z]+;|&#\d+;/gi, " ").replace(/\s+/g, " ").trim();
 
 /** The bits of text around job titles. Short enough to hand to an AI. */

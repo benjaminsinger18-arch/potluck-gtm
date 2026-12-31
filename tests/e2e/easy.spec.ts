@@ -77,11 +77,9 @@ test("Enter adds a kind of company, and no AI says so instead of searching for n
   await done.click();
   await page.getByRole("button", { name: "Close tour" }).click();
   await page.goto("/#/find");
-  await page.getByLabel("Who are you looking for").fill("community banks");
-  await page.getByLabel("Who are you looking for").press("Enter");
-  await expect(page.getByRole("button", { name: "Remove community banks" })).toBeVisible();
-  await page.getByRole("button", { name: "Find prospects" }).last().click();
-  await expect(page.getByRole("alert")).toContainText("Search needs an AI");
+  await page.getByLabel("Who", { exact: true }).fill("community banks");
+  await page.getByLabel("Who", { exact: true }).press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Connect an AI");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 

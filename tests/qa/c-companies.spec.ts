@@ -205,7 +205,7 @@ test("quoted commas, escaped quotes, embedded newlines", async ({ page, baseURL 
   await expect(page.getByRole("row", { name: /^Harbor, Inc\./ })).toHaveCount(1);
   await expect(rows(page).filter({ hasText: 'Iris "The Best" Labs' })).toHaveCount(1);
   await page.getByRole("row", { name: /^Harbor, Inc\./ }).click();
-  expect((await fieldsOf(page, "Harbor, Inc.")).industry).toBe("software, cloud");
+  expect((await fieldsOf(page, "Harbor, Inc.")).industry).toBe("Software, cloud");
   clean(g);
 });
 

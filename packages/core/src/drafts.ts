@@ -11,6 +11,10 @@ export interface Template {
   body: string;
 }
 
+/** How one call went. */
+export type CallResult = "answered" | "voicemail" | "none";
+export interface CallTry { on: string; got: CallResult }
+
 export interface Draft {
   accountId: string;
   accountName: string;
@@ -24,6 +28,8 @@ export interface Draft {
   /** The day you marked it sent, and the day you marked a reply. Potluck itself sends nothing. */
   sent?: string;
   replied?: string;
+  /** Every call you logged, oldest first. An answered one counts as a reply. */
+  calls?: CallTry[];
 }
 
 export interface SenderProfile {

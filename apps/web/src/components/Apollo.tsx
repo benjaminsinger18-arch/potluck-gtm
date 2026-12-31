@@ -5,6 +5,7 @@ import { withFeature } from "@/lib/egress";
 import { useWs } from "@/lib/store";
 import { today } from "@/lib/utils";
 import { Field, KeyInput, Modal, Select } from "@/components/ui";
+import { Logo } from "@/components/Logo";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
@@ -50,7 +51,7 @@ export function Apollo({ todo, merge }: { todo: Account[]; merge: (a: Account[])
 
   if (!left.length && !open) return null;
   return (<>
-    <ShimmerButton size="sm" variant="ghost" onClick={() => { setErr(""); setOpen(true); }}>Apollo</ShimmerButton>
+    <ShimmerButton variant="ghost" onClick={() => { setErr(""); setOpen(true); }}><Logo id="apollo" /> <span className="max-sm:sr-only">Apollo</span></ShimmerButton>
     <Modal open={open} onClose={() => { run.current?.abort(); setOpen(false); }} title="Apollo">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!busy) void go(); }}>
         <Field label={<span className="flex items-center justify-between gap-3">API key <a href="https://app.apollo.io/#/settings/integrations/api" target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-xs text-rind hover:underline">Get a key <ExternalLink size={12} /></a></span>}>{(id) => <KeyInput id={id} value={key} disabled={!!busy} onChange={(e) => setKey(e.target.value)} />}</Field>

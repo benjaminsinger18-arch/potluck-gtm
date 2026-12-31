@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { withPerson } from "../../apps/web/src/screens/Makers";
+import { withPerson } from "../../apps/web/src/lib/person";
 
 const a = { id: "1", name: "Acme", fields: { contact: "Jan Roe", contact_title: "CFO", contact_linkedin: "https://www.linkedin.com/in/jan", phone: "(401) 555-0100", phone_for: "Main line" }, lists: {} } as never;
 it("marks what you type as that person's own", () => {

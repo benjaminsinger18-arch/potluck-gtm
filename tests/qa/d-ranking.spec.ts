@@ -244,7 +244,7 @@ test("listCount and override tiers, reasons match points", async ({ page }) => {
   expect(t["Blue Fern Labs"]!.tier).toBe("OFFSHORE");
   await page.getByRole("row", { name: /^Delta Orchard/ }).click();
   const why = page.getByRole("dialog", { name: "Delta Orchard" });
-  await expect(why.getByText("-15 neg")).toBeVisible();
+  await expect(why.getByRole("listitem").filter({ hasText: "neg" })).toContainText("-15");
 });
 
 // Was a bug (fixed, now a regression check): a rule worth 0 points still shows up as a "+0" reason.
@@ -257,7 +257,7 @@ test("Why list: a 0-point rule is not shown as a reason", async ({ page }) => {
   const why = page.getByRole("dialog", { name: "Delta Orchard" });
   await expect(why).toBeVisible();
   await page.screenshot({ path: OUT + "why-zero-points.png" });
-  await expect(why.getByText("+0 zero")).toHaveCount(0);
+  await expect(why.getByText(/zero/)).toHaveCount(0);
 });
 
 test("cutoff sliders keep A ≥ B and persist", async ({ page }) => {
@@ -278,7 +278,8 @@ test("Similar: 0 companies shows empty state, no errors", async ({ page, baseURL
   const g = guard(page, new URL(baseURL!).origin);
   await setup(page, null);
   await nav(page, "lookalike");
-  await expect(page.getByText("No companies yet")).toBeVisible();
+  await expect(page.getByLabel("Customer domains")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Find similar/ })).toHaveCount(0);
   await nav(page, "scoring");
   await expect(page.getByText("No companies yet")).toBeVisible();
   expect(g.errors).toEqual([]);
@@ -354,7 +355,7 @@ test("Similar on: shown pts equals the sum of the Why reasons", async ({ page })
   const dlg = page.getByRole("dialog", { name: "Gale Gears" });
   const pts = Number((await dlg.getByText(/ pts$/).innerText()).replace(" pts", ""));
   const reasons = await dlg.locator("ul li").allInnerTexts();
-  const sum = reasons.reduce((t, w) => t + (Number(w.split(" ")[0]) || 0), 0);
+  const sum = reasons.reduce((t, w) => t + (Number(w.trim().match(/[+-][\d.]+$/)?.[0]) || 0), 0);
   await page.screenshot({ path: OUT + "pts-vs-why.png" });
   expect(pts).toBe(sum);
 });

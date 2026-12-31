@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, FileText, Mail, Phone } from "lucide-react";
-import type { ScoredAccount } from "@potluck/core";
+import { CALL_SAY, logCall, type CallResult, type ScoredAccount } from "@potluck/core";
 import { ensureDraft, openDraft, keyOf } from "@/lib/draft";
 import { useLookup } from "@/lib/lookup";
 import { MAIL_APPS, composeTo, mailApp, mailAppPicked, onReach, openedOne, setMailApp, telFor, voiceFor, type ReachAsk } from "@/lib/motion-out";
@@ -9,7 +9,11 @@ import { useWs } from "@/lib/store";
 import { cn, today } from "@/lib/utils";
 import { copyText } from "./AskAi";
 import { Modal } from "./ui";
+import { CallLog } from "./CallLog";
+import { Face } from "./Face";
+import { Logo } from "./Logo";
 import { LookButton } from "./Ways";
+import { toast } from "./watermelon/toast";
 import { ShimmerButton } from "./watermelon/shimmer-button";
 
 const ScanCode = lazy(() => import("./ScanCode"));
@@ -27,15 +31,16 @@ function ReachDialog({ s, channel, pick, onClose }: { s: ScoredAccount; channel:
   const main = all.find((w) => w.text === chosen) ?? best, other = all.filter((w) => w !== main);
   const mine = !!main && main.whose === who, search = call ? phoneWay(a) : emailWays(a, buyer, d, true)[0]!, form = !!main && /^https?:/.test(main.href);
   const said = !main ? "" : mine ? title : main.whose?.includes(", ") ? "" : who ? `Ask for ${who}${title ? `, ${title}` : ""}` : buyer ? `Ask for the ${buyer}` : "";
-  const mark = () => { update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) ? { ...x, sent: today() } : x)) })); note(`${call ? "Called" : "Wrote to"} ${a.name}`, "decision"); onClose(); };
+  const mark = () => { update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) ? { ...x, sent: today() } : x)) })); note(`Wrote to ${a.name}`, "decision"); onClose(); };
+  const log = (got: CallResult) => { update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) ? logCall(x, got, today()) : x)) })); note(`Called ${a.name}: ${CALL_SAY[got].toLowerCase()}`, "decision"); toast(got === "answered" ? "Saved. No more follow-ups for them." : "Saved. It comes back in 2 days."); onClose(); };
   const did = () => setUsed(true), left = () => { openedOne({ key: keyOf(d), id: a.id, name: who || a.name, channel: "email" }); setTimeout(onClose, 0); }, away = { target: "_blank", rel: "noreferrer noopener" }, phone = canDial();
   // A colleague's email shouldn't start with somebody else's name.
   const first = main && !mine && main.whose?.includes(", ") ? main.whose.split(" ")[0]! : "", letter = first ? { subject: d.subject, body: d.body.replace(/^(Hi|Hello|Hey) [^\n,]+/, `$1 ${first}`) } : d;
   return (
     <Modal open onClose={onClose} title={`${call ? "Call" : "Email"} ${a.name}`}>
       {main ? <>
-        <p className="text-lg font-semibold">{mine ? who : main.whose}</p>
-        {said && <p className="text-sm text-mute">{said}</p>}
+        <div className="flex items-center gap-3">{mine && <Face a={a} className="size-12 text-sm" />}<div className="min-w-0"><p className="text-lg leading-tight font-semibold">{mine ? who : main.whose}</p>
+        {said && <p className="text-sm text-mute">{said}</p>}</div></div>
         {call ? <div className="mt-4 flex flex-wrap items-center gap-5">
           <div className="min-w-0 flex-1 basis-56">
             <p className="font-display text-3xl font-bold tracking-tight whitespace-nowrap tabular-nums">{main.text}</p>
@@ -46,14 +51,15 @@ function ReachDialog({ s, channel, pick, onClose }: { s: ScoredAccount; channel:
         </div> : form ? <a href={main.href} data-reach onClick={() => { left(); void copyText(d.body, "Message copied. Paste it in their form."); }} {...away} className={`${BIG} mt-4`}><ExternalLink size={18} className="shrink-0" aria-hidden /> Open their contact form</a> : <>
           <p className="mt-1 font-semibold break-all">{main.text}</p>
           <a href={composeTo(app, main.text, letter)} data-reach onClick={() => { setMailApp(app); left(); }} {...(app === "app" ? {} : away)} className={`${BIG} mt-4`}><Mail size={18} className="shrink-0" aria-hidden /> Open in {MAIL_APPS.find((m) => m.id === app)!.label}</a>
-          <div role="group" aria-label="Where to write it" className="mt-2 flex justify-center gap-1 text-xs">{MAIL_APPS.map((m) => <button key={m.id} type="button" aria-pressed={m.id === app} onClick={() => { setApp(m.id); setMailApp(m.id); }} className={cn("tap rounded-lg px-2.5 py-1 font-medium", m.id === app ? "bg-ink-3 text-fg" : "text-mute hover:text-fg")}>{m.label}</button>)}</div>
+          <div role="group" aria-label="Where to write it" className="mt-2 flex justify-center gap-1 text-xs">{MAIL_APPS.map((m) => <button key={m.id} type="button" aria-pressed={m.id === app} onClick={() => { setApp(m.id); setMailApp(m.id); }} className={cn("tap rounded-lg px-2.5 py-1 font-medium", "inline-flex items-center gap-1.5", m.id === app ? "bg-ink-3 text-fg" : "text-mute hover:text-fg")}><Logo id={m.id} size={14} /> {m.label}</button>)}</div>
         </>}
         <div className="mt-4 max-h-[34dvh] overflow-y-auto rounded-xl border border-line bg-ink-2 p-4 text-sm">{!call && <p className="mb-2 font-semibold">{d.subject}</p>}<p className="leading-6 whitespace-pre-wrap text-zinc-300">{letter.body}</p></div>
         <div className="mt-3 flex flex-wrap gap-2">
           {!form && <ShimmerButton size="sm" variant="ghost" onClick={() => { did(); void copyText(main.text); }}><Copy size={14} /> Copy {call ? "number" : "address"}</ShimmerButton>}
           <ShimmerButton size="sm" variant="ghost" onClick={() => { onClose(); openDraft(d); }}><FileText size={14} /> Edit the {call ? "script" : "email"}</ShimmerButton>
-          {used && !d.sent && <ShimmerButton size="sm" onClick={mark}><Check size={14} /> Mark {call ? "called" : "sent"}</ShimmerButton>}
+          {!call && used && !d.sent && <ShimmerButton size="sm" onClick={mark}><Check size={14} /> Mark sent</ShimmerButton>}
         </div>
+        {call && <div className="mt-4 border-t border-line pt-4"><p className="mb-2 text-sm font-semibold">How did it go?</p><CallLog name={a.name} onPick={log} /></div>}
       </> : find.busy ? <div className="py-6 text-center" role="status"><p className="font-medium">Finding the {buyer || "right person"}</p><p className="mx-auto mt-1 max-w-sm text-sm text-mute">Sends only the name, town and web address.</p></div>
         : <><p className="font-semibold">No {call ? "number" : "address"} found.</p>
           <a href={search.href} data-reach {...away} className={`${BIG} mt-4`}><ExternalLink size={18} aria-hidden /> {search.text}</a></>}

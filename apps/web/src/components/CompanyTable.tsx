@@ -1,6 +1,6 @@
 import { whyPicker } from "@/lib/why";
 import type { ReactNode } from "react";
-import { CHANNELS, groupOf, sayName, typeOf, type ScoredAccount } from "@potluck/core";
+import { CALL_SAY, CHANNELS, groupOf, sayName, typeOf, type ScoredAccount, type Touch } from "@potluck/core";
 import { CAN_APOLLO } from "@/lib/meta";
 import { cn, sayDay } from "@/lib/utils";
 import { CHANNEL_ICON } from "@/lib/draft";
@@ -22,7 +22,7 @@ function Reach({ s, words }: { s: ScoredAccount; words?: boolean }) {
     <span className={cn("flex", words ? "gap-1" : "gap-0.5")}>
       {CHANNELS.map((c) => {
         const Icon = CHANNEL_ICON[c.id], look = cn("inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-zinc-300 hover:bg-rind/10 hover:text-rind", words ? "gap-1 border border-line px-2 text-xs font-semibold" : "w-9"), inside = <><Icon size={words ? 14 : 17} aria-hidden />{words && c.label}</>;
-        if (c.id === "linkedin") return <LinkedInLink key={c.id} icon a={s.account} label={`LinkedIn for ${s.account.name}`} className={look}>{inside}</LinkedInLink>;
+        if (c.id === "linkedin") return <LinkedInLink key={c.id} icon a={s.account} label={`LinkedIn for ${s.account.name}`} className={cn(look, "text-linkedin hover:bg-linkedin/10 hover:text-linkedin")}>{inside}</LinkedInLink>;
         const id = c.id, say = id === "call" ? "Call" : "Email";
         return <button key={id} type="button" title={say} aria-label={`${say} ${s.account.name}`} onClick={() => openReach(s.account.id, id)} className={look}>{inside}</button>;
       })}
@@ -31,11 +31,13 @@ function Reach({ s, words }: { s: ScoredAccount; words?: boolean }) {
 }
 
 /** Companies as rows: group, name, type, place, contact, score. A row opens on click; the tick box and the website don't. */
-export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open, head, touched, reach: canReach }: {
+export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open, head, touched, reach: canReach, brief }: {
+  /** Only the person, without their number and address: the buttons have those. */
+  brief?: boolean;
   /** Adds the message buttons to each row. */
   reach?: boolean;
   /** Who you already contacted, shown next to the name. */
-  touched?: Map<string, { last: string; replied?: string }>;
+  touched?: Map<string, Touch>;
   rows: ScoredAccount[]; icons: boolean; onOpen: (id: string) => void; open?: string | null;
   picked?: Set<string>; onPick?: (id: string) => void; onAll?: () => void;
   /** Sortable headings for group, company and score, when the screen has them. */
@@ -62,7 +64,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
           <th scope="col" aria-sort={aria("name")} className={cn(cell, "py-2 font-medium")}>{head?.name ?? "Company"}</th>
           {why && <th scope="col" className={cn(cell, whyAt, "w-[24%] py-2 font-medium")}>Why</th>}
           {typeCol && <th scope="col" className={cn(cell, typeAt, "w-[15%] py-2 font-medium")}>Type</th>}
-          {placed && <th scope="col" className={cn(cell, at.md, "w-[14%] py-2 font-medium")}>Place</th>}
+          {placed && <th scope="col" className={cn(cell, at.md, "w-[14%] py-2 font-medium")}>Location</th>}
           {reach && <th scope="col" className={cn(cell, at.lg, "w-[24%] py-2 font-medium @4xl:w-[30%]", why && "@7xl:w-[24%]")}>Who to reach</th>}
           {reachable && <th scope="col" className={cn(cell, "hidden w-32 py-2 font-medium @xl:table-cell")}>Write or call</th>}
           <th scope="col" aria-sort={aria("score")} className={cn(cell, "w-24 py-2 pr-4 text-right font-medium")}>{head?.score ?? "Score"}</th>
@@ -85,7 +87,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
                 <div className="flex items-center gap-3">
                   <CompanyIcon name={a.name} domain={a.domain} type={type} on={CAN_APOLLO && icons} className="hidden h-8 w-8 @xl:grid" />
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="line-clamp-2 font-medium text-zinc-100" title={a.name}>{sayName(a.name)}</span>{s.grade && <TierBadge static tier={s.tier} />}{t && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap", t.replied ? "bg-rind/12 text-rind" : "bg-ink-3 text-mute")}>{t.replied ? "Replied" : <><span className="sr-only @2xl:not-sr-only">Contacted </span>{sayDay(t.last)}</>}</span>}</div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="line-clamp-2 font-medium text-zinc-100" title={a.name}>{sayName(a.name)}</span>{s.grade && <TierBadge static tier={s.tier} />}{t && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap", t.replied ? "bg-rind/12 text-rind" : "bg-ink-3 text-mute")}>{t.replied ? (t.call === "answered" ? "Answered" : "Replied") : t.call ? <>{CALL_SAY[t.call]} {sayDay(t.last)}</> : <><span className="sr-only @2xl:not-sr-only">Contacted </span>{sayDay(t.last)}</>}</span>}</div>
                     {a.domain && <div className={cn("truncate text-xs text-mute", reachable && "hidden @xl:block")}><a href={`https://${a.domain}`} target="_blank" rel="noreferrer noopener" className="hover:text-rind hover:underline">{a.domain}</a></div>}
                     {(type || place) && <div className={cn("line-clamp-2 text-xs text-mute", type ? under : "@2xl:hidden")}>{type}{place && <span className="@2xl:hidden">{type ? ", " : ""}{place}</span>}</div>}
                     {contactLine(a) && <div className="truncate text-xs text-zinc-300 @3xl:hidden" title={contactLine(a)}>{contactLine(a)}</div>}
@@ -96,7 +98,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
               {why && <td className={cn(cell, whyAt, "text-[13px] leading-snug text-zinc-400")}>{reason(s)}</td>}
               {typeCol && <td className={cn(cell, typeAt, "truncate text-zinc-300")} title={type}>{type}</td>}
               {placed && <td className={cn(cell, at.md, "truncate text-zinc-300")} title={place}>{place}</td>}
-              {reach && <td className={cn(cell, at.lg)}><ContactCell a={a} /></td>}
+              {reach && <td className={cn(cell, at.lg)}><ContactCell a={a} buttons={reachable} brief={brief} /></td>}
               {reachable && <td className={cn(cell, "hidden @xl:table-cell")}><Reach s={s} /></td>}
               <td className={cn(cell, "pr-4 text-right align-top @xl:align-middle")} title={`${s.score} pts`}>
                 <span className="font-display text-base font-bold tabular-nums">{s.fit}</span>

@@ -281,3 +281,25 @@ describe("network footprint", () => {
 it("keeps initials in capitals", () => {
   expect(["CDW LLC", "ST MARY DENTAL", "KFC OF OHIO", "SMITH MFG CO"].map(niceName)).toEqual(["CDW LLC", "St Mary Dental", "KFC Of Ohio", "Smith Mfg Co"]);
 });
+
+describe("state and city registers", () => {
+  const at = (id: string, city: string, state: string): FindQuery => ({ category: getCategory(id)!, place: { label: city, city, state, lat: 47.6, lon: -122.3, country: "US", big: false }, miles: 10 });
+  const asked: string[] = [], run = (rows: unknown, q: FindQuery) => by("registers").find(q, { fetch: (async (u: string) => { asked.push(decodeURIComponent(u)); return new Response(JSON.stringify(rows)); }) as unknown as typeof fetch });
+  it("brings the phone and the person in charge, once per license", async () => {
+    const r = { contractorlicensenumber: "A1", businessname: "ACME ROOFING LLC", phonenumber: "2065550100", city: "SEATTLE", state: "WA", zip: "98101", primaryprincipalname: "DOE, JANE A." };
+    const out = await run([r, r, { ...r, contractorlicensenumber: "B2", primaryprincipalname: "ACME HOLDINGS LLC" }], at("roofer", "Seattle", "WA"));
+    expect(out).toHaveLength(2);
+    expect(out[0]).toMatchObject({ name: "Acme Roofing LLC", phone: "(206) 555-0100", extra: { fields: { contact: "Jane Doe", contact_title: "Principal" } } });
+    expect(out[1]!.extra).toBeUndefined();
+    expect(asked.at(-1)).toContain("like '%ROOF%'");
+  });
+  it("a quote in a town's name can't change the question", async () => {
+    await run([], at("roofer", "O'Brien' OR 1=1 --", "WA"));
+    expect(asked.at(-1)).toContain("upper(city)='O''BRIEN'' OR 1=1 --'");
+  });
+  it("asks nothing where no register fits", async () => {
+    const n = asked.length;
+    expect(await run([], at("roofer", "Boise", "ID"))).toEqual([]); expect(await run([], at("childcare", "Seattle", "WA"))).toEqual([]);
+    expect(asked).toHaveLength(n);
+  });
+});

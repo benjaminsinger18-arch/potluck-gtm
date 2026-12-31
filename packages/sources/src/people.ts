@@ -19,7 +19,7 @@ const ABROAD: [RegExp, string][] = [
 ];
 export const inEnglish = (t: string) => (t.length > 120 ? t : ABROAD.reduce((s, [re, en]) => s.replace(re, en), t));
 
-export const isName = (t: string) => t.length < 45 && NAME.test(t) && !NOT_NAME.test(t), isTitle = (t: string) => t.length < 90 && !/^\d|\?$|^(?:what|how|why|when|where|who|which|is|are|can|do|does)\b/i.test(t) && TITLE.test(t) && !/[.!?] \S/.test(t.replace(/\b(?:Sr|Jr|Asst)\. /g, ""));
+export const isName = (t: string) => t.length < 45 && NAME.test(t) && !NOT_NAME.test(t) && !/\b(?:C[EFIOT]O|[SEA]?VP)\b/.test(t), isTitle = (t: string) => t.length < 90 && !/^\d|\?$|^(?:what|how|why|when|where|who|which|is|are|can|do|does)\b/i.test(t) && TITLE.test(t) && !/[.!?] \S/.test(t.replace(/\b(?:Sr|Jr|Asst)\. /g, ""));
 
 /** A long line in quotation marks. The name under one is nearly always a happy customer's. */
 export const isQuote = (t = "") => t.length > 40 && /^["“”']|["”“]\W*$/.test(t);

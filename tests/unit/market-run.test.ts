@@ -143,6 +143,11 @@ describe("Groq's free models", () => {
     try { await expect(createProvider({ kind: "groq", apiKey: "k" })!.search!(ask)).rejects.toThrow("Free AI is used up"); } finally { globalThis.fetch = was; }
     expect(w.models).toEqual(["openai/gpt-oss-20b", "openai/gpt-oss-20b"]);
   });
+  it("a background search leaves your own searches their model", async () => {
+    const w = with_([ok()]), was = globalThis.fetch; globalThis.fetch = w.f;
+    try { await createProvider({ kind: "groq", apiKey: "k" })!.search!({ ...ask, spare: true }); } finally { globalThis.fetch = was; }
+    expect(w.models).toEqual(["openai/gpt-oss-120b"]);
+  });
   it("a bad key stops at once", async () => { await expect(run([new Response("{}", { status: 401 }), ok()])).rejects.toThrow("Invalid key"); });
 });
 

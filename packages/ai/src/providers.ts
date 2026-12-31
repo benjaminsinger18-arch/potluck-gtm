@@ -128,13 +128,15 @@ export function openAICompatible(cfg: ProviderConfig): Provider {
   };
 }
 
-/** The Groq model that searches the web. One search can cost 50 times a quick question, so it never touches the 120b allowance, which is kept for those. */
+/** The Groq model that searches the web. One search can cost 50 times a quick question, so a search you start never touches the 120b allowance. */
 const GROQ_SEARCH = ["openai/gpt-oss-20b"];
+/** Background searches get the other one, so your own never wait for them. Quick questions go on with Qwen once it is used up. */
+const GROQ_SPARE = ["openai/gpt-oss-120b"];
 /** Every free model has its own daily allowance, so a used-up one hands over to the next. The search model comes last. */
 /** Qwen gets no JSON mode: there Groq refuses a reply with one slip in it, which readJson can still use. Its limit is 1,000 reply tokens a minute. */
 const GROQ_QUICK = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 /** When it is free again. Shared, so two searches take turns. */
-const groqFree = GROQ_SEARCH.map(() => 0);
+const groqFree = { yours: GROQ_SEARCH.map(() => 0), spare: GROQ_SPARE.map(() => 0) };
 const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((ok, no) => {
   const stop = () => { clearTimeout(t); no(new DOMException("Aborted", "AbortError")); };
   const t = setTimeout(() => { signal?.removeEventListener("abort", stop); ok(); }, ms);
@@ -184,7 +186,7 @@ export function groq(cfg: ProviderConfig): Provider {
       throw slow instanceof ProviderError ? slow : new ProviderError("No answer");
     },
     async search(req) {
-      const free = groqFree;
+      const free = req.spare ? groqFree.spare : groqFree.yours, models = req.spare ? GROQ_SPARE : GROQ_SEARCH;
       for (let tries = 0; ; tries++) {
         const i = free.indexOf(Math.min(...free));
         const pause = Math.max(0, free[i]! - Date.now());
@@ -193,7 +195,7 @@ export function groq(cfg: ProviderConfig): Provider {
         const res = await call(`${url}/chat/completions`, {
           method: "POST", signal: within(90_000, req.signal), headers: { "content-type": "application/json", authorization: `Bearer ${cfg.apiKey ?? ""}` },
           body: JSON.stringify({
-            model: GROQ_SEARCH[i], tools: [{ type: "browser_search" }], tool_choice: "required", reasoning_effort: "low", max_completion_tokens: 2500,
+            model: models[i], tools: [{ type: "browser_search" }], tool_choice: "required", reasoning_effort: "low", max_completion_tokens: 2500,
             messages: [...(req.system ? [{ role: "system", content: req.system }] : []), ...req.messages],
           }),
         }, base.label, false);

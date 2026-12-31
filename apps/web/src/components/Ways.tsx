@@ -7,6 +7,7 @@ import { openReach } from "@/lib/motion-out";
 import { buyerOf, emailWays, linkedinWay, othersAt, phoneWay, phoneWays } from "@/lib/reach";
 import { useWs } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { Face } from "./Face";
 import { LinkedInLink } from "./LinkedInLink";
 
 /** Starts a lookup, and says what it sends the first time. */
@@ -26,10 +27,10 @@ export function Ways({ a, letter }: { a: Account; letter?: Draft }) {
   const others = othersAt(a);
   return (
     <div aria-label="Who to reach" role="group" aria-busy={find.busy}>
-      {who && <div className="font-semibold">{who}{t("contact_title") && <span className="block text-sm font-normal text-mute">{t("contact_title")}</span>}</div>}
-      <ul className={cn("flex text-sm", who && "mt-1.5", letter ? "flex-wrap gap-x-8 gap-y-2" : "flex-col items-start gap-1.5")}>
+      {who && <div className="flex items-center gap-3 font-semibold"><Face a={a} className="size-12 text-sm" /><span className="min-w-0">{who}{t("contact_title") && <span className="block text-sm font-normal text-mute">{t("contact_title")}</span>}</span></div>}
+      <ul className={cn("flex text-sm", who && "mt-3", letter ? "flex-wrap gap-x-8 gap-y-2" : "flex-col items-start gap-1.5")}>
         {rows.map(({ Icon, w }) => (
-          <li key={w.href} className="flex min-w-0 flex-wrap items-center">{Icon === LinkedInIcon ? <LinkedInLink a={a} className="tap inline-flex min-w-0 items-center gap-1.5 break-all font-semibold text-rind hover:underline"><Icon size={14} className="shrink-0" aria-hidden /> {w.text}</LinkedInLink>
+          <li key={w.href} className="flex min-w-0 flex-wrap items-center">{Icon === LinkedInIcon ? <LinkedInLink a={a} className="tap inline-flex min-w-0 items-center gap-1.5 break-all font-semibold text-linkedin hover:underline"><Icon size={14} className="shrink-0" aria-hidden /> {w.text}</LinkedInLink>
             : /^(?:tel|mailto):/.test(w.href) ? <a href={w.href} onClick={(e) => { e.preventDefault(); openReach(a.id, Icon === Phone ? "call" : "email", w); }} className={cn("tap inline-flex min-w-0 items-center gap-1.5 break-all hover:underline", w.known || Icon === LinkedInIcon ? "font-semibold text-rind" : "text-mute")}><Icon size={14} className="shrink-0" aria-hidden /> {w.text}</a>
             : <a href={w.href} data-reach target="_blank" rel="noreferrer noopener" className={cn("tap inline-flex min-w-0 items-center gap-1.5 break-all hover:underline", w.known || Icon === LinkedInIcon ? "font-semibold text-rind" : "text-mute")}><Icon size={14} className="shrink-0" aria-hidden /> {w.text}</a>}{w.whose && <span className="ml-1.5 text-mute">{w.whose === who ? "Direct" : w.whose}</span>}</li>
         ))}

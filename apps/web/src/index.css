@@ -40,6 +40,7 @@
   --color-zinc-700: var(--z700);
   --color-zinc-800: var(--z800);
   --color-on-rind: var(--on-rind);
+  --color-linkedin: var(--linkedin);
 }
 
 /* Light is the default; dark is a setting. The colors come from Kittelsen's "Soria Moria": dusk hills, mist, and gold far off. Gold is for groups and the bands; dusk blue is for actions. */
@@ -55,12 +56,14 @@
   --flesh: #b8323b; --flesh-2: #97262f;      /* errors and destructive only */
   --rind: #304a80; --rind-2: #4d6aa6; --on-rind: #ffffff; /* dusk blue: actions */
   --lime: #ffdc7a;                            /* gold highlighter */
+  --linkedin: #0a66c2;
   --peach: #865800; --grape: #66508a; --sky: #2a6593; /* gold text, heather, far hills */
   --z100: #1b2233; --z200: #28314a; --z300: #3a4560; --z400: #4d5872; --z500: #737e97; --z600: #a0a9bd; --z700: #cdd3e0; --z800: #e4e8f0;
 }
 @media (min-width: 64rem) { :root { --mw: calc(100vw - 15rem); } }
 .dark {
   color-scheme: dark;
+  --linkedin: #70b5f9;
   --ink: #151a27; --ink-2: #1d2434; --ink-3: #273045; --line: #353f57;
   --fg: #f1f3f8; --mute: #a5afc5;
   --flesh: #ff8080; --flesh-2: #ffa3a3;

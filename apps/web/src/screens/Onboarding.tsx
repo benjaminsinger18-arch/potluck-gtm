@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, FileText } from "lucide-react";
 import { PACKS, fieldOf, getPack } from "@potluck/core";
 import { PRESETS } from "@potluck/ai";
+import { Logo } from "@/components/Logo";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { cn, today } from "@/lib/utils";
@@ -155,7 +156,8 @@ export function Onboarding() {
       <div role="radiogroup" aria-label="AI" onKeyDown={onRadioKeys} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {PRESETS.map((p, i) => (
           <Pick key={p.kind} on={ws.ai.kind === p.kind} tabIndex={radioTabIndex(ws.ai.kind === p.kind, i, PRESETS.some((x) => x.kind === ws.ai.kind))} onClick={() => update((w) => ({ ...w, ai: { kind: p.kind, model: p.defaultModel } }))}>
-            <span className="min-w-0">
+            <Logo id={p.kind} size={22} />
+            <span className="min-w-0 flex-1">
               <span className="block font-display font-bold">{p.label}</span>
               <span className={cn("text-xs", p.local || p.free ? "text-rind" : "text-mute")}>{p.local ? "Private" : p.free ? "Free key" : "Your key"}</span>
             </span>

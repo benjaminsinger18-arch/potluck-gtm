@@ -8,6 +8,7 @@ import { applyTheme, isDark } from "@/lib/theme";
 import { brandFrom, mainColor, readLogo } from "@/lib/brand";
 import { DOC_TYPES, readDoc } from "@/lib/sheet";
 import { exportVault, importVault, passwordOk, rootDomain, writingHabits, type Brand, type SenderProfile, type Vault } from "@potluck/core";
+import { Logo, hasLogo } from "@/components/Logo";
 import { createProvider, PRESETS, presetFor, ProviderError } from "@potluck/ai";
 import { DISCOVERERS, SOURCES } from "@potluck/sources";
 import { useWs, allowedHosts } from "@/lib/store";
@@ -215,9 +216,9 @@ function AiSection() {
             const on = ws.ai.kind === x.kind;
             return (
               <button key={x.kind} role="radio" aria-checked={on} tabIndex={radioTabIndex(on, i, PRESETS.some((y) => y.kind === ws.ai.kind))} onClick={() => pick(x.kind, x.label, x.defaultModel)}
-                className={cn("flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition",
+                className={cn("flex min-w-0 items-center justify-between gap-1.5 rounded-xl border px-2 py-2 sm:gap-2 sm:px-3 text-left text-sm font-semibold transition",
                   on ? "border-rind bg-rind/10 text-zinc-100 ring-1 ring-rind" : "border-line text-zinc-300 hover:border-zinc-500")}>
-                <span className="min-w-0 break-words">{x.label}</span>{x.local && <span className="shrink-0 text-[11px] text-rind">Local</span>}{x.free && <span aria-hidden className="shrink-0 text-[11px] text-rind">Free</span>}
+                <span className="flex min-w-0 items-center gap-1.5 break-words sm:gap-2"><Logo id={x.kind} />{x.label}</span>{x.local && <span className="shrink-0 text-[11px] text-rind">Local</span>}{x.free && <span aria-hidden className="shrink-0 text-[11px] text-rind">Free</span>}
               </button>
             );
           })}
@@ -283,7 +284,7 @@ function SourcesSection() {
         return (
           <div key={s.id} className="flex items-start gap-3 border-b border-line py-3.5 last:border-b-0">
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{s.label}
+              <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{hasLogo(s.id) && <Logo id={s.id} size={16} />}{s.label}
                 {!canRun(s, false) && <Chip className="border-peach/30 text-peach">Needs helper</Chip>}
               </div>
               <p className="mt-0.5 text-sm text-mute">{s.blurb}</p>
@@ -293,7 +294,7 @@ function SourcesSection() {
         );
       })}
       {CAN_APOLLO && <div className="flex items-center gap-3 border-b border-line py-3.5">
-        <div className="flex-1"><p className="text-sm font-semibold">Company icons</p><p className="mt-0.5 text-sm text-mute">From their website, or Wikidata.</p></div>
+        <div className="flex-1"><p className="text-sm font-semibold">Company icons</p><p className="mt-0.5 text-sm text-mute">Logos, and photos from their team page.</p></div>
         <Switch on={!!ws.icons} label="Company icons" onChange={(on) => { update((w) => ({ ...w, icons: on })); note(`Company icons turned ${on ? "on" : "off"}`, "decision"); }} />
       </div>}
       <h3 className="pt-5 pb-1 font-display text-sm font-bold">Find and Market</h3>

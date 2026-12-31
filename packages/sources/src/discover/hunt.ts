@@ -36,16 +36,16 @@ export function spotsFor(where: string, n = 5, from = Math.floor(Math.random() *
 
 const say = (e: unknown) => { const m = (e as Error)?.message ?? ""; return m && m.length < 90 ? m : "No answer"; };
 
-/** Reads each company's website: the wrong ones go, the rest get facts and, with an AI, a contact. One AI call covers ten companies. */
-export async function checkCompanies(found: Account[], o: Pick<HuntInput, "seller" | "sites" | "ai">): Promise<{ kept: Account[]; dropped: number }> {
+/** Reads each company's website: the wrong ones go, the rest get facts and, with an AI, a contact. One AI call covers ten companies. `real`: from actual search results, so a site that gives no page is turning robots away, not made up. */
+export async function checkCompanies(found: Account[], o: Pick<HuntInput, "seller" | "sites" | "ai">, real = false): Promise<{ kept: Account[]; dropped: number }> {
   if (!o.sites || !found.length) return { kept: found.map(proof), dropped: 0 };
   const sites = o.sites, read: { account: Account; site: CompanySite & { place: string } }[] = [], unread: Account[] = [], queue = [...found];
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let a = queue.shift(); a; a = queue.shift()) {
       if (sites.signal?.aborted) return;
       const s = await readCompany(a.domain!, sites);
-      // No page: made up, gone, or closed to automated readers. Kept only when a real headline named it.
-      if (s === "silent" || s === "closed") { if (a.fields.trigger || s === "closed") unread.push(a); }
+      // No page: made up, gone, or closed to automated readers. Kept only when a real headline or search result named it.
+      if (s === "silent" || s === "closed") { if (real || a.fields.trigger || s === "closed") unread.push(a); }
       else if (!parked(s) && sameCompany(a.name, a.domain!, s)) read.push({ account: fromSite(a, s), site: s });
     }
   }));
@@ -73,20 +73,23 @@ export async function hunt(o: HuntInput, onUpdate: (r: HuntOut) => void): Promis
   const tried = new Set<string>();
 
   /** Checks new companies and adds what holds up. */
-  const take = async (id: HuntId, l: Account[]) => {
+  const take = async (id: HuntId, l: Account[], real = false) => {
     const fresh = l.filter((a) => a.domain && !tried.has(a.domain) && !o.known(a));
     fresh.forEach((a) => tried.add(a.domain!));
-    const r = await checkCompanies(fresh, o);
+    const r = await checkCompanies(fresh, o, real);
     if (signal?.aborted) return;
     out.web = [...out.web, ...r.kept]; out.dropped += r.dropped;
     set(id, { count: out.steps.find((s) => s.id === id)!.count + r.kept.length });
   };
 
+  let cities: string[] = [];
   /** The words to search with, for kinds that came without any. One call for all of them, shared by web and news. */
   const plan = (async () => {
     const bare = out.types.filter((t) => !t.words.length);
     if (!o.ai || !bare.length) return;
-    const got = await o.ai.quick(wordsPrompt(bare.map((t) => t.label), o.seller)).then((r) => readWords(readJson(r.text), bare.length), () => []);
+    const p = placeOf(o.where), answer = await o.ai.quick(wordsPrompt(bare.map((t) => t.label), o.seller, p.us && !p.state ? "" : p.name)).then((r) => readJson(r.text), () => null);
+    const got = readWords(answer, bare.length), said = (answer as { cities?: unknown } | null)?.cities;
+    if (Array.isArray(said) && !(p.us && !p.state)) cities = said.filter((x): x is string => typeof x === "string" && /^[\p{L} .'-]{2,40}$/u.test(x)).slice(0, 3).map((x) => `${x.trim()} ${p.name}`);
     out.types = out.types.map((t) => (t.words.length ? t : { ...t, words: got[bare.indexOf(t)] ?? [] }));
     tell();
   })();
@@ -97,7 +100,7 @@ export async function hunt(o: HuntInput, onUpdate: (r: HuntOut) => void): Promis
     if (!o.sites) { set("web", { state: "off", note: "can't check websites" }); return; }
     const p = placeOf(o.where), where = p.us && !p.state ? `the United States, mostly ${(o.spots ?? spotsFor(o.where)).join(", ")}` : p.name;
     let failed: unknown, got = 0;
-    if (!ai.find) set("web", { label: "AI" });
+    if (!ai.find && !ai.search) set("web", { label: "AI" });
     const add = async (how: string, t: CustomerType, answer: Promise<{ text: string }>) => {
       try {
         const l = readFound(readJson((await answer).text), [t.label]);
@@ -121,14 +124,20 @@ export async function hunt(o: HuntInput, onUpdate: (r: HuntOut) => void): Promis
       if (!o.ai) { set("web", { state: "off", note: "needs an AI" }); return; }
       if (!o.ai.search) return ask(o.ai);
       await plan;
-      for (const t of out.types) {
-        const results = readResults((await o.ai.search(searchPrompt({ words: wordsOf(t).slice(0, 2), spots: o.spots ?? spotsFor(o.where) }))).pages ?? "").slice(0, 60);
+      const had = out.web.length;
+      try { for (const t of out.types) {
+        const results = readResults((await o.ai.search(searchPrompt({ words: wordsOf(t).slice(0, 2), spots: o.spots ?? [...spotsFor(o.where).slice(0, cities.length ? 2 : 5), ...cities] }))).pages ?? "").slice(0, 60);
         if (!results.length) continue;
         const pick = async () => pickResults(readJson((await o.ai!.quick(resultsPrompt({ type: t.label, where: placeOf(o.where).name, results }))).text), results, t.label);
         let l = await pick();
         if (!l.length && results.length > 9) l = await pick(); // now and then a model answers with an empty list
-        await take("web", l);
+        await take("web", l, true);
+      } } catch (e) {
+        // The free searches ran out or failed. What the AI knows still helps, when websites can be checked.
+        if (signal?.aborted || !o.sites) throw e;
+        await ask(o.ai).catch(() => { throw e; });
       }
+      if (out.web.length === had && o.sites && !signal?.aborted) await ask(o.ai);
     },
     news: async () => {
       if (!o.ai) { set("news", { state: "off", note: "needs an AI" }); return; }

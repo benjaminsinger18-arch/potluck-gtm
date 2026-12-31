@@ -122,6 +122,35 @@ describe("the whole search", () => {
     const busy = await hunt(input({ ai: { quick, find: async () => { throw new Error("Gemini is down (503)"); } } as unknown as HuntInput["ai"], use: ["web"], sites: real }), () => undefined);
     expect([busy.steps[0]!.label, busy.web.length, known]).toEqual(["Web search", 1, 2]);
   }, 20_000);
+  it("a used-up web search hands over to what the AI knows", async () => {
+    const quick = async (p: { system?: string }) => ({ text: p.system?.includes("You know companies") ? says : "{}" });
+    for (const search of [async () => { throw new Error("Free AI is used up"); }, async () => ({ text: "", pages: "" })]) {
+      const out = await hunt(input({ ai: { quick, search } as unknown as HuntInput["ai"], use: ["web"], sites: real }), () => undefined);
+      expect([out.steps[0]!.state, out.web.map((a) => a.domain)]).toEqual(["ok", ["realfirm.com"]]);
+    }
+  }, 20_000);
+  it("the need check fits any product, and asks nothing when none is given", async () => {
+    const asked: string[] = [], quick = async (p: { system?: string; messages: { content: string }[] }) => { if (p.system?.includes("You check")) asked.push(p.messages[0]!.content); return { text: p.system?.includes("You know companies") ? says : "{}" }; };
+    for (const product of ["nurse scheduling software", ""]) await hunt(input({ seller: { product, value: "" }, ai: { quick } as unknown as HuntInput["ai"], use: ["web"], sites: real }), () => undefined);
+    expect(asked[0]).not.toMatch(/equipment|rents gear/); expect(asked[1]).toContain('always "medium"');
+  }, 20_000);
+  it("a state is searched city by city", async () => {
+    const asked: string[] = [];
+    const ai = { quick: async () => ({ text: '{"types":[{"n":1,"words":["school district"]}],"cities":["Houston","Dallas","<script>"]}' }), search: async (p: { messages: { content: string }[] }) => { asked.push(p.messages[0]!.content); return { text: "", pages: "" }; } };
+    await hunt(input({ ai: ai as unknown as HuntInput["ai"], use: ["web"], sites: null, spots: undefined, where: "Texas", types: [{ label: "School districts", words: [] }] }), () => undefined);
+    expect(asked[0]).toContain("school district Houston Texas"); expect(asked[0]).toContain("Dallas Texas"); expect(asked[0]).not.toContain("script");
+  });
+  it("a clipped or shouted title comes back whole", () => {
+    const account = { id: "a", name: "Oak District", domain: "oak.example", fields: {}, updatedAt: "" }, site = { title: "Oak District", text: "Oak District", people: "Jason Wheeler Superintendent of Safety. Ann Roe CHIEF EXECUTIVE OFFICER" };
+    const got = (contact: string, title: string) => applyChecks([{ account, site }], { companies: [{ n: 1, name: "Oak District", fits: true, contact, title }] })[0]!.fields.contact_title;
+    expect(got("Jason Wheeler", "perintendent of Safety")).toBe("Superintendent of Safety");
+    expect(got("Ann Roe", "CHIEF EXECUTIVE OFFICER")).toBe("Chief Executive Officer");
+  });
+  it("a name in brackets beats one glued together from the address", () => {
+    const site = "galvestonrestaurantgroup.com", r = [{ title: "Home", site }];
+    expect(pickResults({ companies: [{ n: 1, name: "GRG (Galveston Restaurant Group)" }] }, r, "x")[0]!.name).toBe("Galveston Restaurant Group");
+    expect(pickResults({ companies: [{ n: 1, name: "Galveston Restaurant Group (GRG)" }] }, r, "x")[0]!.name).toBe("Galveston Restaurant Group");
+  });
   it("nothing can be checked without a website reader, so nothing is listed", async () => {
     const out = await hunt(input({ ai: { quick: async () => ({ text: says }) } as unknown as HuntInput["ai"], use: ["web"] }), () => undefined);
     expect([out.web.length, out.steps[0]!.note]).toEqual([0, "can't check websites"]);

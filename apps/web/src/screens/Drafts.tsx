@@ -1,12 +1,13 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Copy, Download, Eye, Mail, Pencil, PenLine, Reply, RotateCcw, Send, Trash2 } from "lucide-react";
-import { CALL, CHANNELS, LINKEDIN, channelOf, contextFrom, draftFor, emailsFor, factsOf, followUpsOf, footer, markFigures, nextBatch, outbox, sayName, sequenceFor, templateFrom, toCsv, toEml, toPlain, type Draft, type OutreachChannel, type ScoredAccount, type SenderProfile, voiceText, wordsToAvoid, type Brand } from "@potluck/core";
+import { CALL, CALL_SAY, CHANNELS, LINKEDIN, channelOf, contextFrom, draftFor, emailsFor, factsOf, followUpsOf, footer, logCall, markFigures, undoCall, nextBatch, outbox, sayName, sequenceFor, templateFrom, toCsv, toEml, toPlain, type Draft, type OutreachChannel, type ScoredAccount, type SenderProfile, voiceText, wordsToAvoid, type Brand } from "@potluck/core";
 import { personalPrompt, templatePrompt, withVoice } from "@potluck/ai";
 import { useWs } from "@/lib/store";
 import { runPrompt, previewPrompt, splitSubject } from "@/lib/ai";
 import { download, sayDay, today, cn, plural } from "@/lib/utils";
 import { go } from "@/lib/router";
+import { CallLog } from "@/components/CallLog";
 import { Ways } from "@/components/Ways";
 import { CHANNEL_ICON, CHANNEL_SAY, clearOpen, keyOf, takeOpen, templatesFor } from "@/lib/draft";
 import { AskAi, copyText } from "@/components/AskAi";
@@ -77,6 +78,7 @@ function DraftLetter({ d, onSent }: { d: Draft; onSent: () => void }) {
 
   const s = scored.find((x) => x.account.id === d.accountId), channel = channelOf(d), email = channel === "email", a = s?.account, f = a?.fields ?? {};
   const set = (patch: Partial<Draft>) => update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) ? { ...x, ...patch } : x)) }));
+  const swap = (f: (x: Draft) => Draft) => update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) ? f(x) : x)) }));
   const { pack, ctx, given } = personal(d, s, ask, ws.profile, ws.brand);
 
   const checks = countMarks(d);
@@ -104,12 +106,15 @@ function DraftLetter({ d, onSent }: { d: Draft; onSent: () => void }) {
             {armDelete ? "Delete?" : <Trash2 size={16} />}
           </button>}
           <ShimmerButton size="sm" className="ml-1.5" onClick={() => copyText(email ? `Subject: ${d.subject}\n\n${d.body}` : d.body)}><Copy size={14} /> Copy</ShimmerButton>
-          {!d.sent && <ShimmerButton size="sm" variant="ghost" className="ml-1.5" title={channel === "call" ? "Potluck keeps the date" : "Potluck keeps the date and tells you when a follow-up is due"}
-            onClick={() => { set({ sent: today() }); note(`${channel === "call" ? "Called" : "Wrote to"} ${d.accountName}`, "decision"); onSent(); }}><Send size={14} /> {channel === "call" ? "Mark called" : "Mark sent"}</ShimmerButton>}
+          {!d.sent && channel !== "call" && <ShimmerButton size="sm" variant="ghost" className="ml-1.5" title="Potluck keeps the date and tells you when a follow-up is due"
+            onClick={() => { set({ sent: today() }); note(`Wrote to ${d.accountName}`, "decision"); onSent(); }}><Send size={14} /> Mark sent</ShimmerButton>}
         </div>
       </header>
       {a && <div className="border-b border-line px-5 py-3 md:px-10"><Ways a={a} letter={email ? d : undefined} /></div>}
 
+      {channel === "call" && !d.replied && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-5 py-4 md:px-10"><span className="text-sm font-semibold">How did it go?</span><div className="min-w-0 flex-1 basis-64"><CallLog name={d.accountName} onPick={(got) => { swap((x) => logCall(x, got, today())); note(`Called ${d.accountName}: ${CALL_SAY[got].toLowerCase()}`, "decision"); onSent(); }} /></div></div>
+      )}
       <div className="px-5 py-6 md:px-10 md:py-8">
         {email && <textarea rows={1} readOnly={!!d.sent} value={d.subject} onChange={(e) => set({ subject: e.target.value.replace(/\n/g, " ") })} aria-label="Subject"
           className="field-sizing-content mb-5 w-full resize-none bg-transparent font-display text-xl leading-tight font-bold tracking-tight text-zinc-100 outline-none placeholder:text-zinc-500 md:text-2xl" placeholder="Subject" />}
@@ -124,7 +129,12 @@ function DraftLetter({ d, onSent }: { d: Draft; onSent: () => void }) {
             </div>}
       </div>
 
-      {d.sent ? (
+      {d.sent && d.calls?.length ? (
+        <footer className="flex flex-wrap items-end justify-between gap-3 border-t border-line px-5 py-4 text-sm md:px-10">
+          <ul aria-label="Calls" className="min-w-40 divide-y divide-line">{d.calls.map((c, i) => <li key={i} className="flex justify-between gap-6 py-1.5"><span className={cn("font-semibold", c.got === "answered" && "text-rind")}>{CALL_SAY[c.got]}</span><span className="text-mute">{sayDay(c.on)}</span></li>)}</ul>
+          <button type="button" className="tap text-xs font-semibold text-mute hover:text-fg" onClick={() => swap(undoCall)}>Undo last call</button>
+        </footer>
+      ) : d.sent ? (
         <footer className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-5 py-4 text-sm md:px-10">
           <span className="inline-flex items-center gap-1.5 font-semibold text-rind"><Check size={15} /> {channel === "call" ? "Called" : "Sent"} {sayDay(d.sent)}{d.replied && `, replied ${sayDay(d.replied)}`}</span>
           {!d.replied && <ShimmerButton size="sm" onClick={() => { set({ replied: today() }); note(`${d.accountName} replied`, "decision"); toast("Nice. No more follow-ups for them."); }}><Reply size={14} /> They replied</ShimmerButton>}
@@ -179,10 +189,10 @@ export function Drafts() {
   const mine = ws.drafts.filter((d) => channelOf(d) === channel), email = channel === "email", hasAi = ws.ai.kind !== "none" && ws.ai.kind !== "copy";
   const [each, setEach] = useState(true);
   // After a delete, stay where you were in the list instead of jumping to the top.
-  const spot = useRef(0), box = outbox(mine, today()), when = new Map(box.todo.map((t) => [keyOf(t.draft), t]));
+  const spot = useRef(0), all = outbox(ws.drafts, today()), of = (id: string) => ({ todo: all.todo.filter((t) => channelOf(t.draft) === id), sent: all.sent.filter((d) => channelOf(d) === id) }), box = of(channel), when = new Map(box.todo.map((t) => [keyOf(t.draft), t]));
   const list = tab === "sent" ? box.sent : box.todo.map((t) => t.draft), found = list.findIndex((d) => keyOf(d) === sel), now = box.todo.filter((t) => t.state !== "later").length;
-  // What the Dashboard calls "To send", split by kind.
-  const ready = new Map(CHANNELS.map((c) => [c.id, outbox(ws.drafts.filter((d) => channelOf(d) === c.id), today()).todo.filter((t) => t.state !== "later").length]));
+  // What the Dashboard calls "To send", split by kind. Counted together: a reply by email also ends the calls.
+  const ready = new Map(CHANNELS.map((c) => [c.id, of(c.id).todo.filter((t) => t.state !== "later").length]));
   const current = list[found >= 0 ? found : Math.min(sel ? spot.current : 0, Math.max(0, list.length - 1))];
   if (found >= 0) spot.current = found;
   // Emails written before you added your name or address get them now.
@@ -236,7 +246,7 @@ export function Drafts() {
     setWriting(null);
     toast(bad || stop.current ? `AI wrote ${done}. The rest use your template.${bad ? ` ${bad}` : ""}` : `${plural(done, "draft")}. ${kept ? `${kept} kept your edit.` : "Nothing sent."}`, bad || stop.current ? "info" : "ok");
   };
-  const exportCsv = () => download(`potluck-drafts-${today()}.csv`, "\uFEFF" + toCsv([["account", "step", "template", "subject", "body", "flags", "channel", "sent", "replied"], ...ws.drafts.map((d) => [d.accountName, d.step, d.templateId, d.subject, d.body, d.flags.join(" "), channelOf(d), d.sent ?? "", d.replied ?? ""])]), "text/csv");
+  const exportCsv = () => download(`potluck-drafts-${today()}.csv`, "\uFEFF" + toCsv([["account", "step", "template", "subject", "body", "flags", "channel", "sent", "replied", "calls"], ...ws.drafts.map((d) => [d.accountName, d.step, d.templateId, d.subject, d.body, d.flags.join(" "), channelOf(d), d.sent ?? "", d.replied ?? "", (d.calls ?? []).map((c) => `${c.on} ${CALL_SAY[c.got]}`).join("; ")])]), "text/csv");
 
   /** One template of your own, used for everyone until you remove it. */
   const useTemplate = (answer: string) => {
@@ -325,8 +335,8 @@ export function Drafts() {
           <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
             <div className="panel min-w-0 rounded-2xl p-1.5">
               <div className="flex items-center justify-between px-3 pt-1.5 pb-2 text-xs text-mute">
-                <span>{tab !== "sent" && now < list.length ? `${now} to ${channel === "call" ? "call" : "send"}, ${list.length - now} later` : plural(list.length, tab === "sent" ? "message" : "draft")}</span>
-                <span>{tab === "sent" ? `${list.filter((d) => d.replied).length} replied` : toCheck ? <span className="mark">{toCheck} to check</span> : "All ready"}</span>
+                <span>{tab !== "sent" && now < list.length ? `${now} to ${channel === "call" ? "call" : "send"}, ${list.length - now} later` : plural(list.length, tab !== "sent" ? "draft" : channel === "call" ? "call" : "message")}</span>
+                <span>{tab === "sent" ? `${list.filter((d) => d.replied).length} ${channel === "call" ? "answered" : "replied"}` : toCheck ? <span className="mark">{toCheck} to check</span> : "All ready"}</span>
               </div>
               <ul className="max-h-[40vh] overflow-y-auto lg:max-h-[68vh]" aria-label="Drafts">
                 {list.slice(0, showing).map((d) => {
@@ -339,7 +349,7 @@ export function Drafts() {
                         {on && <motion.span layoutId="draft-sel" className="absolute inset-0 rounded-xl bg-rind/10 shadow-[inset_3px_0_0_var(--rind)]" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
                         <span className="relative flex items-center justify-between gap-2">
                           <span className="truncate font-semibold" title={d.accountName}>{sayName(d.accountName)}</span>
-                          {d.sent ? <span className={cn("shrink-0 text-xs font-semibold", d.replied ? "text-rind" : "text-mute")}>{d.replied ? "Replied" : sayDay(d.sent)}</span>
+                          {d.sent && (tab === "sent" || t?.state !== "due") ? <span className={cn("shrink-0 text-xs font-semibold", d.replied ? "text-rind" : "text-mute")}>{d.calls?.length ? `${CALL_SAY[d.calls.at(-1)!.got]} ${sayDay(d.sent)}` : d.replied ? "Replied" : sayDay(d.sent)}</span>
                             : t?.state === "due" ? <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] font-semibold", "bg-rind/12 text-rind")}>Due</span>
                             : t?.on ? <span className="shrink-0 text-xs font-semibold text-mute">{sayDay(t.on)}</span>
                             : n ? <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] font-semibold tabular-nums", "bg-ink-3 text-zinc-300")}>{n}</span>
@@ -353,7 +363,7 @@ export function Drafts() {
               </ul>
               {list.length > showing && <button type="button" onClick={() => setShowing(showing + LIST_MAX)} className="w-full px-3 py-2 text-left text-xs font-semibold text-rind hover:underline">Show {Math.min(LIST_MAX, list.length - showing)} more</button>}
             </div>
-            <AnimatePresence mode="wait">{current && <DraftLetter key={keyOf(current)} d={current} onSent={() => { const k = keyOf(current), next = Math.max(0, now - (when.get(k)?.state === "later" ? 0 : 1)); toast(`${channel === "call" ? "Called" : "Marked sent"}. ${next ? `${next} to go` : "That's everyone for now"}.`, "ok", () => { update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === k ? { ...x, sent: undefined } : x)) })); setSel(k); }); }} />}</AnimatePresence>
+            <AnimatePresence mode="wait">{current && <DraftLetter key={keyOf(current)} d={current} onSent={() => { const k = keyOf(current), next = Math.max(0, now - (when.get(k)?.state === "later" ? 0 : 1)); toast(`${channel === "call" ? "Call saved" : "Marked sent"}. ${next ? `${next} to go` : "That's everyone for now"}.`, "ok", () => { update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === k ? (x.calls?.length ? undoCall(x) : { ...x, sent: undefined }) : x)) })); setSel(k); }); }} />}</AnimatePresence>
           </div>
         )
       ) : (

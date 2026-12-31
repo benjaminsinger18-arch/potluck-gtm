@@ -17,17 +17,19 @@ words: 3 short phrases people type to find such a company, like "fiber internet 
   };
 }
 
-/** Turns kinds of company into search words. */
-export function wordsPrompt(labels: string[], seller: Seller): PromptPack {
+/** Turns kinds of company into search words. With a place, also names the cities to search there. */
+export function wordsPrompt(labels: string[], seller: Seller, place = ""): PromptPack {
   return {
     system: `You turn kinds of company into search words. ${JSON_ONLY}`,
-    messages: [{ role: "user", content: `For each kind of customer, give 3 short phrases people type to find such companies, best first. The first is the kind itself in full words, as a firm that designs, installs, resells or runs such systems: "AV / broadcast" gives "audio visual systems integrator". The phrases name the company, never my product. Aim at the businesses of that kind that would need my product for their projects or network, not shops for consumers, rental or event firms, or studios that make content. Example: selling dental chairs to "Dental" gives "dental group practice", "multi-location dental clinic", "dental office builder".
+    messages: [{ role: "user", content: `For each kind of customer, give 3 short phrases people type to find such companies, best first. The first is the kind itself in full words: "AV / broadcast" gives "audio visual systems integrator", "Regional hospitals" gives "regional hospital". The other two are what such companies call themselves, or a closer kind that would need my product. The phrases name the company, never my product, and never a firm that only serves that kind. Example: selling dental chairs to "Dental" gives "dental group practice", "multi-location dental clinic", "family dental office".
 
 I sell: ${selling(seller)}
 
 ${labels.map((l, i) => `${i + 1}. ${l}`).join("\n")}
 
-{"types":[{"n":1,"words":["","",""]}]}` }],
+${place ? `Also give the 3 biggest cities in ${place}, or none when it is a city itself.
+
+` : ""}{"types":[{"n":1,"words":["","",""]}]${place ? ',"cities":["","",""]' : ""}}` }],
   };
 }
 
@@ -35,7 +37,7 @@ ${labels.map((l, i) => `${i + 1}. ${l}`).join("\n")}
 export function searchPrompt(o: { words: string[]; spots: string[] }): PromptPack {
   return {
     system: "You run web searches. Run every search you are given, one after another. Never open a page. When all are done, reply with the one word: done.",
-    messages: [{ role: "user", content: `Run these ${o.spots.length} searches, 10 results each:\n${o.spots.map((s, i) => `${i + 1}. ${o.words[i % o.words.length]} company ${s}`).join("\n")}` }],
+    messages: [{ role: "user", content: `Run these ${o.spots.length} searches, 10 results each:\n${o.spots.map((s, i) => `${i + 1}. ${o.words[i % o.words.length]} ${s}`).join("\n")}` }],
   };
 }
 
@@ -48,7 +50,7 @@ export function resultsPrompt(o: { type: string; where: string; results: { title
 Search results (title | website):
 ${o.results.map((r, i) => `${i + 1}. ${r.title.slice(0, 90)} | ${r.site}`).join("\n")}
 
-Return each result that is itself such a company's own website. Leave out news, directories, job boards, schools, government, trade groups, software tools, and global giants.
+Return each result that is itself such a company's own website. Leave out news, directories, job boards, museums, software tools and global giants, and leave out schools, government and trade groups unless that is the kind I asked for.
 {"companies":[{"n":1,"name":"the company's name"}]}` }],
   };
 }
@@ -59,7 +61,7 @@ export function knowPrompt(o: { seller: Seller; type: string; where: string; eac
     system: `You know companies and their websites. ${JSON_ONLY}`,
     messages: [{ role: "user", content: `Name ${o.each} companies in ${o.where} of this kind: ${o.type}
 
-Mid-sized, independent ones first: about 20 to 2,000 people. Leave out global giants, companies that closed or were bought, directories and trade groups. Only companies whose website address you are sure of.
+Independent ones first, of a size that would buy what I sell. Leave out global giants, companies that closed or were bought, directories and trade groups. Only companies whose website address you are sure of.
 I sell: ${selling(o.seller)}
 
 {"companies":[{"name":"","website":"their own site, like acme.com","type":"${o.type}","city":"","state":""}]}` }],
@@ -73,7 +75,7 @@ export function findPrompt(o: { seller: Seller; types: string[]; where: string; 
     messages: [{ role: "user", content: `Search the web for companies in ${o.where}. ${o.each} of each kind:
 ${o.types.map((t) => `- ${t}`).join("\n")}
 
-Look in rankings, award lists, member lists and recent news. Mid-sized, independent ones first: about 20 to 2,000 people. Best of all are ones that recently opened a site, won a big project, raised money or started an upgrade. Leave out global giants, companies that closed or were bought, directories and trade groups.
+Look in rankings, award lists, member lists and recent news. Independent ones first, of a size that would buy what I sell. Best of all are ones that recently opened a site, won a big project, raised money or started an upgrade. Leave out global giants, companies that closed or were bought, directories and trade groups.
 I sell: ${selling(o.seller)}
 
 {"companies":[{"name":"","website":"their own site, like acme.com","type":"the kind, as written above","city":"","state":""}]}
@@ -90,7 +92,7 @@ export function storiesPrompt(o: { type: string; titles: string[] }): PromptPack
 Headlines:
 ${o.titles.map((t, i) => `${i + 1}. ${t.slice(0, 150)}`).join("\n")}
 
-Return each company of that kind that a headline names and that is building, expanding, opening, winning, raising or upgrading something. Not the newspaper, not a government office, not a national giant like AT&T or Verizon. Use only companies whose website you know.
+Return each company of that kind that a headline names and that is building, expanding, opening, winning, raising or upgrading something. Not the newspaper, not a national giant like AT&T or Verizon, and not a government office unless that is the kind I asked for. Use only companies whose website you know.
 {"companies":[{"n":headline number,"name":"company as the headline writes it","website":"acme.com"}]}
 Return {"companies":[]} when there are none.` }],
   };
@@ -108,8 +110,24 @@ One item per company, in order:
 {"companies":[{"n":1,"name":"","fits":true,"need":"high","contact":"","title":"","city":"","state":""}]}
 - name: what the company calls itself, from the About text.
 - fits: false only when it is clearly a different kind of company.
-- need: how likely this company is to buy what I sell more than once, for itself or for projects it does for others. "high": its own text says it designs, installs, resells or runs equipment that takes this product. "low": it makes content, runs events or rents gear, sells to consumers, only advises, or never touches such equipment. Otherwise "medium". Most companies are not "high".
+${selling(o.seller) === "not said" ? '- need: always "medium".' : '- need: how likely this company is to buy what I sell, for itself or for work it does for others. "high": its own text shows the work or the problem my product is for. "low": nothing it does could ever use my product. Otherwise, or when the text doesn\'t tell, "medium". Most companies are "medium".'}
 - contact and title: one person from the People text who works at this company and would choose or approve buying this, both copied exactly. Never a customer who is quoted, and never a name without a title. Leave both out when nobody fits.
 - city and state: head office, only from the text.` }],
+  };
+}
+
+/** One company, from web search: who to ask for, and the basics. What it says is checked against the results it got. */
+export function personPrompt(o: { company: string; place: string; buyer: string }): PromptPack {
+  const job = o.buyer || "owner or president";
+  return {
+    system: `You search the web for who holds a job at a company. ${JSON_ONLY}`,
+    messages: [{ role: "user", content: `Run these 2 searches:
+1. "${o.company}" ${job} linkedin
+2. "${o.company}" ${o.place} ${job}
+Go by the search results. Open a page only when they name nobody, and then one.
+
+Who works at ${o.company}${o.place ? ` in ${o.place}` : ""} now as ${job}, or in the closest job that decides on it? And what are its website, number of employees and industry? Only a person the results name at this company, with the job title the results give. Never someone who left, and never someone at another company with the same or a similar name in another place.
+{"name":"","title":"","website":"","employees":0,"industry":"2 words"}
+Leave empty what the results don't say.` }],
   };
 }

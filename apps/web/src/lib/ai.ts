@@ -23,14 +23,14 @@ export async function runPrompt(ws: Workspace, p: PromptPack, ctx: { names?: str
 }
 
 /** The AI behind Market: a quick call that reads the sentence, and web search when the provider has it. */
-export function marketAi(ws: Workspace, signal?: AbortSignal): MarketAi {
+export function marketAi(ws: Workspace, signal?: AbortSignal, spare = false): MarketAi {
   const provider = createProvider(ws.ai);
   if (!provider) throw new Error("No AI provider is set");
   const req = (p: PromptPack) => ({ system: p.system, messages: p.messages.map((m) => ({ ...m, content: ws.piiShield && !provider.local ? shield(m.content, {}).text : m.content })), signal });
   const tag = `ai:${ws.ai.kind}`;
   return {
     quick: async (p) => ({ text: await withFeature(tag, () => (provider.quick ? provider.quick(req(p)) : provider.complete({ ...req(p), model: ws.ai.model }))) }),
-    ...(provider.search ? { search: (p: PromptPack, o?: { signal?: AbortSignal }) => withFeature(tag, () => provider.search!({ ...req(p), signal: o?.signal ?? signal })) } : {}),
+    ...(provider.search ? { search: (p: PromptPack, o?: { signal?: AbortSignal }) => withFeature(tag, () => provider.search!({ ...req(p), signal: o?.signal ?? signal, spare })) } : {}),
     ...(provider.find ? { find: async (p: PromptPack) => ({ text: await withFeature(tag, () => provider.find!(req(p))) }) } : {}),
   };
 }

@@ -35,6 +35,12 @@ export const openedOne = (o: Out) => setOut([o, ...out.filter((x) => x.key !== o
 export const settleOne = (key: string) => setOut(out.filter((x) => x.key !== key));
 export const useOut = () => useSyncExternalStore((f) => { outSubs.add(f); return () => { outSubs.delete(f); }; }, () => out);
 
+/** A company you looked up on LinkedIn without knowing who to look for. */
+let who: string | null = null;
+const whoSubs = new Set<() => void>();
+export const askWho = (id: string | null) => { who = id; whoSubs.forEach((f) => f()); };
+export const useWho = () => useSyncExternalStore((f) => { whoSubs.add(f); return () => { whoSubs.delete(f); }; }, () => who);
+
 const OPEN = "potluck:reach";
 export type ReachAsk = { id: string; channel: "call" | "email"; /** The one pressed, when it isn't the best one. */ way?: Pick<Way, "text" | "whose"> };
 /** Opens the call or email box for a company, from any list or page. */

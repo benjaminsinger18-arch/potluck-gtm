@@ -3,6 +3,8 @@ import { toast } from "@/components/watermelon/toast";
 import { applyBrand } from "@/lib/brand";
 import { ContactRunner } from "@/components/ContactRunner";
 import { SentAsk } from "@/components/SentAsk";
+import { WebRunner } from "@/components/WebRunner";
+import { WhoAsk } from "@/components/WhoAsk";
 import { ReachHost } from "@/components/ReachDialog";
 import { SETTINGS_SECTION } from "@/lib/openOn";
 import { AnimatePresence, motion } from "motion/react";
@@ -258,8 +260,8 @@ export function Shell() {
   return (
     <div className="flex h-full">
       {demo && <SampleLinks />}
-      <ReachHost /><SentAsk />
-      {!firstRun && <ContactRunner />}
+      <ReachHost /><SentAsk /><WhoAsk />
+      {!firstRun && <><ContactRunner /><WebRunner /></>}
       <Tour ready={ws.onboarded && r !== "onboarding"} quiet={demo} />
       {!firstRun && (
         <aside className="band hidden w-60 shrink-0 lg:block">

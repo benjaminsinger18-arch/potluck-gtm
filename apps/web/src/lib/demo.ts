@@ -1,4 +1,4 @@
-import { addDays, computeLift, contextFrom, diffSnapshots, draftFor, emailsFor, getPack, localDate, scoreAll, type Account, type Draft, type Rule } from "@potluck/core";
+import { addDays, computeLift, contextFrom, diffSnapshots, draftFor, emailsFor, getPack, localDate, logCall, scoreAll, type Account, type Draft, type Rule } from "@potluck/core";
 import { freshWorkspace, type Workspace } from "./workspace";
 
 /**
@@ -118,6 +118,7 @@ export function demoWorkspace(now = new Date()): Workspace {
     ...sent("Penobscot", 6, 2), ...sent("Cumberland", 5), ...sent("Shenandoah", 4), ...sent("Hatteras", 8, 5),
     ...["Penobscot", "Brazos"].map((n) => draftFor(get(n), ws.linkedin.slice(0, 1), profile, 1, ctx, "linkedin")),
     ...["Brazos", "Prairie", "Allegheny"].map((n) => draftFor(get(n), ws.call, profile, 1, ctx, "call")),
+    ...([["Cumberland", [["voicemail", 3]]], ["Shenandoah", [["none", 5], ["answered", 1]]]] as const).map(([n, l]) => l.reduce<Draft>((d, [got, on]) => logCall(d, got, ago(on)), draftFor(get(n), ws.call, profile, 1, ctx, "call"))),
   ];
   return ws;
 }

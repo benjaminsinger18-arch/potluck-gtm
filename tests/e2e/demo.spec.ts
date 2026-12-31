@@ -154,3 +154,14 @@ test("write or call straight from a row, with the number in sight", async ({ pag
   await expect(main.getByRole("button", { name: "Call Penobscot Valley Bank" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("phone: a company's close button is on top and closes it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#demo");
+  await expect(page.locator("main").getByText(/worth a call\.$/)).toBeVisible();
+  await page.goto("/#/prospects");
+  await page.getByText("Prairie Junction State Bank").first().click();
+  const panel = page.getByRole("dialog", { name: "Prairie Junction State Bank" });
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toHaveCount(0);
+});

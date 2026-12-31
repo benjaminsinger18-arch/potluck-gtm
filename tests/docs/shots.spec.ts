@@ -85,8 +85,8 @@ test("capture screens", async ({ page }) => {
   await world(page, FIRMS);
   await groq(page);
   await page.goto("/#/find");
-  for (const t of ["AV integrators", "Data centers"]) { await page.getByLabel("Who are you looking for").fill(t); await page.getByLabel("Who are you looking for").press("Enter"); }
-  await page.getByRole("button", { name: "Find prospects" }).click();
+  await page.getByLabel("Who", { exact: true }).fill("AV integrators, Data centers");
+  await page.getByLabel("Who", { exact: true }).press("Enter");
   await page.getByRole("dialog").getByRole("button", { name: "Turn on" }).click();
   await page.getByRole("row", { name: /^Alder AV/ }).waitFor({ timeout: 60_000 });
   await page.getByRole("status", { name: "Searching" }).or(page.getByLabel("Searching")).first().waitFor({ state: "hidden", timeout: 90_000 });

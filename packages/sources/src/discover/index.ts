@@ -3,6 +3,7 @@ import type { SourceContext } from "../types";
 import { mergeTargets } from "./merge";
 import { osmFinder, overpassFinder } from "./osm";
 import { bankFinder, breweryFinder, collegeFinder, contractorFinder, healthFinder, nonprofitFinder } from "./registries";
+import { registerFinder } from "./states";
 import type { Discoverer, FindQuery, FindStatus, Target } from "./types";
 
 export * from "./types";
@@ -15,7 +16,7 @@ export { findPlaces, PLACE_HOSTS } from "./place";
 export { splitCircle } from "./osm";
 export { cleanPhone, cleanSite, milesBetween, niceName, withRetry, NOMINATIM_GAP_MS } from "./util";
 
-export const DISCOVERERS: Discoverer[] = [osmFinder, overpassFinder, contractorFinder, breweryFinder, bankFinder, collegeFinder, healthFinder, nonprofitFinder];
+export const DISCOVERERS: Discoverer[] = [osmFinder, overpassFinder, contractorFinder, breweryFinder, bankFinder, collegeFinder, healthFinder, nonprofitFinder, registerFinder];
 export const findersFor = (c: Category) => DISCOVERERS.filter((d) => d.supports(c));
 
 /**

@@ -8,7 +8,6 @@ import { session } from "@/lib/session";
 import { download, today, cn } from "@/lib/utils";
 import { nameOf, sayRule } from "@/components/Fields";
 import { Card, Chip, Empty, Input, Modal, SectionTitle, Select, Switch, Textarea, TierBadge } from "@/components/ui";
-import { LookUp } from "@/components/LookUp";
 import { AiRules } from "@/components/AiRules";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
@@ -263,8 +262,6 @@ export function Scoring() {
           </Card>
         </div>
       </div>
-
-      <div className="mt-6"><LookUp /></div>
 
       <Modal open={ioOpen} onClose={() => setIoOpen(false)} title="Import / export" wide>
         <Textarea value={ioText} onChange={(e) => setIoText(e.target.value)} className="min-h-72 font-mono text-xs" aria-label="Ranking rules JSON" spellCheck={false} />

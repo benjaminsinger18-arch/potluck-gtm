@@ -11,6 +11,7 @@ export const CONNECT_HOSTS = [
   // Find and Market
   "https://photon.komoot.io", "https://nominatim.openstreetmap.org", "https://overpass-api.de", "https://api.openbrewerydb.org", "https://api.fdic.gov",
   "https://api.data.gov", "https://api.usaspending.gov", "https://datahub.usac.org", "https://api.gdeltproject.org", "https://api.datausa.io", "https://api.worldbank.org",
+  "https://data.wa.gov", "https://data.oregon.gov", "https://data.texas.gov", "https://data.cityofnewyork.us", "https://health.data.ny.gov",
 ];
 
 export function cspFor(extra: string[] = []): string {

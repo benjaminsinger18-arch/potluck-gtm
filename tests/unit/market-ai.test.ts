@@ -1,23 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { DISCOVERERS, MARKET_HOSTS, PLACE_HOSTS } from "@potluck/sources";
 
-const reply = vi.hoisted(() => ({ text: "" }));
-vi.mock("../../apps/web/src/lib/ai", () => ({ runPrompt: async () => reply.text }));
-import { aiCategories } from "../../apps/web/src/lib/marketAi";
 import { parseBackup } from "../../apps/web/src/lib/backup";
 import { freshWorkspace } from "../../apps/web/src/lib/workspace";
 import { CONNECT_HOSTS } from "../../apps/web/csp";
-
-const ws = freshWorkspace();
-beforeEach(() => { reply.text = ""; });
-
-describe("AI help stays inside the lines", () => {
-  it("keeps only business types Find knows", async () => {
-    reply.text = 'Sure:\n```json\n["vet","made-up","vet",7]\n```';
-    expect((await aiCategories(ws, "animal people")).map((c) => c.id)).toEqual(["vet"]);
-    reply.text = "I can't"; expect(await aiCategories(ws, "x")).toEqual([]);
-  });
-});
 
 describe("workspace", () => {
   it("opens a backup made before Find and Market, with every new source off", () => {

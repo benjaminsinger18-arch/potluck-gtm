@@ -191,9 +191,11 @@ Groq's free plan covers roughly 5 to 10 web checks a day. They have their own al
 
 Find looks for companies that would buy from you, checks each one, and ranks them with your own [rules](#ranking).
 
-1. Pick **Who to find**. Potluck starts with the kinds of customer your rules and companies point to. Type more, or press **Suggest** to have your AI name some.
-2. Type the place in **Where**: the United States, a state, or anywhere else by name.
-3. Press **Find prospects**. The first time, it shows the sites it will ask and waits for your **Turn on**.
+1. **Who**: the kind of company, like *regional hospitals* or *daycares*. Several work too, with commas between them. With an AI connected, an empty box offers **Pick for me**.
+2. **Where**: a town or ZIP, a state, a country, or the whole United States.
+3. Press **Find**. The first time, it shows the sites it will ask and waits for your **Turn on**.
+
+A town or ZIP searches maps and public registers ([Local businesses](#local-businesses)). Anything bigger, or a kind the map doesn't know, searches the web.
 
 What happens then:
 
@@ -207,7 +209,7 @@ Companies you already have, your customers and excluded ones never show up. Clic
 
 **Proof, 0 to 4** counts what held up: the website was read, it shows a clear need, there is a dated reason, and a person is named. Use the field `strength` in a ranking rule to reward it.
 
-**No AI connected?** Press **Search with a chat app**, let it search, and paste its answer. Those companies go through the same website check.
+**No AI connected?** Press **Find**, pick a chat app, let it search, and paste its answer. Those companies go through the same website check.
 
 Groq's free plan allows about 100 requests a day per model. One search uses about 4 per kind of customer. Websites are read by Potluck's own server on the live site, or by the helper app if you run Potluck yourself. Without either, Groq's finds are listed but not checked, and the other AIs can't be used here.
 
@@ -239,7 +241,7 @@ Shows with the same pack. Everyone who sold a product to US schools through the 
 
 ### Local businesses
 
-Shops and offices around a town. Pick a **Business** type, a town or ZIP, and a distance. Press **Find**. Results appear as each source answers. If several towns share the name, choose the right one next to the count.
+Shops and offices around a town. Type the kind in **Who** and a town or ZIP in **Where**. Results appear as each source answers. Change the distance above the list. If several towns share the name, choose the right one next to the count.
 
 | Source | What you get | What it sends, and where | Runs in |
 |:---|:---|:---|:---|
@@ -250,11 +252,12 @@ Shops and offices around a town. Pick a **Business** type, a town or ZIP, and a 
 | FDIC banks | Insured banks, by main office | A box around the place, to api.fdic.gov | Browser |
 | College Scorecard | Colleges | The location, to api.data.gov | Browser |
 | Health providers | Registered practices (organizations only, never people) | The town and specialty, to npiregistry.cms.hhs.gov | Helper app |
+| State and city registers | Licensed contractors in Washington and Oregon, child care centers in Texas, New York City restaurants, New York nursing homes and clinics. Phone, and often the person in charge | The town and trade, to data.wa.gov, data.oregon.gov, data.texas.gov, data.cityofnewyork.us and health.data.ny.gov | Browser |
 | Nonprofits | Nonprofits that file with the IRS | The town, to projects.propublica.org | Helper app |
 
-Federal contractors, Health providers and Nonprofits search the town only, whatever the distance. Only the sources that fit the business type are asked. **busy** means a source didn't answer; the others still count. **needs helper** means it runs only with `npx potluck-gtm serve`.
+Federal contractors, Health providers, Nonprofits and most registers search the town only, whatever the distance. Only the sources that fit the business type are asked. A source that doesn't answer is left out. The ones marked *Helper app* run only with `npx potluck-gtm serve`.
 
-**Fit** is 0 to 100: has a phone, has a website, is nearby, looks independent, and appears in several sources. Hover a score to see why. Press **Fit** to change what matters. **Independent** means the map doesn't tag it as a chain and the name shows up fewer than three times nearby. It's a good hint, not proof.
+**Fit** is 0 to 100: has a phone, has a website, is nearby, looks independent, and appears in several sources. Hover a score to see why. Pick **Change score** in the sort menu to change what matters. **Independent** means the map doesn't tag it as a chain and the name shows up fewer than three times nearby. It's a good hint, not proof.
 
 **Scan websites** (helper app only) reads up to 40 of the sites found, for a published phone and role inboxes such as `info@`. It follows each site's `robots.txt`.
 
@@ -350,6 +353,9 @@ Sources that search by name skip names too common to trust, like "First State Ba
 - **Lending team**, **Sales team** and so on is that department's.
 - **Main line**, **Head office**, **Shared inbox** and **Map listing** are backups. Ask for the person by name.
 - **Likely address, not confirmed** is made from how a colleague's address is written.
+- **The web**, last: with an AI that can search, Potluck looks for a person when their website names nobody.
+- Found someone on LinkedIn yourself? Press the LinkedIn button at a company without a name, and paste the name or the profile link into the box that shows up.
+- **Photos** come only from the company's own team page, and only when the page ties the photo to that name. Else you see initials.
 - **No contact found** shows only when every place answered and none had anything.
 
 Some websites turn automated visits away. Potluck doesn't work around that, so those rely on the registers and the map.
@@ -368,19 +374,18 @@ Every account gets points from rules. The total sets the group.
 
 The **score** in Companies, Dashboard and Find runs from 0 to 99: A is 80 to 99, B is 50 to 79, C is below 50. It starts from the points. Companies with the same points are then told apart by the amounts behind your rules, such as how many sites or staff, and by how much is known about them, and placed against each other. Two companies with the same facts get the same score. Adding companies can move a score by a few, never the group. Open a company to see its points and the reasons.
 
-### Look up companies
+### Companies fill in by themselves
 
-Rules can only score what Potluck knows. A list with just names scores 0, so look the companies up first.
+Rules can only score what Potluck knows. Press **Find contacts** once and Potluck keeps looking in the background from then on, best companies first. There is nothing to press again.
 
-1. **Telecom, ISPs & data centers:** press **Check PeeringDB**. It matches your companies by name on your device and fills in website, network type, sites and port speeds. No company name is sent.
-2. **Everyone else:** pick a chat app. It opens with up to 25 companies and asks the AI to search the web for website, staff, industry, place, and whether they are expanding.
-3. Paste the answer back. Repeat until the card is gone.
+- With a free [Groq](#ai-providers) key it also searches the web for each company with something missing: who to ask for, website, staff and industry.
+- A person counts only when the search results name them at that company, in that town or state. Otherwise the company stays without a name.
+- When the free limit is used up it waits ten minutes and goes on. Your own searches have a separate limit.
+- **Telecom, ISPs & data centers:** turn on PeeringDB under Settings, Data sources. Matching happens on your device, so no company name is sent.
 
-With a free [Groq](#ai-providers) key, **Look up** does all of it in one press, three companies at a time. It stops when the free daily limit is used up and picks up there next time.
+**What is sent to the AI:** company name, town, state and the job title you look for. Not contacts, money or anything else from your file.
 
-**Apollo** (hosted site only): press **Apollo**, paste your own API key and pick how many companies. Apollo takes 1 credit for each company it finds, from your account; the button shows the most it can use. Potluck never asks Apollo about the same company twice. Apollo doesn't answer browsers, so your key and the company names and websites pass through Potluck's server, which doesn't store or log them. The key is kept encrypted in your browser.
-
-**What is sent to a chat app:** company name, website and place. Not contacts, money or anything else from your file. The chat app handles it under its own terms.
+**Apollo** (hosted site only): press **Apollo** on Companies or Prospects, paste your own API key and pick how many companies. Apollo takes 1 credit for each company it finds, from your account; the button shows the most it can use. Potluck never asks Apollo about the same company twice. Apollo doesn't answer browsers, so your key and the company names and websites pass through Potluck's server, which doesn't store or log them. The key is kept encrypted in your browser.
 
 AI answers can be wrong. Potluck fills blanks only, never changes what you entered, and keeps the page the AI used under **source**. Check it before you rely on it.
 
@@ -521,7 +526,9 @@ Press **Draft** (or ⌘K → Write drafts). Potluck picks the next batch: group 
 - `[hypothesis: ...]` marks a guess the AI made.
 Under each letter you see how many are left to check.
 
-**After you send it,** press **Mark sent** (or **Mark called**). Potluck never sends anything itself; it only keeps the date:
+**After a call,** press **Answered**, **Voicemail** or **No answer**. Every call keeps its date and how it went. No answer comes back to your list two days later, up to four tries. Answered stops the follow-ups. **Undo last call** takes one back.
+
+**After you send it,** press **Mark sent**. Potluck never sends anything itself; it only keeps the date:
 - The message moves to the **Sent** tab, and the company's panel shows it under **So far**.
 - The next follow-up shows the day it's due: 3 days after the first message, then 4, 5 and 7 days after the one before it. When the day comes it moves to the top, marked **Due**.
 - Drafted without follow-ups? **Add follow-ups** writes them for everyone who has only a first message.
@@ -529,7 +536,8 @@ Under each letter you see how many are left to check.
 - Pressed one by mistake? **Undo** shows for a few seconds after marking or deleting. Later, **Not sent** and **Undo reply** take it back.
 - Companies and Prospects show **Contacted** with the date, or **Replied**, next to the name. A menu there shows only who you have not contacted, who has not replied, or who did.
 - **They replied** is in two places: on the message under **Sent**, and on the company itself. **No reply yet** on the Dashboard takes you there.
-- **To send** on the Dashboard counts what is ready or due today. The CSV export has both dates.
+- **To send** on the Dashboard counts what is ready or due today. The CSV export has every date and call.
+- **Calls and messages** on the Dashboard shows the latest ones and what came of them.
 
 **Templates:**
 Blanks show as tags, such as **First name** or **Company**. Delete a tag like a letter. To add one, type it in square brackets, like `[first name]` or `[city]`; it turns into a tag when you click away. Any field works. **Something real about them** picks the best fact Potluck found.
@@ -775,6 +783,7 @@ From the command line, `potluck weekly accounts.csv` does steps 1 to 3 in one go
   - *Reset emails:* seals your email address and reset code into a token kept in your browser, and sends the code when you ask. It stores nothing.
   - *Apollo:* passes a lookup on with your own key. It stores and logs nothing.
   - *Website reader:* reads a company's home, about, team, contact and careers pages for Find info and Find. It stores and logs nothing.
+  - *Contact photos:* reads the photo next to a contact's name on the company's own team page. Part of the Company icons switch. It stores and logs nothing.
   - *Company icons:* reads an icon or logo from a company's own website. No logo service is asked. When a site turns robots away, Potluck's server looks the web address up on Wikidata. A company with no logo anywhere gets a drawing of what it does. It stores and logs nothing.
 - **Content-Security-Policy** allows connections only to a fixed list of hosts, and the app blocks the ones you haven't turned on. No third-party scripts or fonts; everything is bundled.
 - **Activity log** records every attempt to reach the network, allowed or blocked.

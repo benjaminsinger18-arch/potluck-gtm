@@ -15,6 +15,8 @@ import { appSource, contractsSource, czechSource, domainAgeSource, finlandSource
 export * from "./types";
 import { isName } from "./people";
 export { isName, peopleFrom } from "./people";
+export { readBasics, readPerson, searchCompany, withWeb, type WebCompany, type WebPerson } from "./person";
+export { linksFrom, robotsBlocks } from "./bridge";
 export { emailIn, jobFit, reachFor, readContacts } from "./contacts";
 export { fdicSource } from "./fdic";
 export { detectTech, TXT_SIGNATURES } from "./dns";

@@ -1,9 +1,10 @@
-import { ExternalLink, Mail, Phone, UserRound } from "lucide-react";
+import { ExternalLink, Mail, Phone } from "lucide-react";
 import type { Account } from "@potluck/core";
 import { useRun } from "@/lib/contact-run";
 import { wasChecked } from "@/lib/contacts";
 import { openReach } from "@/lib/motion-out";
 import { emailWays, phoneWay, type Way } from "@/lib/reach";
+import { Face } from "./Face";
 import { LinkedInLink } from "./LinkedInLink";
 
 const text = (v: unknown) => String(v ?? "").trim();
@@ -14,7 +15,7 @@ function Missing() {
 }
 
 /** Who to reach at a company, in a list: the person, then each number and address with whose it is. */
-export function ContactCell({ a }: { a: Account }) {
+export function ContactCell({ a, buttons, brief }: { a: Account; /** The row has its own LinkedIn button. */ buttons?: boolean; /** Just the person, when there is one. */ brief?: boolean }) {
   const who = text(a.fields.contact), title = text(a.fields.contact_title);
   const phone = phoneWay(a), email = emailWays(a, "")[0];
   const line = (w: Way, Icon: typeof Phone, whose: string) => (
@@ -27,9 +28,9 @@ export function ContactCell({ a }: { a: Account }) {
   if (!who && !phone.known && !email) return wasChecked(a) ? <span className="text-xs text-mute">No contact found</span> : <Missing />;
   return (
     <div className="min-w-0">
-      {who && <div className="flex min-w-0 items-start gap-1.5"><UserRound size={13} className="mt-1 shrink-0 text-mute" aria-hidden /><div className="min-w-0"><div className="flex min-w-0 items-baseline gap-1.5"><span className="truncate font-medium text-zinc-100" title={who}>{who}</span><LinkedInLink a={a} label={`${who} on LinkedIn`} className="shrink-0 text-xs text-mute hover:text-rind hover:underline">LinkedIn</LinkedInLink></div>{title && <div className="truncate text-xs text-mute" title={title}>{title}</div>}</div></div>}
-      {phone.known && line(phone, Phone, phone.whose ?? "")}
-      {email && line(email, /^http/.test(email.href) ? ExternalLink : Mail, /likely address$/.test(email.whose ?? "") ? "Likely address, not confirmed" : email.whose ?? "")}
+      {who && <div className="flex min-w-0 items-center gap-2.5"><Face a={a} /><div className="min-w-0"><div className="flex min-w-0 items-baseline gap-1.5"><span className="truncate font-medium text-zinc-100" title={who}>{who}</span>{!buttons && <LinkedInLink a={a} label={`${who} on LinkedIn`} className="shrink-0 text-xs font-medium text-linkedin hover:underline">LinkedIn</LinkedInLink>}</div>{title && <div className="truncate text-xs text-mute" title={title}>{title}</div>}</div></div>}
+      {!(brief && who) && phone.known && line(phone, Phone, phone.whose ?? "")}
+      {!(brief && who) && email && line(email, /^http/.test(email.href) ? ExternalLink : Mail, /likely address$/.test(email.whose ?? "") ? "Likely address, not confirmed" : email.whose ?? "")}
     </div>
   );
 }

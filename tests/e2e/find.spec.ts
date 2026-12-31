@@ -39,13 +39,12 @@ async function fakes(page: Page, vets: () => unknown[]) {
 test("find: turn on, search, pick a place, filter, add, save, rerun marks new", async ({ page }) => {
   let list = [vet(1, "One Vet"), vet(2, "Two Vet"), vet(3, "Same Name"), vet(4, "Same Name", { city: "Chicopee", postcode: "01020" })];
   await open(page, "find");
-  await page.getByRole("tab", { name: "Local businesses" }).click();
   const seen = await fakes(page, () => list);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  await page.getByLabel("Business", { exact: true }).fill("dentists");
-  await page.getByLabel("Near").fill("Springfield");
+  await page.getByLabel("Who", { exact: true }).fill("dentists");
+  await page.getByLabel("Where", { exact: true }).fill("Springfield");
   await page.getByRole("button", { name: "Find", exact: true }).last().click();
   const ask = page.getByRole("dialog", { name: "Turn on free sources?" });
   await expect(ask).toContainText("photon.komoot.io");
@@ -54,10 +53,8 @@ test("find: turn on, search, pick a place, filter, add, save, rerun marks new", 
 
   const results = page.getByRole("region", { name: "Results" });
   await expect(results.getByRole("checkbox", { name: "One Vet" })).toBeVisible({ timeout: 15_000 });
-  await expect(results.getByRole("combobox", { name: "Place" })).toHaveValue("Springfield, MA");
-  await expect(results.getByRole("button", { name: /^OpenStreetMap 4/ })).toBeVisible();
-  await expect(results.getByText("needs helper").first()).toBeVisible();
-  await expect(results.getByText("busy").first()).toBeVisible({ timeout: 45_000 });
+  await expect(results.getByRole("combobox", { name: "Location" })).toHaveValue("Springfield, MA");
+  await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0, { timeout: 45_000 });
   await expect(results.getByRole("link", { name: "OpenStreetMap contributors" })).toBeVisible();
 
   await page.waitForTimeout(3500); // confetti and dialog gone
@@ -92,13 +89,10 @@ test("find: turn on, search, pick a place, filter, add, save, rerun marks new", 
 test("find: unknown type, missing place, and 390 px without sideways scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "find");
-  await page.getByRole("tab", { name: "Local businesses" }).click();
   await fakes(page, () => [vet(1, "A Very Long Veterinary Hospital Name That Goes On And On")]);
   const go = page.getByRole("main").getByRole("button", { name: "Find", exact: true }).last();
-  await page.getByLabel("Business", { exact: true }).fill("vets");
-  await go.click();
-  await expect(page.getByRole("alert")).toHaveText("Add a town or ZIP");
-  await page.getByLabel("Near").fill("Springfield");
+  await page.getByLabel("Who", { exact: true }).fill("vets");
+  await page.getByLabel("Where", { exact: true }).fill("Springfield");
   await go.click();
   await page.getByRole("button", { name: "Turn on" }).click();
   await expect(page.getByRole("checkbox", { name: /^A Very Long/ })).toBeVisible({ timeout: 15_000 });
@@ -106,9 +100,10 @@ test("find: unknown type, missing place, and 390 px without sideways scroll", as
   await page.waitForTimeout(3500); // confetti and dialog gone
   await page.screenshot({ path: "test-results/find-390.png", fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.getByLabel("Business", { exact: true }).fill("qqqzzz");
+  await page.getByLabel("Who", { exact: true }).fill("qqqzzz");
   await go.click();
-  await expect(page.getByRole("alert")).toContainText("Unknown type");
+  // Not a kind the map knows, so it goes to the web search, which needs an AI.
+  await expect(page.getByRole("alert")).toContainText("Connect an AI");
 });
 
 test("market: size, edit the share, copy, hand over to Find", async ({ page }) => {
@@ -148,7 +143,7 @@ test("market: size, edit the share, copy, hand over to Find", async ({ page }) =
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByRole("heading", { name: "Find targets" }).locator("xpath=..").getByRole("button").first().click();
   await expect(page).toHaveURL(/#\/find/);
-  await expect(page.getByLabel("Business", { exact: true })).not.toHaveValue("");
+  await expect(page.getByLabel("Who", { exact: true })).not.toHaveValue("");
 });
 
 test("market: any wording with a free AI, web search upgrades the first answer", async ({ page }) => {
@@ -341,7 +336,7 @@ test("API key box is hidden but is not a password box, so browsers don't fill or
   await expect(page.locator("input[type=password]")).toHaveCount(0);
 });
 
-test("look up on Ranking: PeeringDB fills in your networks after one Turn on", async ({ page }) => {
+test("PeeringDB fills in your networks by itself after one Turn on", async ({ page }) => {
   await open(page, "accounts", /Telecom, ISPs/);
   await page.route((u) => u.hostname !== "127.0.0.1", async (r) => {
     const what = new URL(r.request().url()).pathname.split("/").pop();
@@ -355,15 +350,11 @@ test("look up on Ranking: PeeringDB fills in your networks after one Turn on", a
   await page.getByRole("button", { name: "Show them" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Turn on" }).click();
   await expect(page.getByRole("row", { name: /^Alpha|No matches/ }).or(page.getByText("No matches")).first()).toBeVisible();
-  await page.goto("/#/settings");
-  await page.getByRole("button", { name: "Data sources" }).or(page.getByRole("tab", { name: "Data sources" })).first().click();
-  await page.getByRole("switch", { name: "US networks" }).click();
-  await page.goto("/#/scoring");
-  await expect(page.getByText("2 to go")).toBeVisible();
-  await page.getByRole("button", { name: "Check PeeringDB" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Turn on" }).click();
-  await expect(page.getByText("1 to go")).toBeVisible();
-  await expect(page.getByText("1 hit", { exact: true }).first()).toBeVisible();
+  await page.goto("/#/accounts");
+  await page.getByRole("row", { name: /^Alpha Fiber Inc/ }).click({ position: { x: 20, y: 20 } });
+  const panel = page.getByRole("dialog", { name: /Alpha Fiber Inc/ });
+  await expect(panel).toContainText("Reno, NV");
+  await expect(panel).toContainText("alpha.example");
 });
 
 test("market: a place Potluck doesn't know is said out loud, not just counted as the US", async ({ page }) => {

@@ -1,7 +1,8 @@
-import { Fragment } from "react";
+import { useState, type ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
 import type { Account, Rule, SignalEvent } from "@potluck/core";
 import { SOURCES } from "@potluck/sources";
-import { sayDay } from "@/lib/utils";
+import { cn, sayDay } from "@/lib/utils";
 
 /** Plain names for known columns. Any other column keeps the name you gave it. */
 export const NAMES: Record<string, string> = {
@@ -24,21 +25,46 @@ const sayRaw = (e: SignalEvent) => (!e.field ? e.detail : e.detail.startsWith(`$
 const FIRST = ["trigger", "trigger_date", "source", "contact", "contact_title", "email", "phone", "contact_source", "segment", "about", "need", "linkedin", "careers_page", "site_hiring"];
 const rank = (k: string) => { const i = FIRST.indexOf(k); return i < 0 ? FIRST.length : i; };
 /** Kept with the company, but not worth a line: an id, a tick, and the email text, which has its own place in Drafts. */
-const HIDDEN = new Set(["place_id", "email_subject", "email_body", "site_checked", "fdic_cert", "ncua_charter", "contact_backup", "contact_checked", "contact_page_for"]);
+const HIDDEN = new Set(["place_id", "email_subject", "email_body", "site_checked", "fdic_cert", "ncua_charter", "contact_backup", "contact_checked", "contact_web", "contact_page_for"]);
 const link = (v: unknown) => (typeof v === "string" && /^https?:\/\/\S+$/.test(v) ? v : null);
 
 /** The FDIC's letters for who watches over a bank. */
 export const CHARTER: Record<string, string> = { N: "National bank", NM: "State bank", SM: "State bank, in the Federal Reserve", SI: "State savings bank", SB: "Federal savings bank", SL: "State savings and loan", OI: "Foreign bank branch" };
-const show = (k: string, v: unknown) => (k === "charter_type" && CHARTER[String(v)] ? CHARTER[String(v)] : v === true ? "Yes" : v === false ? "No" : typeof v === "number" && /_usd$/.test(k) ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(v) : String(v));
+const show = (k: string, v: unknown) => (k === "charter_type" && CHARTER[String(v)] ? CHARTER[String(v)] : v === true ? "Yes" : v === false ? "No" : typeof v === "number" && /_usd$/.test(k) ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(v) : String(v).replace(/\b\d{4}-\d{2}-\d{2}\b/g, sayDay));
 export const fieldsOf = (a: Account) => Object.entries(a.fields).filter(([k, v]) => !k.startsWith("_src_") && !HIDDEN.has(k) && v !== "" && v != null).sort(([x], [y]) => rank(x) - rank(y));
 
-export function FieldList({ a, skip = [] }: { a: Account; /** Already on screen. */ skip?: string[] }) {
-  return (
-    <dl className="mb-5 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-      {fieldsOf(a).filter(([k]) => !skip.includes(k)).map(([k, v]) => <Fragment key={k}><dt className="truncate text-mute">{nameOf(k)}</dt><dd className="min-w-0 break-words" title={a.fields[`_src_${k}`] ? `From ${SOURCES.find((x) => x.id === a.fields[`_src_${k}`])?.label ?? a.fields[`_src_${k}`]}` : undefined}>
-        {link(v) ? <a href={link(v)!} target="_blank" rel="noreferrer noopener" className="text-rind hover:underline">{link(v)!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a> : show(k, v)}</dd></Fragment>)}
-    </dl>
-  );
+/** Potluck's own bookkeeping. The numbers and names it belongs to are under "Who to reach", with whose they are. */
+const PLUMBING = new Set(["contact_source", "contact_linkedin", "phone_for", "email_for", "email_style", "email_likely", "main_phone", "contact_page", "bank_facts_date", "city", "state", "country", "place_types"]);
+const LINE = "flex items-baseline justify-between gap-6 py-2.5";
+/** Short facts, one line each. Few and short lists sit on a line too. */
+const short = (l: string[]) => l.length <= 6 && l.join(", ").length <= 44;
+const listsOf = (a: Account) => Object.entries(a.lists ?? {}).filter(([k, l]) => l.length && k !== "other_contacts" && k !== "role_emails" && k !== "notes");
+
+export function FieldList({ a, skip = [], more = [] }: { a: Account; /** Already on screen. */ skip?: string[]; /** Lines of the screen's own. */ more?: [string, string][] }) {
+  const place = [a.fields.city, a.fields.state, a.fields.country === "US" ? "" : a.fields.country].filter(Boolean).join(", ");
+  const rows: [string, ReactNode, string?][] = [
+    ...(place ? [["Location", place] as [string, string]] : []), ...more,
+    ...fieldsOf(a).filter(([k]) => !skip.includes(k) && !PLUMBING.has(k) && !(k === "industry" && a.fields.segment)).map(([k, v]): [string, ReactNode, string?] => {
+      const [name, value] = pct(nameOf(k), show(k, v)), src = a.fields[`_src_${k}`], at = link(v);
+      return [name, at ? <a href={at} target="_blank" rel="noreferrer noopener" title={at} aria-label={`Open ${value}`} className={cn("inline-flex items-center gap-1 font-medium hover:underline", /linkedin\.com/.test(at) ? "text-linkedin" : "text-rind")}>Open <ExternalLink size={12} aria-hidden /></a> : value, src ? `From ${SOURCES.find((x) => x.id === src)?.label ?? src}` : undefined];
+    }),
+    ...listsOf(a).filter(([, l]) => short(l)).map(([k, l]): [string, string] => [nameOf(k), l.join(", ").replace(/\b\d{4}-\d{2}-\d{2}\b/g, sayDay)]),
+  ];
+  return <dl className="mb-6 divide-y divide-line border-y border-line text-sm">{rows.map(([name, value, from]) => <div key={name} className={typeof value === "string" && value.length > 70 ? "py-2.5" : LINE} title={from}><dt className="shrink-0 text-mute">{name}</dt><dd className={cn("min-w-0 break-words", typeof value === "string" && value.length > 70 ? "mt-1" : cn("text-right font-medium", name === "Industry" && "first-letter:uppercase"))}>{value}</dd></div>)}</dl>;
+}
+
+/** The longer lists: people, news, jobs. A few lines, the rest on a press. */
+export function Lists({ a }: { a: Account }) {
+  const [open, setOpen] = useState("");
+  return <>{listsOf(a).filter(([, l]) => !short(l)).map(([k, l]) => {
+    const some = open === k ? l.slice(0, 60) : l.slice(0, 5);
+    return (
+      <section key={k} className="mb-6"><h3 className="mb-2 text-xs font-semibold text-mute">{nameOf(k)}</h3>
+        <ul className="divide-y divide-line border-y border-line text-sm">{some.map((x, i) => { const cut = k === "people" ? x.indexOf(", ") : -1; return <li key={`${i}-${x}`} className={cut > 0 ? LINE : "py-2.5"}>{cut > 0 ? <><span className="shrink-0 font-medium">{x.slice(0, cut)}</span><span className="min-w-0 text-right text-mute">{x.slice(cut + 2).replace(/[\s,]+$/, "")}</span></> : x}</li>; })}</ul>
+        {l.length > 5 && <button type="button" className="tap mt-2 text-xs font-semibold text-rind hover:underline" onClick={() => setOpen(open === k ? "" : k)}>{open === k ? "Show less" : `Show all ${l.length}`}</button>}
+      </section>
+    );
+  })}</>;
 }
 
 const big = (v: unknown) => { const n = Number(v); return v !== "" && v !== null && typeof v !== "boolean" && Number.isFinite(n) ? n.toLocaleString("en-US", Math.abs(n) >= 1e5 ? { notation: "compact" } : { maximumFractionDigits: 2, useGrouping: Math.abs(n) >= 1e4 }) : String(v ?? ""); };

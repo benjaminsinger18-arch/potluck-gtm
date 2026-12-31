@@ -3,7 +3,6 @@ import { motion } from "motion/react";
 import { Plus, Sparkles, Check } from "lucide-react";
 import { accountsFromCsv, accountsFromDomains, alike, buildMatcher, computeLift, dedupe, features, isProspect, sayName, type FeatureDef, type ScoredAccount } from "@potluck/core";
 import { useWs } from "@/lib/store";
-import { go } from "@/lib/router";
 import { openAccounts } from "@/lib/openOn";
 import { cn } from "@/lib/utils";
 import { CHARTER, nameOf, pct } from "@/components/Fields";
@@ -12,7 +11,7 @@ import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
 /** Different for every company, or about the record and not the company: nothing to share. */
-const NOT_TRAITS = new Set(["place_id", "phone", "address", "email", "contact", "contact_source", "contact_linkedin", "contact_checked", "ncua_charter", "phone_for", "email_for", "email_likely", "email_style", "main_phone", "contact_page", "contact_page_for", "about", "linkedin", "careers_page", "acquired", "legal_name", "bank_facts_date", "fdic_cert", "trigger", "trigger_date", "email_subject", "email_body", "app_name", "app_updated", "npm_top", "github_org"]);
+const NOT_TRAITS = new Set(["place_id", "phone", "address", "email", "contact", "contact_source", "contact_linkedin", "contact_checked", "contact_web", "ncua_charter", "phone_for", "email_for", "email_likely", "email_style", "main_phone", "contact_page", "contact_page_for", "about", "linkedin", "careers_page", "acquired", "legal_name", "bank_facts_date", "fdic_cert", "trigger", "trigger_date", "email_subject", "email_body", "app_name", "app_updated", "npm_top", "github_org"]);
 /** "loan_growth_pct=8-14" → "Loan growth, 1 year: 8-14%". */
 const nice = (f: string) => { const [k = "", v = ""] = f.split(/=(.*)/s); return pct(nameOf(k), CHARTER[v.toUpperCase()] && k === "charter_type" ? CHARTER[v.toUpperCase()] : (/^[a-z]{2}$/.test(v) ? v.toUpperCase() : k === "core_provider" ? v.replace(/^./, (c) => c.toUpperCase()).replace(/ ./g, (c) => c.toUpperCase()) : v).replace(/\d{5,}/g, (n) => Number(n).toLocaleString("en-US", { notation: "compact" }))).join(": "); };
 const times = (lift: number) => { const x = Math.exp(lift); return x >= 10 ? `${Math.round(x)}×` : `${x.toFixed(1)}×`; };
@@ -97,13 +96,16 @@ export function Lookalike() {
     .sort((a, b) => b.match - a.match || (b.s.lookalikePct ?? 0) - (a.s.lookalikePct ?? 0)).slice(0, 10), [scored, good]);
   const why = customers.length < 2 ? `Customers ${customers.length}/2` : !ws.lookalike.defs.length ? "Traits 0" : "";
 
+  const add = <>
+    <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={"customer-one.com\ncustomer-two.io"} aria-label="Customer domains" className="min-h-20" />
+    <ShimmerButton size="sm" className="mt-2" variant="ghost" onClick={addCustomers} disabled={!text.trim()}><Plus size={14} /> Add</ShimmerButton>
+  </>;
+
   if (!ws.accounts.length) {
     return (
       <div>
         <SectionTitle title="Similar" doc="similar" />
-        <Empty title="No companies yet">
-          <ShimmerButton className="mt-2" onClick={() => go("accounts")}><Plus size={16} /> Add companies</ShimmerButton>
-        </Empty>
+        <Card className="max-w-lg"><h2 className="mb-2 font-display font-bold">Your customers</h2>{add}</Card>
       </div>
     );
   }
@@ -111,12 +113,11 @@ export function Lookalike() {
   return (
     <div>
       <SectionTitle title="Similar" doc="similar" />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <Card className="space-y-5 self-start">
           <div>
             <h2 className="mb-2 flex items-center justify-between font-display font-bold">Your customers <Chip>{ws.customers.length}</Chip></h2>
-            <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={"customer-one.com\ncustomer-two.io"} aria-label="Customer domains" className="min-h-20" />
-            <ShimmerButton size="sm" className="mt-2" variant="ghost" onClick={addCustomers} disabled={!text.trim()}><Plus size={14} /> Add</ShimmerButton>
+            {add}
             {ws.customers.length > 0 && (
               <ul aria-label="Your customers" className="mt-3 flex flex-wrap gap-1.5">
                 {(allCustomers ? ws.customers : ws.customers.slice(0, 12)).map((c) => {

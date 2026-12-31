@@ -92,7 +92,7 @@ export function nameFrom(title: string, domain: string): string {
 export function pickResults(answer: unknown, results: Result[], type: string): Account[] {
   const seen = new Set<string>();
   return rows(answer, "companies").flatMap((r) => {
-    const x = results[Number(r.n) - 1] ?? results.find((y) => y.site === validDomain(line(r.website ?? r.site, 200))), said = line(r.name, 60);
+    const x = results[Number(r.n) - 1] ?? results.find((y) => y.site === validDomain(line(r.website ?? r.site, 200))), full = line(r.name, 60), inner = full.match(/\(([^)]+)\)/)?.[1] ?? "", said = inner && !labelOf(x?.site ?? "").includes(squash(full.replace(/\(.*\)/, "")) || "-") && labelOf(x?.site ?? "").includes(squash(inner)) ? inner : full.replace(/\s*\(.*\)/, "");
     if (!x || seen.has(x.site)) return [];
     seen.add(x.site);
     // A name the result doesn't back up is replaced by the one in its title or address.
@@ -134,7 +134,7 @@ export const parked = (s: CompanySite) => s.text.length < 200 || /\b(domain (?:i
 
 /** Adds what the website says. */
 export function fromSite(a: Account, s: CompanySite): Account {
-  const put: Record<string, FieldValue> = { about: s.about, phone: s.phone, linkedin: s.linkedin, careers_page: s.careers, ...(s.hiring ? { site_hiring: true } : {}) };
+  const put: Record<string, FieldValue> = { about: s.about, phone: s.phone, ...(s.phone && !a.fields.phone ? { phone_for: "Company number" } : {}), linkedin: s.linkedin, careers_page: s.careers, ...(s.hiring ? { site_hiring: true } : {}) };
   return { ...a, fields: { ...a.fields, ...Object.fromEntries(Object.entries(put).filter(([k, v]) => v && !a.fields[k])), site_checked: true } };
 }
 
@@ -143,6 +143,8 @@ const near = (text: string, a: string, b: string) => {
   for (let i = t.indexOf(x); i >= 0; i = t.indexOf(x, i + 1)) { const j = t.indexOf(y, Math.max(0, i - 160)); if (j >= 0 && j <= i + x.length + 160) return true; }
   return false;
 };
+/** An AI now and then clips a title: "perintendent" becomes "Superintendent" again, as the site has it. */
+const unclip = (text: string, t: string) => { const i = text.toLowerCase().indexOf(t.toLowerCase()); return i > 0 ? (text.slice(0, i).match(/\p{L}*$/u)?.[0] ?? "") + t : t; };
 /** An AI's reading of the websites. A person counts only when the name and title stand next to each other on the site. */
 export function applyChecks(batch: { account: Account; site: CompanySite }[], answer: unknown): Account[] {
   const by = new Map(rows(answer, "companies").map((r) => [Number(r.n), r]));
@@ -153,8 +155,8 @@ export function applyChecks(batch: { account: Account; site: CompanySite }[], an
     if (r.fits === false || /^no$/i.test(line(r.fits, 5)) || need === "low") return [];
     const f: Account["fields"] = { ...a.fields, ...(need === "high" || need === "medium" ? { need } : {}) };
     const named = line(r.name, 60), name = named && ` ${norm(`${s.title} ${s.about ?? ""} ${s.text}`)} `.includes(` ${norm(named)} `) && sameCompany(named, a.domain!, s) ? named : a.name;
-    const who = line(r.contact, 60), title = line(r.title, 80), said = line(r.city, 60), inCity = stateByName(said), town = !inCity || said.toLowerCase() === "new york", city = town ? said : "", state = (stateByCode(line(r.state, 40)) ?? stateByName(line(r.state, 40)) ?? (town ? undefined : inCity))?.code;
-    if (!f.contact && /^\p{Lu}[\p{L}.'-]+(?: \p{Lu}[\p{L}.'-]*){1,3}$/u.test(who) && title && near(s.people, who, title)) { f.contact = calm(who); f.contact_title = title; f.contact_source = `https://${a.domain}`; }
+    const who = line(r.contact, 60).replace(/(?:,\s*[A-Z][\w.&-]{0,7}\.?)+$/, ""), title = line(r.title, 80), said = line(r.city, 60), inCity = stateByName(said), town = !inCity || said.toLowerCase() === "new york", city = town ? said : "", state = (stateByCode(line(r.state, 40)) ?? stateByName(line(r.state, 40)) ?? (town ? undefined : inCity))?.code;
+    if (!f.contact && /^\p{Lu}[\p{L}.'-]+(?: \p{Lu}[\p{L}.'-]*){1,3}$/u.test(who) && title && near(s.people, who, title)) { f.contact = calm(who); f.contact_title = calm(unclip(s.people, title)); f.contact_source = `https://${a.domain}`; }
     if (!f.city && city && s.text.toLowerCase().includes(city.toLowerCase())) { f.city = calm(city); if (state) f.state = state; }
     else if (!f.state && !town && state) f.state = state;
     return [{ ...a, name, fields: f }];

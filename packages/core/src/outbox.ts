@@ -1,8 +1,12 @@
-import type { Draft } from "./drafts";
+import type { CallResult, Draft } from "./drafts";
 import { channelOf } from "./outreach";
 
 /** Days to wait before each follow-up: the second message, the third, and so on. */
 const WAIT = [3, 4, 5, 7];
+
+/** Days until an unanswered call comes back, and how often it does. */
+const AGAIN = 2, TRIES = 4;
+export const CALL_SAY: Record<CallResult, string> = { answered: "Answered", voicemail: "Voicemail", none: "No answer" };
 
 export const addDays = (day: string, n: number): string => {
   const [y, m, d] = day.split("-").map(Number);
@@ -24,7 +28,12 @@ export function outbox(drafts: Draft[], today: string): { todo: Todo[]; sent: Dr
   }
   const todo: Todo[] = [];
   for (const draft of drafts) {
-    if (draft.sent) continue;
+    if (draft.sent) {
+      const last = draft.calls?.at(-1);
+      // Nobody picked up: try again in two days, unless they answered some other way.
+      if (last && last.got !== "answered" && draft.calls!.length < TRIES && !replied.has(draft.accountId)) { const on = addDays(last.on, AGAIN); todo.push({ draft, state: on <= today ? "due" : "later", on }); }
+      continue;
+    }
     const prev = before.get(thread(draft))!.filter((x) => x.step < draft.step).sort((a, b) => b.step - a.step)[0];
     if (!prev) { todo.push({ draft, state: "ready" }); continue; }
     if (replied.has(draft.accountId)) continue;
@@ -40,13 +49,22 @@ export function outbox(drafts: Draft[], today: string): { todo: Todo[]; sent: Dr
   };
 }
 
+const settle = (d: Draft, calls: Draft["calls"]): Draft => { const last = calls?.at(-1), { calls: _c, sent: _s, replied: _r, ...rest } = d; return last ? { ...rest, calls, sent: last.on, ...(last.got === "answered" ? { replied: last.on } : {}) } : rest; };
+/** Writes down how a call went. */
+export const logCall = (d: Draft, got: CallResult, on: string): Draft => settle(d, [...(d.calls ?? []), { on, got }]);
+/** Takes the last one back. */
+export const undoCall = (d: Draft): Draft => settle(d, d.calls?.slice(0, -1));
+
+/** `call`: how the newest contact went, when that was a call. */
+export interface Touch { last: string; replied?: string; call?: CallResult }
 /** When each company was last written to or called, and when it replied. */
-export function touches(drafts: Draft[]): Map<string, { last: string; replied?: string }> {
-  const out = new Map<string, { last: string; replied?: string }>();
+export function touches(drafts: Draft[]): Map<string, Touch> {
+  const out = new Map<string, Touch>();
   for (const d of drafts) {
     if (!d.sent) continue;
     const t = out.get(d.accountId), replied = [t?.replied, d.replied].filter((x): x is string => !!x).sort().at(-1);
-    out.set(d.accountId, { last: t && t.last > d.sent ? t.last : d.sent, ...(replied ? { replied } : {}) });
+    const newer = !!t && t.last > d.sent, call = newer ? t.call : d.calls?.at(-1)?.got ?? (t?.last === d.sent ? t.call : undefined);
+    out.set(d.accountId, { last: newer ? t.last : d.sent, ...(replied ? { replied } : {}), ...(call ? { call } : {}) });
   }
   return out;
 }

@@ -19,7 +19,7 @@ export interface Provider {
   /** Short, cheap questions answered in JSON, on whichever free model has room. Providers without it use `complete`. */
   quick?(req: CompleteRequest): Promise<string>;
   /** Answers with web search. `pages` is the text of every page it opened. Only providers with free search have it. */
-  search?(req: CompleteRequest): Promise<{ text: string; pages: string }>;
+  search?(req: CompleteRequest & { /** Runs by itself in the background: leaves the allowance of the searches you start alone. */ spare?: boolean }): Promise<{ text: string; pages: string }>;
   /** Searches the web but doesn't hand over the pages, so what it says has to be checked by us. */
   find?(req: CompleteRequest): Promise<string>;
 }

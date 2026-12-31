@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { groupOf, typeOf, type ScoredAccount } from "@potluck/core";
@@ -29,7 +30,8 @@ export function CompanyPanel({ s, score = s.fit, onClose, top, nav, icons = fals
     return () => window.removeEventListener("keydown", k);
   }, [onClose, nav]);
   const step = "rounded-lg p-1.5 text-mute hover:bg-ink-3 hover:text-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent", still = !!nav?.moved;
-  return (
+  // On the body: inside the page, a phone's top bar covers the close button.
+  return createPortal(
     <>
       <motion.div className="fixed inset-0 z-40 bg-seed/20" custom={still} variants={FADE} initial="from" animate="in" exit="out" onClick={onClose} aria-hidden />
       <motion.aside role="dialog" aria-modal aria-label={a.name}
@@ -53,9 +55,10 @@ export function CompanyPanel({ s, score = s.fit, onClose, top, nav, icons = fals
         </div>
         {top}
         <H3>Why</H3>
-        <ul className="mb-5 space-y-1 text-sm">{s.why.length ? s.why.map((w, i) => <li key={`${i}-${w}`} className={cn(w.startsWith("-") ? "text-flesh-2" : w.startsWith("+") ? "text-rind" : "text-peach")}>{w}</li>) : <li className="text-mute">No rules matched.</li>}</ul>
+        <ul className="mb-6 divide-y divide-line border-y border-line text-sm">{s.why.length ? s.why.map((w, i) => { const m = w.match(/^([+-]\d[\d.]*) (.*)$/), tone = w.startsWith("-") ? "text-flesh-2" : w.startsWith("+") ? "text-rind" : "text-peach"; return <li key={`${i}-${w}`} className={cn("flex items-baseline justify-between gap-6 py-2.5", !m && tone)}>{m ? <><span className="min-w-0">{m[2]}</span><b className={cn("shrink-0 font-semibold tabular-nums", tone)}>{m[1]}</b></> : w}</li>; }) : <li className="py-2.5 text-mute">No rules matched.</li>}</ul>
         {children}
       </motion.aside>
-    </>
+    </>,
+    document.body,
   );
 }

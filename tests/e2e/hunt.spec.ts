@@ -26,8 +26,8 @@ test("find prospects: searches, checks each website, leaves out yours and poor f
   await page.getByRole("button", { name: "Add 1" }).click();
   await groq(page);
   await page.goto("/#/find");
-  await page.getByLabel("Who are you looking for").fill("AV integrators");
-  await page.getByRole("button", { name: "Find prospects" }).click();
+  await page.getByLabel("Who", { exact: true }).fill("AV integrators");
+  await page.getByRole("button", { name: "Find", exact: true }).last().click();
   const ask = page.getByRole("dialog", { name: /Turn on/ });
   await expect(ask).toContainText("api.gdeltproject.org");
   expect(asked.filter((a) => a.includes("browser_search"))).toHaveLength(0);
@@ -66,8 +66,8 @@ test("find without an AI: a chat app's list goes through the same website check"
   await start(page);
   await world(page);
   await page.goto("/#/find");
-  await page.getByLabel("Who are you looking for").fill("AV integrators");
-  await page.getByLabel("Who are you looking for").press("Enter");
+  await page.getByLabel("Who", { exact: true }).fill("AV integrators");
+  await page.getByLabel("Who", { exact: true }).press("Enter");
   await page.getByLabel("Paste companies").fill('{"companies":[{"name":"Acme AV","website":"acmeav.example","type":"AV integrators"},{"name":"Made Up Co","website":"madeup.example","type":"AV integrators"}]}');
   const results = page.getByRole("region", { name: "Results" });
   await expect(results.getByRole("row", { name: /^Acme AV/ })).toBeVisible({ timeout: 15_000 });
