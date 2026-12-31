@@ -34,7 +34,8 @@ export const SCENES: { name: string; says: string; from: string; play: (h: Hand)
   } },
   { name: "Write", says: "Your email, already written.", from: "prospects", play: async (h) => {
     await nav(h, "Drafts"); await h.rest(600);
-    await h.press(() => h.see("main button", /^Prairie Junction/)); await h.rest(2200);
+    await h.press(() => h.see("main button", /^Prairie Junction/)); await h.rest(700);
+    await h.point(() => h.see("main textarea")); await h.rest(2000);
     await h.press(() => h.see("main button", /^Mark sent/)); await h.rest(1200);
   } },
   { name: "Track", says: "Who answered, and who to call again.", from: "drafts", play: async (h) => {

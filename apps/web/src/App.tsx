@@ -44,7 +44,7 @@ export default function App() {
   /** Look around with sample data. Lives in memory; a reload or "Start your own" ends it. A saved workspace stays locked and untouched. */
   const look = async () => {
     const had = await vault.hasVault().catch(() => false);
-    try { const w = (await loadInside()).demoWorkspace(); vault.demo.on = true; vault.demo.saved = had; location.hash = "/dashboard"; setWs(w); setState("demo"); }
+    try { const w = (await loadInside()).demoWorkspace(); vault.demo.on = true; vault.demo.saved = had; location.hash = /^#\/?demo\/guide\b/.test(location.hash) ? "/guide" : "/dashboard"; setWs(w); setState("demo"); }
     catch { setState(had ? "locked" : "new"); }
   };
   const leave = useCallback(() => { vault.demo.on = false; vault.lock(); location.hash = ""; setWs(null); void vault.hasVault().then((h) => setState(h ? "locked" : "new"), () => setState("error")); }, []);

@@ -1,6 +1,6 @@
 # Potluck guide
 
-Everything Potluck does and how it works. For a two-minute overview, open the app and press **Tour** in the sidebar. The ⓘ next to each title in the app opens its section here.
+Everything Potluck does and how it works. To watch it work, open the [live demo](https://potluck-gtm.vercel.app/#demo/guide) or press **Guide** in the sidebar: Potluck runs on made-up companies while a mouse uses it. **Tour** next to it shows you around your own. The ⓘ next to each title in the app opens its section here.
 
 - [About](#about)
 - [Getting started](#getting-started)
