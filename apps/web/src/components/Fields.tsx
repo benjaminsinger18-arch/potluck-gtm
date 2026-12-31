@@ -2,7 +2,9 @@ import { useState, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import type { Account, Rule, SignalEvent } from "@potluck/core";
 import { SOURCES } from "@potluck/sources";
+import { colleagueWay } from "@/lib/reach";
 import { cn, sayDay } from "@/lib/utils";
+import { LinkedInIcon } from "./LinkedInIcon";
 
 /** Plain names for known columns. Any other column keeps the name you gave it. */
 export const NAMES: Record<string, string> = {
@@ -60,7 +62,7 @@ export function Lists({ a }: { a: Account }) {
     const some = open === k ? l.slice(0, 60) : l.slice(0, 5);
     return (
       <section key={k} className="mb-6"><h3 className="mb-2 text-xs font-semibold text-mute">{nameOf(k)}</h3>
-        <ul className="divide-y divide-line border-y border-line text-sm">{some.map((x, i) => { const cut = k === "people" ? x.indexOf(", ") : -1; return <li key={`${i}-${x}`} className={cut > 0 ? LINE : "py-2.5"}>{cut > 0 ? <><span className="shrink-0 font-medium">{x.slice(0, cut)}</span><span className="min-w-0 text-right text-mute">{x.slice(cut + 2).replace(/[\s,]+$/, "")}</span></> : x}</li>; })}</ul>
+        <ul className="divide-y divide-line border-y border-line text-sm">{some.map((x, i) => { const cut = k === "people" ? x.indexOf(", ") : -1; return <li key={`${i}-${x}`} className={cut > 0 ? LINE : "py-2.5"}>{cut > 0 ? <><a href={colleagueWay(a, x.slice(0, cut)).href} target="_blank" rel="noreferrer noopener" aria-label={`${x.slice(0, cut)} on LinkedIn`} className="inline-flex shrink-0 items-baseline gap-1.5 font-medium text-linkedin hover:underline"><LinkedInIcon size={13} className="translate-y-0.5" aria-hidden />{x.slice(0, cut)}</a><span className="min-w-0 text-right text-mute">{x.slice(cut + 2).replace(/[\s,]+$/, "")}</span></> : x}</li>; })}</ul>
         {l.length > 5 && <button type="button" className="tap mt-2 text-xs font-semibold text-rind hover:underline" onClick={() => setOpen(open === k ? "" : k)}>{open === k ? "Show less" : `Show all ${l.length}`}</button>}
       </section>
     );

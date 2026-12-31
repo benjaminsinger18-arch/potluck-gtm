@@ -28,7 +28,7 @@ export function WhoAsk() {
     toast(`${p.name} added`); close();
   };
   return (
-    <form aria-label="Who did you find?" onSubmit={(e) => { e.preventDefault(); save(); }} className="fixed right-4 bottom-20 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-line bg-ink-2 p-3 shadow-xl lg:bottom-4">
+    <form aria-label="Who did you find?" onSubmit={(e) => { e.preventDefault(); save(); }} className="rounded-xl border border-line bg-ink-2 p-3 shadow-xl">
       <div className="flex items-center justify-between gap-2 pl-1"><p className="truncate text-sm font-semibold">{link ? "And their name?" : `Who did you find at ${a.name}?`}</p><button type="button" aria-label="Close" onClick={close} className="grid size-8 shrink-0 place-items-center rounded-lg text-mute hover:bg-ink-3 hover:text-fg"><X size={15} aria-hidden /></button></div>
       <div className="mt-1.5 flex gap-2"><Input value={t} onChange={(e) => setT(e.target.value)} aria-label={link ? "Their name" : "Name or LinkedIn link"} placeholder={link ? "First and last name" : "Name or LinkedIn link"} maxLength={300} className="min-w-0 flex-1 py-2 text-sm" /><ShimmerButton size="sm" type="submit" disabled={!t.trim()}>Save</ShimmerButton></div>
     </form>

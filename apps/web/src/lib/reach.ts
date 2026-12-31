@@ -26,8 +26,8 @@ export function linkedinWay(a: Account, buyer: string): Way {
   if (/^https:\/\/([a-z]+\.)?linkedin\.com\/in\//i.test(own)) return { href: own, text: who || "LinkedIn profile", known: true };
   // LinkedIn has no address you can work out from a name. DuckDuckGo's "!ducky" opens its first result, and that is the profile itself.
   const exact = (x: string) => `"${x.replace(/[",]/g, " ").replace(/\s+/g, " ").trim()}"`;
-  // A name finds the person. A job title alone finds someone at another company with a similar name, so then the company has to match word for word.
-  const q = `!ducky site:linkedin.com/in ${who ? `${exact(who)} ${short(a.name)}` : `${exact(short(a.name))} ${buyer}`}`.trim();
+  // A name finds the person, without the middle initial few profiles carry. A job title alone finds someone at another company with a similar name, so then the company has to match word for word.
+  const q = `!ducky site:linkedin.com/in ${who ? `${exact(who.replace(/(\S)\s+[A-Z]\.?(?=\s+\S)/g, "$1"))} ${short(a.name)}` : `${exact(short(a.name))} ${buyer}`}`.trim();
   return { href: `https://duckduckgo.com/?q=${encodeURIComponent(q)}`, text: who ? `${who} on LinkedIn` : buyer ? `${buyer} on LinkedIn` : "People on LinkedIn", known: !!who };
 }
 
@@ -85,3 +85,6 @@ export function othersAt(a: Account, letter?: { subject: string; body: string })
     return ways.every((h) => has.includes(h)) || (lead(who) && lead(who) === text(a.fields.contact)) ? [] : [{ who, ways: ways.map((h) => ({ href: h.includes("@") ? mailto(h, letter) : `tel:${h.replace(/ ext.*$/, "").replace(/[^\d+]/g, "")}`, text: h, whose: who, known: true })) }];
   });
 }
+
+/** Somebody else who works there, on LinkedIn. The saved profile addresses belong to the contact alone. */
+export const colleagueWay = (a: Account, who: string): Way => text(a.fields.contact).toLowerCase() === who.toLowerCase() ? linkedinWay(a, "") : linkedinWay({ ...a, fields: { ...a.fields, contact: who, contact_linkedin: "", linkedin: "" } }, "");

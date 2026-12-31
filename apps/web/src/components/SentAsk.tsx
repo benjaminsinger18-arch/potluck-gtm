@@ -16,7 +16,7 @@ export function SentAsk() {
   return (
     <AnimatePresence>
       {list.length > 0 && <motion.section key="sent" aria-label="Did you send it?" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.18 }}
-        className="fixed right-4 bottom-20 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-line bg-ink-2 p-3 shadow-xl lg:bottom-4">
+        className="rounded-xl border border-line bg-ink-2 p-3 shadow-xl">
         <h2 className="px-1 text-sm font-semibold">Sent?</h2>
         <ul className="mt-1 max-h-60 overflow-y-auto">
           {list.map((o) => (

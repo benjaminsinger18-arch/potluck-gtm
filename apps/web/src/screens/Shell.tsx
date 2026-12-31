@@ -2,6 +2,7 @@ import { demo as demoState } from "@/lib/vault";
 import { toast } from "@/components/watermelon/toast";
 import { applyBrand } from "@/lib/brand";
 import { ContactRunner } from "@/components/ContactRunner";
+import { PhotoAsk } from "@/components/PhotoAsk";
 import { SentAsk } from "@/components/SentAsk";
 import { WebRunner } from "@/components/WebRunner";
 import { WhoAsk } from "@/components/WhoAsk";
@@ -260,7 +261,8 @@ export function Shell() {
   return (
     <div className="flex h-full">
       {demo && <SampleLinks />}
-      <ReachHost /><SentAsk /><WhoAsk />
+      <ReachHost />
+      <div className="fixed right-4 bottom-20 z-40 grid w-[min(22rem,calc(100vw-2rem))] gap-2 empty:hidden lg:bottom-4"><SentAsk /><WhoAsk /><PhotoAsk /></div>
       {!firstRun && <><ContactRunner /><WebRunner /></>}
       <Tour ready={ws.onboarded && r !== "onboarding"} quiet={demo} />
       {!firstRun && (

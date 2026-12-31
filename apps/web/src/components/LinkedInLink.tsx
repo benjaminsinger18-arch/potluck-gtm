@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import type { Account } from "@potluck/core";
 import { ensureDraft, keyOf } from "@/lib/draft";
-import { askWho, openedOne } from "@/lib/motion-out";
+import { askWho, openedOne, sawProfile } from "@/lib/motion-out";
 import { buyerOf, linkedinWay } from "@/lib/reach";
 import { useWs } from "@/lib/store";
 import { copyText } from "./AskAi";
@@ -11,7 +11,8 @@ export function LinkedInLink({ a, children, className, label, icon }: { a: Accou
   const { ws, update, scored } = useWs(), w = linkedinWay(a, buyerOf(ws, a));
   const copy = (e: MouseEvent) => {
     e.stopPropagation();
-    askWho(String(a.fields.contact ?? "").trim() ? null : a.id);
+    const named = !!String(a.fields.contact ?? "").trim();
+    askWho(named ? null : a.id); sawProfile(named ? a.id : null);
     const s = scored.find((x) => x.account.id === a.id);
     if (!s || !["A", "B", "C"].includes(s.tier)) return; // customers and excluded ones don't get cold messages
     const d = ensureDraft(update, ws, s, "linkedin");

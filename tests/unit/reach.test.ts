@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { buyerOf, emailWay, emailWays, likelyWay, linkedinWay, phoneWay, phoneWays } from "../../apps/web/src/lib/reach";
+import { buyerOf, colleagueWay, emailWay, emailWays, likelyWay, linkedinWay, phoneWay, phoneWays } from "../../apps/web/src/lib/reach";
 import type { Account } from "../../packages/core/src/index";
 
 const co = (name: string, fields: Account["fields"] = {}, lists: Account["lists"] = {}): Account => ({ id: "x", name, fields, lists, updatedAt: "" });
 const words = (h: string) => new URL(h).searchParams.get("q");
 
 describe("where the LinkedIn, phone and email buttons lead", () => {
+  it("opens a colleague's own LinkedIn, never the contact's profile", () => {
+    const a = co("Acme, Inc.", { contact: "Jo Park", contact_linkedin: "https://www.linkedin.com/in/jopark" });
+    expect(colleagueWay(a, "Jo Park").href).toBe("https://www.linkedin.com/in/jopark");
+    expect(words(colleagueWay(a, "Ann Lee").href)).toBe('!ducky site:linkedin.com/in "Ann Lee" Acme');
+    expect(words(colleagueWay(a, "William K. McGowan").href)).toBe('!ducky site:linkedin.com/in "William McGowan" Acme');
+  });
   it("LinkedIn looks for people, with the name people use and the job you sell to", () => {
     const w = linkedinWay(co("Esquire Bank, National Association"), "Chief Lending Officer");
     expect(w.href).toMatch(/^https:\/\/duckduckgo\.com\/\?q=!ducky/);

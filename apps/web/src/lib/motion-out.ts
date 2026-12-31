@@ -41,6 +41,12 @@ const whoSubs = new Set<() => void>();
 export const askWho = (id: string | null) => { who = id; whoSubs.forEach((f) => f()); };
 export const useWho = () => useSyncExternalStore((f) => { whoSubs.add(f); return () => { whoSubs.delete(f); }; }, () => who);
 
+/** Whose LinkedIn you opened last: a photo you paste next is theirs. */
+let seen: string | null = null;
+const seenSubs = new Set<() => void>();
+export const sawProfile = (id: string | null) => { seen = id; seenSubs.forEach((f) => f()); };
+export const useSeen = () => useSyncExternalStore((f) => { seenSubs.add(f); return () => { seenSubs.delete(f); }; }, () => seen);
+
 const OPEN = "potluck:reach";
 export type ReachAsk = { id: string; channel: "call" | "email"; /** The one pressed, when it isn't the best one. */ way?: Pick<Way, "text" | "whose"> };
 /** Opens the call or email box for a company, from any list or page. */

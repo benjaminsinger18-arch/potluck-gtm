@@ -165,3 +165,27 @@ test("phone: a company's close button is on top and closes it", async ({ page })
   await panel.getByRole("button", { name: "Close" }).click();
   await expect(panel).toHaveCount(0);
 });
+
+test("a photo copied from LinkedIn is pasted onto the person", async ({ page, context }) => {
+  await context.route(/^https:\/\/(?!127)/, (r) => r.fulfill({ contentType: "text/html", body: "<title>out</title>" }));
+  await page.goto("/#demo");
+  await expect(page.locator("main").getByText(/worth a call\.$/)).toBeVisible();
+  await page.goto("/#/prospects");
+  const row = page.getByRole("row", { name: /Prairie Junction State Bank/ }), popup = context.waitForEvent("page");
+  await row.getByRole("link", { name: /LinkedIn/ }).click();
+  await (await popup).close();
+  const ask = page.getByRole("region", { name: "Photo of Sheila Obermeyer" });
+  await expect(ask).toBeVisible();
+  const paste = (w: number, h: number) => page.evaluate(async ([w, h]) => {
+    const c = Object.assign(document.createElement("canvas"), { width: w, height: h }); c.getContext("2d")!.fillRect(0, 0, w!, h!);
+    const b = await new Promise<Blob>((ok) => c.toBlob((x) => ok(x!), "image/png")), d = new DataTransfer(); d.items.add(new File([b], "image.png", { type: "image/png" }));
+    document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }));
+  }, [w, h]);
+  await paste(900, 100);
+  await expect(page.getByText("That isn't a portrait")).toBeVisible();
+  await expect(row.locator("img[src^='data:image/jpeg']")).toHaveCount(0);
+  await paste(400, 400);
+  await expect(page.getByText("Photo added for Sheila Obermeyer")).toBeVisible();
+  await expect(row.locator("img[src^='data:image/jpeg']")).toHaveCount(1);
+  await expect(ask).toHaveCount(0);
+});

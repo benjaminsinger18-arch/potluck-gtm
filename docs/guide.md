@@ -355,7 +355,8 @@ Sources that search by name skip names too common to trust, like "First State Ba
 - **Likely address, not confirmed** is made from how a colleague's address is written.
 - **The web**, last: with an AI that can search, Potluck looks for a person when their website names nobody.
 - Found someone on LinkedIn yourself? Press the LinkedIn button at a company without a name, and paste the name or the profile link into the box that shows up.
-- **Photos** come only from the company's own team page, and only when the page ties the photo to that name. Else you see initials.
+- **People** on a company's panel: press a name to open that person on LinkedIn.
+- **Photos** come by themselves only from the company's own team page, and only when the page ties the photo to that name. Else you see initials. LinkedIn lets no program read its photos: open the profile, right-click the photo, copy it, and press Ctrl+V in Potluck. It stays on your device.
 - **No contact found** shows only when every place answered and none had anything.
 
 Some websites turn automated visits away. Potluck doesn't work around that, so those rely on the registers and the map.

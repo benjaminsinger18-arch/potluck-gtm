@@ -5,7 +5,7 @@ import { withFeature } from "./egress";
 import { siteFetch } from "./site";
 import * as vault from "./vault";
 
-/** Photos of contacts, only from the company's own pages and only when the page names the person in the picture. Kept small and encrypted. */
+/** Photos of contacts: from the company's own pages, only when the page names the person in the picture, or pasted by you. Kept small and encrypted. */
 const WEEK = 7 * 864e5, AT_ONCE = 2, SIZE = 112;
 interface Face { i: string | null; at: number }
 interface Ask { key: string; domain: string; name: string; from: string }
@@ -53,9 +53,22 @@ async function next() {
   finally { if (mine === gen) { running--; void next(); } }
 }
 
+const personOf = (a: Account) => String(a.fields.contact ?? "").trim();
+const keyFor = (a: Account) => (personOf(a) ? `${rootDomain(a.domain) || a.id}|${personOf(a).toLowerCase()}` : "");
+
+/** A photo you copied. It stays on this device, and no later lookup replaces it. False when it isn't a portrait. */
+export async function pasteFace(a: Account, file: Blob): Promise<boolean> {
+  const key = keyFor(a), mine = gen; if (!key) return false;
+  const src = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(file); }).catch(() => ""), i = src && await crop(src);
+  if (!i) return false;
+  await ready(); if (mine !== gen) return false;
+  all = { ...all, [key]: { i, at: Date.now() } }; tell(); keep();
+  return true;
+}
+
 /** Their photo, or null. Looked up when pictures are on. */
 export function useFace(a: Account, on: boolean): string | null {
-  const name = String(a.fields.contact ?? "").trim(), domain = on && name ? rootDomain(a.domain) : "", key = domain ? `${domain}|${name.toLowerCase()}` : "";
+  const name = personOf(a), domain = on && name ? rootDomain(a.domain) : "", key = keyFor(a);
   const face = useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => (key ? all[key]?.i ?? null : null));
   // The page their name came from is the best place to look.
   const source = String(a.fields.contact_source ?? "");
@@ -64,10 +77,10 @@ export function useFace(a: Account, on: boolean): string | null {
     const mine = gen;
     void ready().then(() => {
       const have = all[key];
-      if (mine !== gen || asked.has(key) || (have && (have.i || Date.now() - have.at < WEEK))) return;
+      if (mine !== gen || !domain || asked.has(key) || (have && (have.i || Date.now() - have.at < WEEK))) return;
       let from = ""; try { const u = new URL(source); if (rootDomain(u.hostname) === domain) from = u.pathname.replace(/^\/|\/$/g, ""); } catch { /* not a page */ }
       asked.add(key); queue.push({ key, domain: domain!, name, from }); void next();
     });
-  }, [key, source]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, source, domain]); // eslint-disable-line react-hooks/exhaustive-deps
   return face;
 }
