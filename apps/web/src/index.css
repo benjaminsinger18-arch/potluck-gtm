@@ -121,8 +121,12 @@
 .scene-box::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(27 34 51 / .62), rgb(27 34 51 / .28) 26%, transparent 42%); }
 .gleam { position: absolute; z-index: 1; left: 49%; top: 33%; width: 34%; height: 22%; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 205 92 / .75), rgb(255 190 70 / .25) 45%, transparent); mix-blend-mode: screen; animation: gleam 5s ease-in-out infinite alternate; }
 @keyframes gleam { from { opacity: .25; scale: .9; } to { opacity: 1; scale: 1.08; } }
-/* The picture at the foot of the menu fades into it. */
-.smith { mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent), linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-composite: intersect; filter: brightness(.8); opacity: .9; }
+/* The painting is the floor of the menu: edge to edge, melting up into the band and down behind the links. */
+.foot-art { position: absolute; z-index: -1; inset: auto 0 0; height: 23rem; isolation: isolate; background: var(--ink); pointer-events: none; }
+.foot-art img { filter: brightness(.85); }
+.foot-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--ink), transparent 34%, transparent 42%, color-mix(in srgb, var(--ink) 88%, transparent) 66%, var(--ink)); }
+/* With your own color, it is painted in that color. */
+:root[data-brand] .foot-art img { mix-blend-mode: luminosity; filter: brightness(.95) contrast(.9); }
 .edge-top::before { content: ""; position: absolute; inset: -1px 0 auto; height: 1px; background: var(--line); }
 /* Page tabs and the title under them are one band with one lamp. */
 .page-tabs::after { display: none; }
