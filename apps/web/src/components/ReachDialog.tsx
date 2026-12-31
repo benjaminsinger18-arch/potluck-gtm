@@ -1,44 +1,72 @@
-import { useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, FileText, Mail, Phone } from "lucide-react";
 import type { ScoredAccount } from "@potluck/core";
 import { ensureDraft, openDraft, keyOf } from "@/lib/draft";
 import { useLookup } from "@/lib/lookup";
+import { MAIL_APPS, composeTo, mailApp, onReach, setMailApp, telFor, voiceFor, type ReachAsk } from "@/lib/motion-out";
 import { buyerOf, emailWays, othersAt, phoneWay, phoneWays, type Way } from "@/lib/reach";
 import { useWs } from "@/lib/store";
-import { today } from "@/lib/utils";
+import { cn, today } from "@/lib/utils";
 import { copyText } from "./AskAi";
 import { Modal } from "./ui";
 import { LookButton } from "./Ways";
 import { ShimmerButton } from "./watermelon/shimmer-button";
 
-const BIG = "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-rind px-5 py-2.5 text-center font-semibold break-all text-on-rind hover:brightness-110";
+const ScanCode = lazy(() => import("./ScanCode"));
+const BIG = "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-rind px-5 py-2.5 text-center font-semibold break-words text-on-rind hover:brightness-110";
+/** A phone or tablet: it can call by itself. */
+const canDial = () => matchMedia("(pointer: coarse)").matches;
 
 /** One press from a row to the person: the number to call and whose it is, or the email to them, ready to send. */
-export function ReachDialog({ s, channel, onClose }: { s: ScoredAccount; channel: "call" | "email"; onClose: () => void }) {
+function ReachDialog({ s, channel, pick, onClose }: { s: ScoredAccount; channel: "call" | "email"; pick?: ReachAsk["way"]; onClose: () => void }) {
   const { ws, scored, update, note } = useWs(), now = scored.find((x) => x.account.id === s.account.id) ?? s, a = now.account, buyer = buyerOf(ws, a), call = channel === "call";
   const [made] = useState(() => ensureDraft(update, ws, s, channel)), d = ws.drafts.find((x) => keyOf(x) === keyOf(made)) ?? made, [used, setUsed] = useState(false);
-  const who = String(a.fields.contact ?? "").trim(), title = String(a.fields.contact_title ?? "").trim();
-  const ways = call ? phoneWays(a) : emailWays(a, buyer, d), main = ways[0], find = useLookup(a, main?.whose === who && !!who);
-  const other: { who: string; w: Way }[] = [...ways.slice(1).map((w) => ({ who: w.whose ?? "", w })), ...othersAt(a, call ? undefined : d).flatMap((o) => o.ways.filter((w) => w.href.startsWith(call ? "tel:" : "mailto:")).map((w) => ({ who: o.who, w })))].filter((o, i, l) => o.w.text !== main?.text && l.findIndex((x) => x.w.text === o.w.text) === i);
-  const mine = !!main && main.whose === who, search = call ? phoneWay(a) : emailWays(a, buyer, d, true)[0]!;
+  const who = String(a.fields.contact ?? "").trim(), title = String(a.fields.contact_title ?? "").trim(), [app, setApp] = useState(mailApp), [chosen, choose] = useState(pick?.text);
+  const ways = call ? phoneWays(a) : emailWays(a, buyer, d), best = ways[0], find = useLookup(a, best?.whose === who && !!who, true);
+  const all: Way[] = [...ways, ...othersAt(a, call ? undefined : d).flatMap((o) => o.ways.filter((w) => w.href.startsWith(call ? "tel:" : "mailto:")).map((w) => ({ ...w, whose: o.who })))].filter((w, i, l) => l.findIndex((x) => x.text === w.text) === i);
+  const main = all.find((w) => w.text === chosen) ?? best, other = all.filter((w) => w !== main);
+  const mine = !!main && main.whose === who, search = call ? phoneWay(a) : emailWays(a, buyer, d, true)[0]!, form = !!main && /^https?:/.test(main.href);
+  const said = !main ? "" : mine ? title : main.whose?.includes(", ") ? "" : who ? `Ask for ${who}${title ? `, ${title}` : ""}` : buyer ? `Ask for the ${buyer}` : "";
   const mark = () => { update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) ? { ...x, sent: today() } : x)) })); note(`${call ? "Called" : "Wrote to"} ${a.name}`, "decision"); onClose(); };
+  const did = () => setUsed(true), away = { target: "_blank", rel: "noreferrer noopener" }, phone = canDial();
+  // A colleague's email shouldn't start with somebody else's name.
+  const first = main && !mine && main.whose?.includes(", ") ? main.whose.split(" ")[0]! : "", letter = first ? { subject: d.subject, body: d.body.replace(/^(Hi|Hello|Hey) [^\n,]+/, `$1 ${first}`) } : d;
   return (
     <Modal open onClose={onClose} title={`${call ? "Call" : "Email"} ${a.name}`}>
       {main ? <>
         <p className="text-lg font-semibold">{mine ? who : main.whose}</p>
-        <p className="text-sm text-mute">{mine ? title : who ? `Ask for ${who}${title ? `, ${title}` : ""}` : buyer ? `Ask for the ${buyer}` : ""}</p>
-        {!call && <div className="mt-4 max-h-[38dvh] overflow-y-auto rounded-xl border border-line bg-ink-2 p-4 text-sm"><p className="font-semibold">{d.subject}</p><p className="mt-2 leading-6 whitespace-pre-wrap text-zinc-300">{d.body}</p></div>}
-        <a href={main.href} data-reach onClick={() => setUsed(true)} className={`${BIG} mt-4`}>{call ? <Phone size={18} className="shrink-0" aria-hidden /> : <Mail size={18} className="shrink-0" aria-hidden />} {call ? "Call" : "Email"} {main.text}</a>
+        {said && <p className="text-sm text-mute">{said}</p>}
+        {call ? <div className="mt-4 flex flex-wrap items-center gap-5">
+          <div className="min-w-0 flex-1 basis-56">
+            <p className="font-display text-3xl font-bold tracking-tight whitespace-nowrap tabular-nums">{main.text}</p>
+            {phone ? <a href={telFor(main.text)} data-reach onClick={did} className={`${BIG} mt-4`}><Phone size={18} className="shrink-0" aria-hidden /> Call now</a>
+              : <a href={voiceFor(main.text)} data-reach onClick={did} {...away} className={`${BIG} mt-4`}><Phone size={18} className="shrink-0" aria-hidden /> Call with Google Voice</a>}
+          </div>
+          {!phone && <figure className="mx-auto shrink-0 text-center"><Suspense fallback={<div className="size-32 rounded-xl bg-white" />}><ScanCode value={telFor(main.text)} label={`Scan to call ${main.text}`} /></Suspense><figcaption className="mt-1.5 text-xs text-mute">Scan to call from your phone</figcaption></figure>}
+        </div> : form ? <a href={main.href} data-reach onClick={() => { did(); void copyText(d.body, "Message copied. Paste it in their form."); }} {...away} className={`${BIG} mt-4`}><ExternalLink size={18} className="shrink-0" aria-hidden /> Open their contact form</a> : <>
+          <p className="mt-1 font-semibold break-all">{main.text}</p>
+          <a href={composeTo(app, main.text, letter)} data-reach onClick={did} {...(app === "app" ? {} : away)} className={`${BIG} mt-4`}><Mail size={18} className="shrink-0" aria-hidden /> Open in {MAIL_APPS.find((m) => m.id === app)!.label}</a>
+          <div role="group" aria-label="Where to write it" className="mt-2 flex justify-center gap-1 text-xs">{MAIL_APPS.map((m) => <button key={m.id} type="button" aria-pressed={m.id === app} onClick={() => { setApp(m.id); setMailApp(m.id); }} className={cn("tap rounded-lg px-2.5 py-1 font-medium", m.id === app ? "bg-ink-3 text-fg" : "text-mute hover:text-fg")}>{m.label}</button>)}</div>
+        </>}
+        <div className="mt-4 max-h-[34dvh] overflow-y-auto rounded-xl border border-line bg-ink-2 p-4 text-sm">{!call && <p className="mb-2 font-semibold">{d.subject}</p>}<p className="leading-6 whitespace-pre-wrap text-zinc-300">{letter.body}</p></div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <ShimmerButton size="sm" variant="ghost" onClick={() => copyText(main.text)}><Copy size={14} /> Copy {call ? "number" : "address"}</ShimmerButton>
-          <ShimmerButton size="sm" variant="ghost" onClick={() => openDraft(d)}><FileText size={14} /> {call ? "Open the script" : "Edit the email"}</ShimmerButton>
+          {!form && <ShimmerButton size="sm" variant="ghost" onClick={() => { did(); void copyText(main.text); }}><Copy size={14} /> Copy {call ? "number" : "address"}</ShimmerButton>}
+          <ShimmerButton size="sm" variant="ghost" onClick={() => { onClose(); openDraft(d); }}><FileText size={14} /> Edit the {call ? "script" : "email"}</ShimmerButton>
           {used && !d.sent && <ShimmerButton size="sm" onClick={mark}><Check size={14} /> Mark {call ? "called" : "sent"}</ShimmerButton>}
         </div>
-      </> : find.busy ? <p className="py-6 text-center font-medium" role="status">Finding the right {call ? "number" : "address"}</p>
-        : <><p className="font-semibold">{find.canLook ? `No ${call ? "number" : "address"} yet.` : `No ${call ? "number" : "address"} found.`}</p>
-          {!find.canLook && <a href={search.href} target="_blank" rel="noreferrer noopener" className={`${BIG} mt-4`}><ExternalLink size={18} aria-hidden /> {search.text}</a>}</>}
-      {other.length > 0 && <div className="mt-5 border-t border-line pt-4"><p className="text-sm font-semibold">Others there</p><ul className="mt-2 space-y-2 text-sm">{other.slice(0, 6).map((o) => <li key={o.w.text} className="flex flex-wrap items-baseline justify-between gap-x-4"><span className="min-w-0 text-mute">{o.who}</span><a href={o.w.href} data-reach onClick={() => setUsed(true)} className="tap font-semibold break-all text-rind hover:underline">{o.w.text}</a></li>)}</ul></div>}
-      {find.canLook && !(find.busy && !main) && <LookButton {...find} />}
+      </> : find.busy ? <div className="py-6 text-center" role="status"><p className="font-medium">Finding the {buyer || "right person"}</p><p className="mx-auto mt-1 max-w-sm text-sm text-mute">Asks their website, public registers and the map. They only see the company's name, town and web address.</p></div>
+        : <><p className="font-semibold">No {call ? "number" : "address"} found.</p>
+          <a href={search.href} data-reach {...away} className={`${BIG} mt-4`}><ExternalLink size={18} aria-hidden /> {search.text}</a></>}
+      {main && find.busy && <p className="mt-4 text-sm text-mute" role="status">Still looking for somebody's own {call ? "number" : "address"}</p>}
+      {other.length > 0 && <div className="mt-5 border-t border-line pt-4"><p className="text-sm font-semibold">Others there</p><ul className="mt-2 space-y-2 text-sm">{other.slice(0, 6).map((w) => <li key={w.text} className="flex flex-wrap items-baseline justify-between gap-x-4"><span className="min-w-0 text-mute">{w.whose}</span><button type="button" onClick={() => choose(w.text)} className="tap text-left font-semibold break-all text-rind hover:underline">{w.text}</button></li>)}</ul></div>}
+      {find.canLook && !find.busy && <LookButton {...find} />}
     </Modal>
   );
+}
+
+/** Listens for a press on any call or email icon, wherever it is. */
+export function ReachHost() {
+  const { scored } = useWs(), [ask, setAsk] = useState<ReachAsk | null>(null), s = ask && scored.find((x) => x.account.id === ask.id);
+  useEffect(() => onReach(setAsk), []);
+  return ask && s ? <ReachDialog key={`${ask.id} ${ask.channel}`} s={s} channel={ask.channel} pick={ask.way} onClose={() => setAsk(null)} /> : null;
 }

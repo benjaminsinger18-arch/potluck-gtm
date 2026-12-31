@@ -23,8 +23,13 @@ describe("whose number and address it is", () => {
     expect(a.fields).toMatchObject({ phone: "(401) 555-0102", phone_for: "Lee Park", contact: "Lee Park" });
     expect(a.fields.contact_title).toBeUndefined(); expect(a.fields.contact_backup).toBeUndefined();
   });
+  it("puts a person's own number before one you brought, and keeps yours as the main line", () => {
+    const got = { fields: { phone: "(401) 555-0100", phone_for: "Lee Park" } }, b = mergeResult(co("Acme", { phone: "(401) 555-0111" }), got, "website");
+    expect([b.fields.phone, b.fields.main_phone]).toEqual(["(401) 555-0100", "(401) 555-0111"]);
+    expect(mergeResult(co("Acme", { phone: "(401) 555-0111", contact: "Jan Roe" }), got, "website").fields.phone).toBe("(401) 555-0111"); // the number you have for your own contact
+  });
   it("leaves your own number alone and doesn't say it is somebody's", () => {
-    const a = mergeResult(co("Acme", { phone: "(401) 555-0111" }), { fields: { phone: "(401) 555-0100", phone_for: "Lee Park" } }, "website");
+    const a = mergeResult(co("Acme", { phone: "(401) 555-0111" }), { fields: { phone: "(401) 555-0100", phone_for: "Main line" } }, "website");
     expect(a.fields.phone).toBe("(401) 555-0111"); expect(a.fields.phone_for).toBeUndefined();
     expect(phoneWay(a).whose).toBe("Company number");
   });

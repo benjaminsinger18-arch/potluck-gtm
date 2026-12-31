@@ -114,7 +114,7 @@ The first screen asks you to set a password. It creates an encrypted vault in th
 - **Saving:** every change is encrypted and saved within a moment, and again when you close or hide the tab. There is no save button.
 
 What leaves your device:
-- **Nothing,** until you turn on a data source or pick a cloud AI provider. Setup turns on the sources that fit your field. They send only when you press **Find info** or **Find**, or open a company while **Their website** is on (it reads that company's own site).
+- **Nothing,** until you turn on a data source or pick a cloud AI provider. Setup turns on the sources that fit your field. They send only when you press **Find info**, **Find contacts**, **Find**, or the call or email icon of a company you have nobody at, or open a company while **Their website** is on (it reads that company's own site).
 - Every outbound request is listed in the **activity log** (the "lookups" counter in the menu, also under Settings → Privacy). Requests to hosts you haven't turned on are blocked, and shown as blocked.
 
 ## Setup wizard and packs
@@ -483,7 +483,15 @@ The **Act now** tab lists new triggers on group A and B accounts that don't have
 
 When the best answer isn't there, Potluck uses the next best one and says whose it is: a senior person who can point you on, the main line, a shared inbox, their contact form, or a search. A **likely address** is worked out only when at least two colleagues' printed addresses follow one pattern, and it is marked as not confirmed. LinkedIn opens a people search for that person at that company; Potluck doesn't read LinkedIn.
 
-In every list, the three icons do one thing each. **Phone** shows who you are about to call and a button that calls. **Email** shows the message to that person and a button that opens it in your mail app. **LinkedIn** opens in a new tab.
+In every list, the three icons do one thing each. They work the same on the Dashboard, in Prospects, on a company and on a draft.
+
+- **Call** shows who it is, their number and your script. On a phone, **Call now** dials. On a computer, scan the code with your phone's camera to dial there, or press **Call with Google Voice**. The code is drawn on your own screen; nothing is sent.
+- **Email** shows the message to that person. **Open in Gmail** starts it in a new tab with the address, subject and text filled in. Pick **Outlook** or **Mail app** under it, and Potluck remembers. You press send.
+- **LinkedIn** opens the person in a new tab, with your message already copied, ready to paste. Their own page when the company links to it, else a search for their name and company.
+
+When nobody is known yet, pressing Call or Email looks for them first: on the company's website, in public registers and on the map.
+
+**Outside the US:** many European companies must print who runs them, with a phone number and an address, on a legal page (Impressum, mentions légales). Potluck reads it, writes the numbers with their country code and puts the job titles in English.
 
 Three tabs, one for each way to reach out: **Cold email**, **LinkedIn** and **Call script**. Each has its own drafts and templates.
 
@@ -624,7 +632,7 @@ On the command line, keys go in your OS keychain instead: see [`key`](#key).
 Settings → **Your style**. Everything is optional and stays in your encrypted vault.
 
 - **Your voice:** paste emails or posts you wrote, or your company's style guide. Add how it should sound, words to never use, and true things you may say, like "SOC 2 certified". Every message AI writes for you gets these, with the privacy shield on. Potluck also shows the habits it sees in your writing, measured on your device. A draft that uses one of your never-use words is marked, with or without AI.
-- **Your look:** type your website to get its logo and main color, or pick them yourself. Potluck's menu, buttons and links take your color, in light and dark. The website lookup goes through Potluck's server, which keeps nothing.
+- **Your look:** type your website to get its logo and main color, or pick them yourself. Buttons and links take your color, in light and dark. The rest keeps Potluck's own look, so nothing clashes. The first dot, Potluck gold, turns it off. The website lookup goes through Potluck's server, which keeps nothing.
 
 **Keyboard:** ⌘K / Ctrl+K opens the command palette (jump to any screen, import, find info, draft, lock). Esc closes dialogs.
 

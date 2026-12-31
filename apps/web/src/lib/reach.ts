@@ -20,7 +20,9 @@ export interface Way { href: string; text: string; /** Whose it is: a name, a te
 
 /** Their own profile when we have it. Else people at that company: the contact by name, or whoever holds your buyer's job. */
 export function linkedinWay(a: Account, buyer: string): Way {
-  const own = text(a.fields.linkedin), stand = text(a.fields.contact_backup), who = stand ? "" : text(a.fields.contact);
+  const own = text(a.fields.linkedin), who = text(a.fields.contact);
+  const profile = text(a.fields.contact_linkedin);
+  if (/^https:\/\/([a-z]+\.)?linkedin\.com\/in\//i.test(profile) && text(a.fields.contact)) return { href: profile, text: `${text(a.fields.contact)} on LinkedIn`, known: true };
   if (/^https:\/\/([a-z]+\.)?linkedin\.com\/in\//i.test(own)) return { href: own, text: who || "LinkedIn profile", known: true };
   return { href: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${short(a.name)} ${who || buyer}`.trim())}`, text: who ? `${who} on LinkedIn` : buyer ? `${buyer} on LinkedIn` : "People on LinkedIn", known: !!who };
 }

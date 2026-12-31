@@ -125,13 +125,19 @@ test("write or call straight from a row, with the number in sight", async ({ pag
   const main = page.locator("main");
   await main.getByRole("button", { name: "Call Palouse Country Bank" }).click();
   const box = page.getByRole("dialog");
-  await expect(box.getByRole("link", { name: "Call (509) 555-0186" })).toHaveAttribute("href", "tel:5095550186");
-  await box.getByRole("button", { name: "Open the script" }).click();
+  await expect(box.getByText("(509) 555-0186", { exact: true })).toBeVisible();
+  // On a computer: a call in the browser, or a code that puts the number on your phone. The script is right there.
+  await expect(box.getByRole("link", { name: "Call with Google Voice" })).toHaveAttribute("href", /voice\.google\.com.*%2B15095550186$/);
+  await expect(box.getByRole("img", { name: "Scan to call (509) 555-0186" })).toBeVisible();
+  await expect(box).toContainText("Know first");
+  await box.getByRole("button", { name: "Edit the script" }).click();
   await expect(page.locator("main h1")).toHaveText("Drafts");
   await expect(page.getByRole("article")).toContainText("Palouse Country Bank");
   await page.goto("/#/prospects");
   await main.getByRole("button", { name: "Email Driftless State Bank" }).click();
-  await expect(box.getByRole("link", { name: /^Email \S+@/ })).toHaveAttribute("href", /^mailto:[^?]+@[^?]+\?subject=/);
+  await expect(box.getByRole("link", { name: "Open in Gmail" })).toHaveAttribute("href", /^https:\/\/mail\.google\.com\/.*to=[^&]+%40[^&]+&su=[^&]+&body=/);
+  await box.getByRole("button", { name: "Mail app" }).click();
+  await expect(box.getByRole("link", { name: "Open in Mail app" })).toHaveAttribute("href", /^mailto:[^?]+@[^?]+\?subject=/);
   await box.getByRole("button", { name: "Close" }).click();
   // LinkedIn needs no box: it opens the person in a new tab.
   const li = main.getByRole("link", { name: "LinkedIn for Driftless State Bank" });
@@ -140,7 +146,8 @@ test("write or call straight from a row, with the number in sight", async ({ pag
   await page.getByRole("row", { name: /^Penobscot Valley Bank/ }).click();
   const panel = page.getByRole("dialog");
   await expect(panel.getByRole("link", { name: "(207) 555-0143" }).first()).toBeVisible();
-  for (const k of ["Cold email", "LinkedIn", "Call script"]) await expect(panel.getByRole("button", { name: k, exact: true })).toBeVisible();
+  for (const k of ["Email", "Call"]) await expect(panel.getByRole("button", { name: k, exact: true })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "LinkedIn", exact: true })).toHaveAttribute("target", "_blank");
   // On a phone the same three sit under the name, in words.
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });

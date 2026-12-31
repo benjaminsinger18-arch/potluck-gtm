@@ -12,6 +12,7 @@ import { coinsOf } from "@/lib/coins";
 import { CAN_APOLLO } from "@/lib/meta";
 import { sayChange } from "@/components/Fields";
 import { CompanyTable } from "@/components/CompanyTable";
+import { FindContacts } from "@/components/FindContacts";
 import { openSent } from "@/lib/draft";
 import { SectionTitle, TierBadge } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
@@ -24,7 +25,7 @@ function Panel({ title, to, label = "All", children, flush }: { title: ReactNode
   return (
     <section className="panel min-w-0 overflow-hidden rounded-2xl">
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-line px-5 py-3">
-        <h2 className="text-base font-semibold">{title}</h2>
+        <h2 className="font-display text-xl font-bold tracking-tight">{title}</h2>
         {to && <button type="button" onClick={to} className="flex items-center gap-1 rounded-md text-xs text-mute hover:text-zinc-100">{label} <ArrowRight size={13} /></button>}
       </div>
       <div className={cn(!flush && "p-5")}>{children}</div>
@@ -122,6 +123,7 @@ export function Dashboard() {
       </div>
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <Panel flush title={list === "prospects" ? "Top prospects" : "Top companies"} to={ws.accounts.length ? () => openAccounts("all", undefined, list) : undefined}>
+          <FindContacts list={top.map((s) => s.account)} />
           {top.length ? <CompanyTable rows={top} reach icons={!!ws.icons} touched={touched} onOpen={(id) => openAccounts("all", id, list)} />
             : <div className="flex flex-col items-center gap-3 px-4 py-12 text-sm text-mute">None yet.{!ws.accounts.length && <ShimmerButton variant="ghost" onClick={() => openOn("potluck:import")}>Add companies</ShimmerButton>}</div>}
         </Panel>

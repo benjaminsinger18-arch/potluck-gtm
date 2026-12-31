@@ -7,6 +7,7 @@ import mist from "@/art/mist.webp";
 import moonlit from "@/art/moonlit.webp";
 import ripples from "@/art/ripples.webp";
 import seeker from "@/art/seeker.webp";
+import seekerSmall from "@/art/seeker-s.webp";
 import wanderer from "@/art/wanderer.webp";
 
 /** A painting for each page, all in the public domain. Who painted what is in the guide, under "Paintings". `at` is the part to keep in view. */
@@ -22,6 +23,13 @@ export function Art({ doc }: { doc?: DocId }) {
   const p = doc && PICTURES[doc];
   return p ? <div className={cn("art", p.wide && "art-wide", p.slim && "art-slim")} aria-hidden><img src={p.src} alt="" style={{ objectPosition: p.at }} decoding="async" /></div> : null;
 }
+
+/** The same painting carried on behind the rest of the page, far out of focus, so the panels stand in the scene. */
+const ROOMS: Record<string, string> = { dashboard: cavern, find: seeker, market: seeker, lookalike: seeker, prospects: moonlit, accounts: mist, signals: ripples, drafts: forge, playbook: forge, scoring: forge, settings: forge };
+export const Room = ({ page }: { page: string }) => (ROOMS[page] ? <div className="room" aria-hidden><div><img key={page} src={ROOMS[page]} alt="" decoding="async" /></div></div> : null);
+
+/** The gold on the horizon, at the head of a popup. */
+export const Horizon = () => <img src={seekerSmall} alt="" aria-hidden decoding="async" />;
 
 /** The Wanderer and the dwarf, at the foot of the menu. */
 export const Wanderer = ({ className }: { className?: string }) => <img src={wanderer} alt="" className={cn("object-cover object-[50%_20%]", className)} decoding="async" />;

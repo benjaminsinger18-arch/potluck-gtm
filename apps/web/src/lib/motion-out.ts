@@ -1,0 +1,31 @@
+import type { Way } from "./reach";
+
+/** Where an email opens. Many computers have no mail app set up, and then a plain mail link does nothing at all. */
+export type MailApp = "gmail" | "outlook" | "app";
+export const MAIL_APPS: { id: MailApp; label: string }[] = [{ id: "gmail", label: "Gmail" }, { id: "outlook", label: "Outlook" }, { id: "app", label: "Mail app" }];
+const KEY = "potluck-mail";
+export const mailApp = (): MailApp => { try { const v = localStorage.getItem(KEY); return MAIL_APPS.some((m) => m.id === v) ? (v as MailApp) : "gmail"; } catch { return "gmail"; } };
+export const setMailApp = (m: MailApp) => { try { localStorage.setItem(KEY, m); } catch { /* storage off */ } };
+
+/** A new message to them in your mail, with the subject and the words filled in. You still press send. */
+export function composeTo(app: MailApp, to: string, letter?: { subject: string; body: string }): string {
+  const e = encodeURIComponent, s = letter?.subject ?? "", b = letter?.body ?? "";
+  if (app === "gmail") return `https://mail.google.com/mail/?view=cm&fs=1&tf=1&to=${e(to)}&su=${e(s)}&body=${e(b)}`;
+  if (app === "outlook") return `https://outlook.office.com/mail/deeplink/compose?to=${e(to)}&subject=${e(s)}&body=${e(b)}`;
+  return `mailto:${to}?subject=${e(s)}&body=${e(b)}`;
+}
+
+/** The number the way a phone wants it: with the country, and the extension dialled after a pause. */
+export function dial(text: string): { full: string; ext: string } {
+  const ext = text.match(/(?:ext|x)\.?\s*(\d+)$/i)?.[1] ?? "", d = text.replace(/(?:ext|x)\.?\s*\d+$/i, "").replace(/[^\d+]/g, "");
+  return { full: d.startsWith("+") ? d : d.length === 10 ? `+1${d}` : d.length === 11 && d[0] === "1" ? `+${d}` : d, ext };
+}
+/** What a phone's camera reads: scan it and the number is on the phone, ready to call. */
+export const telFor = (text: string) => { const { full, ext } = dial(text); return `tel:${full}${ext ? `,${ext}` : ""}`; };
+export const voiceFor = (text: string) => `https://voice.google.com/u/0/calls?a=nc,${encodeURIComponent(dial(text).full)}`;
+
+const OPEN = "potluck:reach";
+export type ReachAsk = { id: string; channel: "call" | "email"; /** The one pressed, when it isn't the best one. */ way?: Pick<Way, "text" | "whose"> };
+/** Opens the call or email box for a company, from any list or page. */
+export const openReach = (id: string, channel: "call" | "email", way?: ReachAsk["way"]) => { window.dispatchEvent(new CustomEvent<ReachAsk>(OPEN, { detail: { id, channel, way } })); };
+export const onReach = (f: (x: ReachAsk) => void) => { const h = (e: Event) => f((e as CustomEvent<ReachAsk>).detail); window.addEventListener(OPEN, h); return () => window.removeEventListener(OPEN, h); };

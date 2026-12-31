@@ -60,13 +60,29 @@ export function linksFrom(html: string, base: string): Link[] {
 }
 /** The page that lists who runs the company, not a loan officers' or cash-management page. */
 const TEAM = /\b(?:team|leadership|our-people|management|officers|executives?|staff)\b/i, NOT_TEAM = /mortgage|lending|loan|treasury|cash|wealth|property|\.(?:pdf|jpe?g|png)$/i;
-const PAGES = { about: /\b(about|company|who-we-are)/i, careers: /\b(careers?|jobs?|join-us|join-our-team)\b/i, contact: /\bcontact/i };
+const PAGES = { about: /\b(about|company|who-we-are)/i, careers: /\b(careers?|karriere|carri[eè]res?|jobs?|join-us|join-our-team)\b/i, contact: /\b(?:contact|kontakt|contatt)/i };
+
+/** The person's own LinkedIn page, when the company links to it: their last name has to be in the address. */
+export function profileOf(html: string, name: string): string | undefined {
+  const words = name.replace(/,? (?:Jr|Sr|II|III|IV)\.?$/, "").toLowerCase().normalize("NFD").replace(/[^a-z\s-]/g, "").split(/[\s-]+/).filter((w) => w.length > 1), last = words.at(-1) ?? "", first = words[0] ?? "";
+  if (last.length < 2) return undefined;
+  const all = [...new Set([...html.matchAll(/https?:\/\/(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([\w%.-]+)/gi)].map((m) => { let s = m[1]!; try { s = decodeURIComponent(s); } catch { /* as written */ } return `${m[0]} ${s.toLowerCase().normalize("NFD").replace(/[^a-z-]/g, "")}`; }))].map((x) => x.split(" ") as [string, string]);
+  // First and last name, or a last name with the right initial in front: jsmith, smith-jane.
+  const hit = all.find(([, s]) => s.includes(last) && s.includes(first)) ?? all.find(([, s]) => last.length > 3 && s.replace(/-/g, "").startsWith(`${first[0]}${last}`));
+  return hit?.[0].replace(/^https?:\/\/(?:[a-z]{2,3}\.)?/, "https://www.");
+}
+
+/** The same company under another address: beumer.com and beumergroup.com, but not hp.com for polycom.com. */
+export function sameCompany(host: string, a: Pick<Account, "name" | "domain">): boolean {
+  const to = rootDomain(host), was = rootDomain(a.domain ?? ""), key = (d?: string) => (d ?? "").split(".")[0]!.replace(/[^a-z\d]/g, ""), x = key(to), y = key(was), n = norm(a.name).replace(/[^a-z\d]/g, "");
+  return !!to && (to === was || x === y || [y, n].some((k) => k.length > 3 && x.length > 3 && (x.startsWith(k) || k.startsWith(x))));
+}
 
 /** You already have someone there: their title, number and address must not turn into somebody else's. */
 function keepYours(a: Account, r: SourceResult): SourceResult {
   const mine = String(a.fields.contact ?? "").trim(), f = r.fields ?? {};
   if (!mine || a.fields._src_contact || mine === f.contact) return r;
-  const { contact, contact_title: _t, contact_source: _s, contact_backup: _b, email_likely: _l, ...rest } = f;
+  const { contact, contact_title: _t, contact_source: _s, contact_backup: _b, contact_linkedin: _p, email_likely: _l, ...rest } = f;
   for (const k of ["phone", "email"]) if (rest[`${k}_for`] === contact) { delete rest[k]; delete rest[`${k}_for`]; }
   return { ...r, fields: rest };
 }
@@ -81,20 +97,23 @@ export const websiteSource: Source = {
   browser: false,
   async run(a, ctx) {
     if (!a.domain) return {};
-    const buyer = (ctx.buyer ?? "").trim(), key = `site6:${a.domain}:${buyer.toLowerCase()}`, had = await ctx.cache?.get(key);
+    const buyer = (ctx.buyer ?? "").trim(), key = `site7:${a.domain}:${buyer.toLowerCase()}`, had = await ctx.cache?.get(key);
     if (had) return keepYours(a, had as SourceResult);
-    const base = `https://${a.domain}/`;
+    let landed = "";
     const load = async (path: string, dead?: () => void) => {
-      try { const r = await ctx.fetch(`https://${a.domain}/${path}`, { signal: ctx.signal ? AbortSignal.any([ctx.signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000), headers: { accept: "text/html" } }); if (r.status === 502 || r.status === 504) dead?.(); return r.ok ? (await r.text()).slice(0, 400_000) : ""; }
+      try { const r = await ctx.fetch(`https://${host}/${path}`, { signal: ctx.signal ? AbortSignal.any([ctx.signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000), headers: { accept: "text/html" } }); if (r.status === 502 || r.status === 504) dead?.(); if (!path && r.ok) landed = r.headers.get("x-host") || (r.url ? new URL(r.url).hostname : ""); return r.ok ? (await r.text()).slice(0, 400_000) : ""; }
       catch (e) { if ((e as Error).name === "LimitError") throw e; dead?.(); return ""; }
     };
-    let down = false;
-    const robots = (await load("robots.txt", () => { down = true; })).slice(0, 100_000);
+    let down = false, host = a.domain;
+    let robots = (await load("robots.txt", () => { down = true; })).slice(0, 100_000);
     if (ctx.signal?.aborted) return {};
     if (down) throw new Error("Website did not answer"); // the other pages would each wait just as long
     if (robotsBlocks(robots, "/")) return { notes: ["Website asks not to be scanned"] };
-    const home = await load(""), links = linksFrom(home, base), own = (u: URL) => rootDomain(u.hostname) === rootDomain(a.domain);
-    const all = await crawl(a.domain, home, robots, buyer, (p) => load(p)), teamHtml = all.filter((p) => TEAM.test(p.path.replace(/[-_]/g, " ")) && !NOT_TEAM.test(p.path)).map((p) => p.html).join(" ");
+    const home = await load("");
+    // acme.com that answers as www.acme.com, or that moved to acmegroup.com. Never on to a buyer's site.
+    if (landed && landed !== host && sameCompany(landed, a)) { host = landed; robots = (await load("robots.txt")).slice(0, 100_000) || robots; if (robotsBlocks(robots, "/")) return { notes: ["Website asks not to be scanned"] }; }
+    const links = linksFrom(home, `https://${host}/`), own = (u: URL) => rootDomain(u.hostname) === rootDomain(host);
+    const all = await crawl(host, home, robots, buyer, (p) => load(p)), teamHtml = all.filter((p) => TEAM.test(p.path.replace(/[-_]/g, " ")) && !NOT_TEAM.test(p.path)).map((p) => p.html).join(" ");
     const people = peopleFrom(teamHtml), boss = people.find((p) => rankOf(p.title) < 6), html = all.map((p) => p.html).join(" ");
     if (!html.trim()) throw new Error("Website did not answer");
     const text = strip(html);
@@ -108,10 +127,11 @@ export const websiteSource: Source = {
     const kw = String(a.fields.keywords ?? "").split(/[,;]/).map((k) => k.trim().toLowerCase()).filter(Boolean);
     const hits = kw.filter((k) => text.toLowerCase().includes(k));
     // With no buyer to look for, the person in charge.
-    const got = reachFor(all, a.domain, buyer, main), who = got.contact ?? (buyer ? undefined : boss), from = who && all.find((p) => p.html.toLowerCase().includes(who.name.split(" ").at(-1)!.toLowerCase()) && p.html.includes(who.title.split(/[,/&]/)[0]!.trim().slice(0, 12)))?.path;
+    const got = reachFor(all, host, buyer, main), who = got.contact ?? (buyer ? undefined : boss), from = who && all.find((p) => p.html.toLowerCase().includes(who.name.split(" ").at(-1)!.toLowerCase()) && p.html.includes(who.title.split(/[,/&]/)[0]!.trim().slice(0, 12)))?.path;
+    const profile = who && profileOf(html, who.name);
     const form = links.find((l) => own(l.url) && PAGES.contact.test(l.url.pathname))?.url.href;
     const out: SourceResult = {
-      fields: { ...(about ? { about } : {}), ...(got.phone ? { phone: got.phone, phone_for: got.phone_for! } : {}), ...(got.email ? { email: got.email, email_for: got.email_for! } : {}), ...(got.likely ? { email_likely: got.likely } : {}), ...(got.style ? { email_style: got.style } : {}), ...(got.main ? { main_phone: got.main } : {}), contact_backup: got.stand_in ?? "", ...(form ? { contact_page: form } : {}), ...(linkedin ? { linkedin } : {}), ...(jobs ? { careers_page: jobs } : {}), ...(hiring ? { site_hiring: true } : {}), ...(who ? { contact: who.name, contact_title: who.title, contact_source: base + (from ?? "") } : {}) },
+      fields: { ...(about ? { about } : {}), ...(got.phone ? { phone: got.phone, phone_for: got.phone_for! } : {}), ...(got.email ? { email: got.email, email_for: got.email_for! } : {}), ...(got.likely ? { email_likely: got.likely } : {}), ...(got.style ? { email_style: got.style } : {}), ...(got.main ? { main_phone: got.main } : {}), contact_backup: got.stand_in ?? "", ...(form ? { contact_page: form } : {}), ...(linkedin ? { linkedin } : {}), ...(jobs ? { careers_page: jobs } : {}), ...(hiring ? { site_hiring: true } : {}), ...(who ? { contact: who.name, contact_title: who.title, ...(profile ? { contact_linkedin: profile } : {}), contact_source: `https://${host}/${from ?? ""}` } : {}) },
       lists: { ...(got.others?.length ? { other_contacts: got.others } : {}), ...(people.length ? { people: people.map((p) => `${p.name}, ${p.title}`) } : {}), news, role_emails: roleEmails, keyword_hits: hits },
       notes: roleEmails.length ? ["Role inboxes found: use only for a first touch you'd be happy to defend; never market to NOC/support."] : [],
     };

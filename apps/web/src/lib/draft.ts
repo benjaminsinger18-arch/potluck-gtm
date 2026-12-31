@@ -1,9 +1,10 @@
-import { Mail, Phone, UserRound } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
+import { LinkedInIcon } from "@/components/LinkedInIcon";
 import { PERSONAL_EMAIL, channelOf, contextFrom, draftFor, type Draft, type OutreachChannel, type ScoredAccount, type Template } from "@potluck/core";
 import type { Workspace } from "./workspace";
 import { go } from "./router";
 
-export const CHANNEL_ICON = { email: Mail, linkedin: UserRound, call: Phone } as const;
+export const CHANNEL_ICON = { email: Mail, linkedin: LinkedInIcon, call: Phone } as const;
 /** What each kind of message is called on its button. */
 export const CHANNEL_SAY = { email: "Cold email", linkedin: "LinkedIn", call: "Call script" } as const;
 export const keyOf = (x: Draft) => `${x.accountId}#${channelOf(x)}#${x.step}`;

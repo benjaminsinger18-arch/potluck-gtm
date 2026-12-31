@@ -26,7 +26,7 @@ export const getSource = (id: string) => SOURCES.find((s) => s.id === id);
 const facts = (a: Account) => JSON.stringify([a.fields, Object.entries(a.lists ?? {}).filter(([, l]) => l.length)]);
 
 /** What belongs together: a number and whose it is, a person and their title. Never half from one source and half from another. */
-const TOGETHER = [["phone", "phone_for"], ["email", "email_for"], ["contact", "contact_title", "contact_source", "contact_backup"]];
+const TOGETHER = [["phone", "phone_for"], ["email", "email_for"], ["contact", "contact_title", "contact_source", "contact_backup", "contact_linkedin"]];
 /** Who to believe about a contact, best first: the company itself, then official registers, then what volunteers keep up. */
 const TRUST = ["website", "npi", "nhtsa", "ncua", "norway", "france", "edgar", "wikidata", "trucks", "mapphone", "github"];
 const trust = (id: string) => { const i = TRUST.indexOf(id); return i < 0 ? TRUST.length : i; };
@@ -40,10 +40,10 @@ function settle(have: Account["fields"], found: Account["fields"], id: string) {
     const main = set[0]!, cur = fields[main], from = String(fields[`_src_${main}`] ?? "");
     if (cur === undefined || cur === null || cur === "" || from === id || String(cur) === String(got[main] ?? "")) continue;
     // A switchboard or shared inbox gives way to a named person, wherever that came from. The main number is kept beside it.
-    const whose = (f: Account["fields"]) => String(f[`${main}_for`] ?? ""), named = (s: string) => isName(s.split(",")[0]!);
+    const plain = main === "phone" && !have.phone_for && !from && (!have.contact || have._src_contact || /^\D*1?\D*8(?:00|33|44|55|66|77|88)\D/.test(String(cur))), whose = (f: Account["fields"]) => String(f[`${main}_for`] ?? "") || (f === fields && plain ? "Company number" : ""), named = (s: string) => isName(s.split(",")[0]!);
     const press = (main === "phone" || main === "email") && ((named(whose(got)) && SHARED.test(whose(fields))) || (/^(?:Press|Investor)/.test(whose(fields)) && !/^(?:Press|Investor)/.test(whose(got))));
-    if (press && main === "phone" && got.phone && !fields.main_phone) { fields.main_phone = cur; fields._src_main_phone = from; }
-    if (!from || !got[main] || (!press && trust(from) <= trust(id))) for (const k of set) delete got[k];
+    if (press && main === "phone" && got.phone && !fields.main_phone) { fields.main_phone = cur; if (from) fields._src_main_phone = from; }
+    if ((!from && !(press && plain)) || !got[main] || (!press && trust(from) <= trust(id))) for (const k of set) delete got[k];
     else for (const k of set) { delete fields[k]; delete fields[`_src_${k}`]; }
   }
   return { fields, got };

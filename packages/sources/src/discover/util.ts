@@ -61,7 +61,13 @@ export function near(t: Target, p: Place, miles: number): Target | null {
 
 /** US numbers as (401) 555-0123; others as listed. The first number when several are given. */
 export function cleanPhone(v?: string | null): string | undefined {
-  const one = v?.split(/[;,/]/)[0]?.trim();
+  // "+49 (0) 7157/97-0" and "004971579700" are both +49 7157 970.
+  const all = v?.trim().replace(/^00(?=[2-9])/, "+").replace(/^\+\s+/, "+");
+  if (all && /^\+(?!1\b|1[\s.(-]|1\d{10}\b)/.test(all)) {
+    const n = all.split(/[;,]|\s\/\s*\+/)[0]!.replace(/\(0\)/, " ").replace(/(?:ext|x).*$/i, "").replace(/[^\d+]+/g, " ").trim(), d = n.replace(/\D/g, "");
+    return d.length < 8 || d.length > 15 ? undefined : n.includes(" ") ? n : `+${d.replace(/^(7|2[1-69]\d|3[578]\d|42\d|5[09]\d|6[789]\d|8[0578]\d|9[679]\d|\d\d)/, "$1 ")}`;
+  }
+  const one = all?.split(/[;,/]/)[0]?.trim();
   if (!one) return undefined;
   const d = one.replace(/(?:ext|x).*$/i, "").replace(/\D/g, "");
   const us = d.length === 11 && d[0] === "1" ? d.slice(1) : d;

@@ -8,7 +8,9 @@ import { useWs } from "@/lib/store";
 import { bridgeAlive, bridgeToken } from "@/lib/bridge";
 import { canRun, findInfo, minutesFor } from "@/lib/find-info";
 import { FindContacts } from "@/components/FindContacts";
-import { CHANNEL_ICON, CHANNEL_SAY, keyOf, startDraft } from "@/lib/draft";
+import { CHANNEL_ICON, keyOf } from "@/lib/draft";
+import { openReach } from "@/lib/motion-out";
+import { LinkedInLink } from "@/components/LinkedInLink";
 import { Ways } from "@/components/Ways";
 import { buyerOf, emailWay, phoneWay } from "@/lib/reach";
 import { Mine } from "@/components/Mine";
@@ -296,7 +298,8 @@ function Detail({ s, nav, onClose }: { s: ScoredAccount; nav?: PanelNav; onClose
     <CompanyPanel s={s} icons={!!ws.icons} onClose={onClose} nav={nav} top={<>
         <div className="mb-4"><H3>Who to reach</H3><Ways a={a} /></div>
         <div className="mb-6 grid grid-cols-2 gap-2">
-          {CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; return <ShimmerButton key={c.id} variant={c.id === "email" ? "melon" : "ghost"} onClick={() => startDraft(update, ws, s, c.id)}><Icon size={16} /> {CHANNEL_SAY[c.id]}</ShimmerButton>; })}
+          {CHANNELS.map((c) => { const Icon = CHANNEL_ICON[c.id]; const id = c.id; return id === "linkedin" ? <LinkedInLink key={id} a={a} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-ink-3"><Icon size={16} /> LinkedIn</LinkedInLink>
+            : <ShimmerButton key={id} variant={id === "email" ? "melon" : "ghost"} onClick={() => openReach(a.id, id)}><Icon size={16} /> {id === "email" ? "Email" : "Call"}</ShimmerButton>; })}
           <ShimmerButton variant="ghost" onClick={() => void find()} disabled={!a.domain || !!looking}><Radar size={16} className={cn(looking && "animate-spin")} /> {looking || "Find info"}</ShimmerButton>
         </div>
       </>}>

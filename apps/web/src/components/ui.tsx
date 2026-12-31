@@ -6,7 +6,7 @@ import { Info, X } from "lucide-react";
 import { docUrl, type DocId } from "@/lib/meta";
 import { cn, hashOf } from "@/lib/utils";
 import { pictureOf } from "@/lib/pictures";
-import { Art, Fog } from "./Art";
+import { Art, Fog, Horizon } from "./Art";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
@@ -252,8 +252,9 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
             initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: 0.12 }}
             className={cn("pop relative max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl p-6 shadow-2xl outline-none sm:rounded-3xl", wide === "full" ? "sm:max-w-5xl" : wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
-            <div className="mb-4 flex items-center justify-between gap-4">
-              <h2 id={titleId} className="font-display text-xl font-bold">{title}</h2>
+            <div className="band pop-head -mx-6 -mt-6 mb-5 flex min-h-20 items-center justify-between gap-4 px-6 py-4">
+              <Horizon />
+              <h2 id={titleId} className="font-display text-xl font-bold tracking-tight">{title}</h2>
               <IconButton label="Close" onClick={onClose}><X size={18} /></IconButton>
             </div>
             {children}

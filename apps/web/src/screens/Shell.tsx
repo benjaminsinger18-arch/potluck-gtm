@@ -1,6 +1,7 @@
 import { demo as demoState } from "@/lib/vault";
 import { toast } from "@/components/watermelon/toast";
 import { applyBrand } from "@/lib/brand";
+import { ReachHost } from "@/components/ReachDialog";
 import { SETTINGS_SECTION } from "@/lib/openOn";
 import { AnimatePresence, motion } from "motion/react";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode, useId } from "react";
@@ -15,7 +16,7 @@ import { onEgress, type EgressEvent } from "@/lib/egress";
 import { openOnCompanies } from "@/lib/openOn";
 import { REPO_URL, VERSION, GUIDE_URL } from "@/lib/meta";
 import { Tour, startTour } from "@/components/Tour";
-import { Wanderer } from "@/components/Art";
+import { Room, Wanderer } from "@/components/Art";
 import { Broken } from "@/components/Broken";
 import { followPointer } from "@/lib/lamp";
 import { cn } from "@/lib/utils";
@@ -236,7 +237,7 @@ export function Shell() {
     return () => clearTimeout(t);
   }, [r]);
   useEffect(followPointer, []);
-  useEffect(() => { applyBrand(ws.brand.color); return () => applyBrand(""); }, [ws.brand.color]);
+  useEffect(() => { applyBrand(ws.brand.paint ? ws.brand.color : ""); return () => applyBrand(""); }, [ws.brand.color, ws.brand.paint]);
 
   const commands: CommandItem[] = useMemo(() => [
     ...PAGES.map((p) => { const Icon = ICONS[p.id]; return { id: p.id, title: p.label, section: "Go to", icon: <Icon size={16} />, action: () => go(p.id) }; }),
@@ -253,6 +254,7 @@ export function Shell() {
   return (
     <div className="flex h-full">
       {demo && <SampleLinks />}
+      <ReachHost />
       <Tour ready={ws.onboarded && r !== "onboarding"} quiet={demo} />
       {!firstRun && (
         <aside className="band hidden w-60 shrink-0 lg:block">
@@ -282,10 +284,11 @@ export function Shell() {
             <button type="button" onClick={() => lockNow()} className="tap font-semibold text-rind hover:underline">{demoState.saved ? "Back to yours" : "Start your own"}</button>
           </div>
         )}
-        <main ref={main} tabIndex={-1} className="relative min-w-0 flex-1 !rounded-none !outline-none overflow-x-hidden overflow-y-auto">
+        <main ref={main} tabIndex={-1} className="relative isolate min-w-0 flex-1 !rounded-none !outline-none overflow-x-hidden overflow-y-auto">
+          <Room page={r} />
           <div className="overflow-x-clip px-4 pt-5 pb-20 md:px-10 md:pt-7">
-            {r !== "onboarding" && <div className="tabs-wrap mx-auto max-w-7xl"><PageTabs active={r} /></div>}
-            <Broken key={r}><Suspense fallback={null}><div data-screen={r} className="mx-auto max-w-7xl">{SCREENS[r]()}</div></Suspense></Broken>
+            {r !== "onboarding" && <div className="tabs-wrap mx-auto max-w-7xl 3xl:max-w-[100rem]"><PageTabs active={r} /></div>}
+            <Broken key={r}><Suspense fallback={null}><div data-screen={r} className="mx-auto max-w-7xl 3xl:max-w-[100rem]">{SCREENS[r]()}</div></Suspense></Broken>
           </div>
         </main>
         {!firstRun && <BottomBar active={r} />}

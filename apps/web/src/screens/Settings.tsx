@@ -102,7 +102,7 @@ function ProfileSection() {
   );
 }
 
-const COLORS = ["#0b7d47", "#1d4ed8", "#7c3aed", "#be185d", "#c2410c", "#0f766e", "#334155"];
+const COLORS = ["#f0b429", "#1d4ed8", "#7c3aed", "#be185d", "#c2410c", "#0f766e", "#334155"];
 
 function StyleSection() {
   const { ws, update } = useWs();
@@ -112,8 +112,8 @@ function StyleSection() {
   const pic = useRef<HTMLInputElement>(null), doc = useRef<HTMLInputElement>(null);
   const habits = useMemo(() => writingHabits(b.samples), [b.samples]);
   const attempt = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { toast((e as Error).message, "err"); } finally { setBusy(false); } };
-  const logo = (f?: File) => f && void attempt(async () => { const l = await readLogo(f); if (!l) throw new Error("Can't read that picture"); set({ logo: l, color: (await mainColor(l)) ?? b.color }); });
-  const fromSite = () => void attempt(async () => { const d = rootDomain(site); if (!d) throw new Error("Type a website, like acme.com"); const r = await brandFrom(d); if (!r) throw new Error("No logo on that website"); set({ logo: r.logo, ...(r.color ? { color: r.color } : {}) }); toast(r.color ? "Got your logo and color" : "Got your logo. It has no color, so pick one."); });
+  const logo = (f?: File) => f && void attempt(async () => { const l = await readLogo(f); if (!l) throw new Error("Can't read that picture"); set({ logo: l, color: (await mainColor(l)) ?? b.color, paint: "on" }); });
+  const fromSite = () => void attempt(async () => { const d = rootDomain(site); if (!d) throw new Error("Type a website, like acme.com"); const r = await brandFrom(d); if (!r) throw new Error("No logo on that website"); set({ logo: r.logo, ...(r.color ? { color: r.color, paint: "on" } : {}) }); toast(r.color ? "Got your logo and color" : "Got your logo. It has no color, so pick one."); });
   const add = (f?: File) => f && void attempt(async () => { const t = await readDoc(f); set({ samples: [b.samples.trim(), t].filter(Boolean).join("\n\n").slice(0, 20_000) }); });
   const area = (k: "samples" | "sound" | "say" | "avoid", label: string, placeholder: string, tall?: boolean) => (
     <label className="block"><span className="mb-1.5 block text-sm font-semibold text-zinc-200">{label}</span>
@@ -144,10 +144,10 @@ function StyleSection() {
             <button type="button" onClick={() => pic.current?.click()} aria-label={b.logo ? "Change logo" : "Add logo"} className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-line bg-white text-xs font-semibold text-[#5b6e61] hover:border-rind">{b.logo ? <img src={b.logo} alt="Your logo" className="size-full object-contain p-1.5" /> : "Logo"}</button>
             <input ref={pic} type="file" accept="image/*" hidden onChange={(e) => { logo(e.target.files?.[0]); e.target.value = ""; }} />
             <div role="group" aria-label="Color" className="flex flex-wrap items-center gap-2">
-              {COLORS.map((c, i) => { const v = i ? c : "", on = b.color === v; return <button key={c} type="button" aria-pressed={on} aria-label={i ? `Color ${c}` : "Potluck green"} onClick={() => set({ color: v })} style={{ background: c }} className={cn("size-9 rounded-full transition-transform hover:scale-110", on && "ring-2 ring-zinc-100 ring-offset-2 ring-offset-ink-2")} />; })}
-              <input type="color" aria-label="Pick any color" value={b.color || "#0b7d47"} onChange={(e) => set({ color: e.target.value })} className="size-9 cursor-pointer rounded-full border border-line bg-transparent p-0.5" />
+              {COLORS.map((c, i) => { const v = i ? c : "", on = (b.paint ? b.color : "") === v; return <button key={c} type="button" aria-pressed={on} aria-label={i ? `Color ${c}` : "Potluck gold"} onClick={() => set({ color: v, paint: v && "on" })} style={{ background: c }} className={cn("size-9 rounded-full transition-transform hover:scale-110", on && "ring-2 ring-zinc-100 ring-offset-2 ring-offset-ink-2")} />; })}
+              <input type="color" aria-label="Pick any color" value={b.color || "#f0b429"} onChange={(e) => set({ color: e.target.value, paint: "on" })} className="size-9 cursor-pointer rounded-full border border-line bg-transparent p-0.5" />
             </div>
-            {(b.logo || b.color) && <button type="button" onClick={() => set({ logo: "", color: "" })} className="text-sm font-semibold text-mute hover:text-flesh">Reset</button>}
+            {(b.logo || b.color) && <button type="button" onClick={() => set({ logo: "", color: "", paint: "" })} className="text-sm font-semibold text-mute hover:text-flesh">Reset</button>}
           </div>
         </div>
       </Panel>

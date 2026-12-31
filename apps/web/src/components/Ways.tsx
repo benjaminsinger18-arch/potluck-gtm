@@ -1,10 +1,13 @@
-import { Mail, Phone, Radar, UserRound } from "lucide-react";
+import { Mail, Phone, Radar } from "lucide-react";
+import { LinkedInIcon } from "./LinkedInIcon";
 import type { Account, Draft } from "@potluck/core";
 import { reachable, wasChecked } from "@/lib/contacts";
 import { useLookup } from "@/lib/lookup";
+import { openReach } from "@/lib/motion-out";
 import { buyerOf, emailWays, linkedinWay, othersAt, phoneWay, phoneWays } from "@/lib/reach";
 import { useWs } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { LinkedInLink } from "./LinkedInLink";
 
 /** Starts a lookup, and says what it sends the first time. */
 export function LookButton({ busy, allowed, buyer, look }: { busy: boolean; allowed: boolean; buyer: string; look: () => void }) {
@@ -19,18 +22,20 @@ export function Ways({ a, letter }: { a: Account; letter?: Draft }) {
   // Nothing after looking everywhere: a search is still better than a dead end.
   const none = wasChecked(a) && !find.busy, rows = [
     ...(phones.length ? phones : none ? [phoneWay(a)] : []).map((w) => ({ Icon: Phone, w })),
-    ...(emails.length ? emails : none ? emailWays(a, buyer, letter, true) : []).map((w) => ({ Icon: Mail, w })), { Icon: UserRound, w: linkedinWay(a, buyer) }];
+    ...(emails.length ? emails : none ? emailWays(a, buyer, letter, true) : []).map((w) => ({ Icon: Mail, w })), { Icon: LinkedInIcon, w: linkedinWay(a, buyer) }];
   const others = othersAt(a);
   return (
     <div aria-label="Who to reach" role="group" aria-busy={find.busy}>
       {who && <div className="font-semibold">{who}{t("contact_title") && <span className="block text-sm font-normal text-mute">{t("contact_title")}</span>}</div>}
       <ul className={cn("flex text-sm", who && "mt-1.5", letter ? "flex-wrap gap-x-8 gap-y-2" : "flex-col items-start gap-1.5")}>
         {rows.map(({ Icon, w }) => (
-          <li key={w.href} className="min-w-0"><a href={w.href} data-reach className={cn("tap inline-flex min-w-0 items-center gap-1.5 break-all hover:underline", w.known || Icon === UserRound ? "font-semibold text-rind" : "text-mute")} {...(/^http/.test(w.href) ? { target: "_blank", rel: "noreferrer noopener" } : {})}><Icon size={14} className="shrink-0" aria-hidden /> {w.text}</a>{w.whose && <span className="ml-1.5 text-mute">{w.whose === who ? "Direct" : w.whose}</span>}</li>
+          <li key={w.href} className="min-w-0">{Icon === LinkedInIcon ? <LinkedInLink a={a} className="tap inline-flex min-w-0 items-center gap-1.5 break-all font-semibold text-rind hover:underline"><Icon size={14} className="shrink-0" aria-hidden /> {w.text}</LinkedInLink>
+            : /^(?:tel|mailto):/.test(w.href) ? <a href={w.href} onClick={(e) => { e.preventDefault(); openReach(a.id, Icon === Phone ? "call" : "email", w); }} className={cn("tap inline-flex min-w-0 items-center gap-1.5 break-all hover:underline", w.known || Icon === LinkedInIcon ? "font-semibold text-rind" : "text-mute")}><Icon size={14} className="shrink-0" aria-hidden /> {w.text}</a>
+            : <a href={w.href} data-reach target="_blank" rel="noreferrer noopener" className={cn("tap inline-flex min-w-0 items-center gap-1.5 break-all hover:underline", w.known || Icon === LinkedInIcon ? "font-semibold text-rind" : "text-mute")}><Icon size={14} className="shrink-0" aria-hidden /> {w.text}</a>}{w.whose && <span className="ml-1.5 text-mute">{w.whose === who ? "Direct" : w.whose}</span>}</li>
         ))}
       </ul>
       {!find.busy && !reachable(a) && wasChecked(a) && <p className="mt-2 text-sm font-medium">No contact found. <span className="font-normal text-mute">The links above search the web for you.</span></p>}
-      {others.length > 0 && <div className="mt-3"><p className="text-xs font-semibold text-mute">Others you can try</p><ul className="mt-1 space-y-1.5 text-sm">{others.map((o) => <li key={o.who}><span className="block">{o.who}</span><span className="flex flex-wrap gap-x-3">{o.ways.map((w) => <a key={w.text} data-reach href={w.href} className="tap break-all text-xs font-medium text-rind hover:underline">{w.text}</a>)}</span></li>)}</ul></div>}
+      {others.length > 0 && <div className="mt-3"><p className="text-xs font-semibold text-mute">Others you can try</p><ul className="mt-1 space-y-1.5 text-sm">{others.map((o) => <li key={o.who}><span className="block">{o.who}</span><span className="flex flex-wrap gap-x-3">{o.ways.map((w) => <a key={w.text} href={w.href} onClick={(e) => { e.preventDefault(); openReach(a.id, w.href.startsWith("tel:") ? "call" : "email", w); }} className="tap break-all text-xs font-medium text-rind hover:underline">{w.text}</a>)}</span></li>)}</ul></div>}
       {find.canLook && <LookButton {...find} />}
     </div>
   );

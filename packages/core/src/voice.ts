@@ -8,12 +8,14 @@ export interface Brand {
   avoid: string;
   /** True things they may say about themselves, like "SOC 2 certified". */
   say: string;
-  /** "#0b7d47", or empty for Potluck's own green. */
+  /** "#1d4ed8", or empty for Potluck's own gold. */
   color: string;
+  /** "on": buttons and links in that color. Empty: Potluck's own look. */
+  paint: string;
   /** A small PNG as a data URL, or empty. */
   logo: string;
 }
-export const NO_BRAND: Brand = { samples: "", sound: "", avoid: "", say: "", color: "", logo: "" };
+export const NO_BRAND: Brand = { samples: "", sound: "", avoid: "", say: "", color: "", paint: "", logo: "" };
 
 const listOf = (t: string) => [...new Set(t.split(/[\n,;]/).map((x) => x.trim().replace(/^[-*•]\s*/, "").replace(/^["“'‘]|["”'’]$/g, "").trim()).filter((x) => x.length > 1))].slice(0, 60);
 export const avoidList = (b: Pick<Brand, "avoid">) => listOf(b.avoid);

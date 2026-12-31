@@ -11,10 +11,10 @@ import { toast } from "@/components/watermelon/toast";
 const tried = new Set<string>();
 
 /** Finds who to reach at one company. Starts by itself once you said yes to the places it asks; `full` says there is nothing left to find. */
-export function useLookup(a: Account, full: boolean) {
+export function useLookup(a: Account, full: boolean, /** You pressed call or email: that is asking. */ pressed = false) {
   const { ws, update, demo } = useWs(), buyer = buyerOf(ws, a), key = `${a.id}:${buyer}`, [busy, setBusy] = useState(false);
   const allowed = CONTACT_SOURCES.every((id) => ws.sources.includes(id)), who = String(a.fields.contact ?? "").trim();
-  const look = async (asked: boolean) => {
+  const look = async (asked: boolean, quiet = false) => {
     if (demo) return;
     tried.add(key); setBusy(true);
     // Pressing the button is a yes to every place it names, from then on.
@@ -29,8 +29,8 @@ export function useLookup(a: Account, full: boolean) {
     const { accounts: [got], failed } = await allowDuring(contactHosts(bridge), () => findContacts([a], new AbortController().signal, bridge, () => buyer, ([x]) => put(x))).catch((e: unknown) => ({ accounts: [a], failed: (e as Error).message }));
     setBusy(false);
     put(got);
-    if (asked) toast(failed ?? (got && reachable(got) ? "Found someone to reach" : got && wasChecked(got) ? "No contact found" : "Some places didn't answer. Try again later."), !failed && got && reachable(got) ? "ok" : "info");
+    if (asked && !quiet) toast(failed ?? (got && reachable(got) ? "Found someone to reach" : got && wasChecked(got) ? "No contact found" : "Some places didn't answer. Try again later."), !failed && got && reachable(got) ? "ok" : "info");
   };
-  useEffect(() => { if (allowed && !full && !tried.has(key)) void look(false); }, [key, allowed]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if ((allowed || pressed) && !full && !tried.has(key)) void look(pressed, true); }, [key, allowed]); // eslint-disable-line react-hooks/exhaustive-deps
   return { busy, buyer, allowed, look: () => void look(true), /** Asking again could still find something. */ canLook: !demo && !full && !(tried.has(key) && !busy && wasChecked(a)) };
 }

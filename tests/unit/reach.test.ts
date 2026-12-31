@@ -28,7 +28,7 @@ describe("where the LinkedIn, phone and email buttons lead", () => {
     expect(emailWays(a, "CFO").map((w) => [w.text, w.whose])).toEqual([["pmoss@acme.com", "Pat Moss, likely address"], ["info@acme.com", "Shared inbox"]]);
     expect(phoneWays(co("Acme", { contact: "Jo Park", phone: "(401) 555-0102", phone_for: "Jo Park", main_phone: "(401) 555-0100" })).map((w) => w.whose)).toEqual(["Jo Park", "Main line"]);
     expect(likelyWay(co("Acme", { contact: "Jo Park", email_style: "first.last@acme.com" }))!.text).toBe("jo.park@acme.com");
-    expect(words(linkedinWay(a, "CFO").href)).toBe("Acme CFO"); // the job, not the stand-in
+    expect(words(linkedinWay(a, "CFO").href)).toBe("Acme Pat Moss"); // a person, always
     const direct = co("Acme", { contact: "Jo Park", phone: "(401) 555-0102", phone_for: "Jo Park", email: "jo@acme.com", email_for: "Jo Park" });
     for (const w of [phoneWay(direct), emailWay(direct, "CFO")]) expect(w.whose).toBe("Jo Park");
   });
