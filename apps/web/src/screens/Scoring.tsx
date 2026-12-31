@@ -147,7 +147,7 @@ export function Scoring() {
       <Card className="mb-6">
         <div className="mb-3 flex items-baseline justify-between gap-2">
           <h2 className="font-display shrink-0 font-bold">How they score</h2>
-          <span className="flex items-center gap-3 text-xs text-mute">All {preview.length} companies{ws.customers.length ? ", customers too" : ""}
+          <span className="flex items-center gap-3 text-xs text-mute">All {preview.length} companies
             {cuts && <ShimmerButton size="sm" variant="ghost" aria-label="Auto cutoffs" disabled={cuts.A === draft.tiers.A && cuts.B === draft.tiers.B} onClick={() => setDraft((d) => ({ ...d, tiers: cuts }))}>Auto</ShimmerButton>}
           </span>
         </div>

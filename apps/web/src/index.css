@@ -217,4 +217,7 @@ button:disabled { cursor: not-allowed; }
 .struck-silver-1 { --hi: #f6fafb; --lo: #aab6bb; --cut: #2c373b; } .struck-silver-2 { --hi: #dde3e5; --lo: #8f9b9f; --cut: #273135; } .struck-silver-3 { --hi: #c3cbcd; --lo: #798488; --cut: #1f282b; }
 .struck-copper-1 { --hi: #f3b184; --lo: #b9612f; --cut: #471f08; } .struck-copper-2 { --hi: #d99a6c; --lo: #935029; --cut: #3a1a08; } .struck-copper-3 { --hi: #bb8a6c; --lo: #765039; --cut: #2f190c; }
 
+/* The tour's stop at Decision makers: ring the page in the menu and the titles that pick the contact. */
+[data-tour="makers"] .page-tabs [data-nav="makers"], [data-tour="makers"] [data-screen="makers"] [data-tab="titles"], [data-tour="makers"] [data-titles] { outline: 2px solid var(--rind); outline-offset: -2px; }
+
 /* Carts on the Prospects screen roll a little when you point at them. */

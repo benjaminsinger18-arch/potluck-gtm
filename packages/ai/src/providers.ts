@@ -215,6 +215,9 @@ export function groq(cfg: ProviderConfig): Provider {
   };
 }
 
+/** Google's search tool is refused to its Flash models on a free key, and works with this one. */
+const GEMINI_SEARCH = "gemma-4-26b-a4b-it";
+
 export function gemini(cfg: ProviderConfig): Provider {
   const p = presetFor("gemini");
   const base = (cfg.baseUrl || p.baseUrl!).replace(/\/$/, "");
@@ -249,6 +252,23 @@ export function gemini(cfg: ProviderConfig): Provider {
         } catch { /* partial */ }
       }
       return out;
+    },
+    async find(req) {
+      const limit = within(45_000, req.signal);
+      for (let tries = 0; ; tries++) {
+        const res = await call(`${base}/models/${GEMINI_SEARCH}:generateContent`, {
+          method: "POST", headers, signal: limit,
+          body: JSON.stringify({
+            ...(req.system ? { systemInstruction: { parts: [{ text: req.system }] } } : {}),
+            contents: req.messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+            tools: [{ google_search: {} }], generationConfig: { maxOutputTokens: 4000, thinkingConfig: { thinkingLevel: "minimal" } },
+          }),
+        }, p.label, false);
+        if (res.ok) return ((await res.json()).candidates?.[0]?.content?.parts ?? []).filter((x: { thought?: boolean }) => !x.thought).map((x: { text?: string }) => x.text ?? "").join("");
+        // It is often busy for a few seconds.
+        if (res.status < 500 || tries >= 3) await failed(res, p.label);
+        await wait(2500, limit);
+      }
     },
   };
 }

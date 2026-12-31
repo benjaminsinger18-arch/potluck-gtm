@@ -109,7 +109,7 @@ export function Dashboard() {
                 ))}
                 {left > 0 && left < inPot && <li className="basis-full text-sm text-mute">{(inPot - left).toLocaleString()} of these already contacted.</li>}
               </ul>
-            ) : <p className="mt-6 max-w-xs text-lg text-mute">Every company you add becomes a coin. The best ones land on top.</p>}
+            ) : <p className="mt-6 max-w-xs text-lg text-mute">Each company becomes a coin.</p>}
           <PotDialog open={potOpen} onClose={() => setPotOpen(false)} coins={coins} icons={logos} onIcons={CAN_APOLLO && !demo ? () => update((w) => ({ ...w, icons: true })) : undefined} onPick={(id) => { setPotOpen(false); openAccounts("all", id, list); }} />
         </section>
       </SectionTitle>
@@ -130,7 +130,7 @@ export function Dashboard() {
         <div className="grid gap-8 md:grid-cols-2 xl:grid-cols-1">
           {risky && (
             <Panel title="Back up your work">
-              <p className="text-sm text-mute">It's saved only in this browser. {ws.backedUp ? `Last backup ${sayDay(ws.backedUp)}.` : "Clearing the browser would erase it."}</p>
+              <p className="text-sm text-mute">{ws.backedUp ? `Last backup ${sayDay(ws.backedUp)}.` : "Saved only in this browser."}</p>
               <div className="mt-3 flex items-center gap-2">
                 <ShimmerButton size="sm" onClick={() => { sessionStorage.setItem(SETTINGS_SECTION, "data"); go("settings"); }}>Back up</ShimmerButton>
                 <button type="button" className="tap px-2 py-1 text-sm font-medium text-mute hover:text-fg" onClick={() => update((w) => ({ ...w, backupLater: addDays(day, 7) }))}>Later</button>

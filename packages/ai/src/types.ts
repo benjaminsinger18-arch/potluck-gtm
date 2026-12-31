@@ -20,6 +20,8 @@ export interface Provider {
   quick?(req: CompleteRequest): Promise<string>;
   /** Answers with web search. `pages` is the text of every page it opened. Only providers with free search have it. */
   search?(req: CompleteRequest): Promise<{ text: string; pages: string }>;
+  /** Searches the web but doesn't hand over the pages, so what it says has to be checked by us. */
+  find?(req: CompleteRequest): Promise<string>;
 }
 
 export interface ProviderConfig {

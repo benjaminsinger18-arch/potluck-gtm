@@ -285,7 +285,7 @@ export function Shell() {
         </header>
         {demo && (
           <div role="note" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-ink-3 sm:gap-x-4 px-4 py-1.5 text-sm text-zinc-300">
-            <span className="sm:hidden">Made-up sample, nothing saved.</span><span className="hidden sm:inline">Sample data. The banks and people are made up, and nothing is saved.</span>
+            <span className="sm:hidden">Made-up sample, nothing saved.</span><span className="hidden sm:inline">All made up. Nothing is saved.</span>
             <button type="button" onClick={() => lockNow()} className="tap font-semibold text-rind hover:underline">{demoState.saved ? "Back to yours" : "Start your own"}</button>
           </div>
         )}
@@ -309,7 +309,7 @@ function SampleLinks() {
       const a = (e.target as Element | null)?.closest?.("a");
       if (!a || !(a.hasAttribute("data-reach") || a.hostname.endsWith(".bank"))) return;
       e.preventDefault(); e.stopPropagation();
-      toast("This one is made up. With your own companies it opens the real thing.", "info");
+      toast("This one is made up.", "info");
     };
     for (const t of ["click", "auxclick"] as const) document.addEventListener(t, f, true);
     return () => { for (const t of ["click", "auxclick"] as const) document.removeEventListener(t, f, true); };

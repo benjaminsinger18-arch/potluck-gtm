@@ -16,7 +16,7 @@ export const jobsSource: Source = {
   id: "jobs",
   label: "Open jobs",
   emoji: "💼",
-  blurb: "Finds public job posts on Greenhouse, Lever, Ashby, SmartRecruiters and Workable. Hiring = budget + pain.",
+  blurb: "Open roles on public job boards.",
   sends: "A guessed company slug (like 'acme') to the public Greenhouse, Lever, Ashby, SmartRecruiters and Workable job-board APIs.",
   hosts: ["boards-api.greenhouse.io", "api.lever.co", "api.ashbyhq.com", "api.smartrecruiters.com", "apply.workable.com"],
   browser: true,

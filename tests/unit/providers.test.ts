@@ -50,6 +50,15 @@ describe("base URL check", () => {
   });
 });
 
+describe("Gemini's web search", () => {
+  it("asks the model whose search is free, drops its thinking, and tries again when busy", async () => {
+    const urls: string[] = [], bodies: string[] = [], answers = [json(503, {}), json(200, { candidates: [{ content: { parts: [{ text: "hmm", thought: true }, { text: "{}" }] } }] })];
+    vi.stubGlobal("fetch", async (u: string, i: RequestInit) => { urls.push(u); bodies.push(String(i.body)); return answers.shift()!; });
+    expect(await createProvider({ kind: "gemini", apiKey: "k" })!.find!({ messages: [{ role: "user", content: "hi" }] })).toBe("{}");
+    expect(urls).toHaveLength(2); expect(urls[0]).toContain("gemma-4-26b"); expect(bodies[0]).toContain("google_search");
+  });
+});
+
 describe("presets", () => {
   it("every provider is allowed by the page's own rules and links to its key page", () => {
     for (const p of PRESETS.filter((x) => x.needsKey)) {

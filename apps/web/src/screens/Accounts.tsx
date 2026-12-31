@@ -196,9 +196,9 @@ function EnrichModal({ open, onClose, targets: all }: { open: boolean; onClose: 
             ))}
             {!more && <li><button type="button" className="w-full py-2.5 text-left text-sm font-medium text-rind hover:underline" onClick={() => setMore(true)}>More places to look</button></li>}
           </ul>
-          {SOURCES.some((s) => ws.sources.includes(s.id) && !can(s)) && <div className="space-y-1.5 text-xs text-mute"><p>Some need the helper. Run this on your computer:</p><HelperCommand className="max-w-full overflow-x-auto" /></div>}
+          {SOURCES.some((s) => ws.sources.includes(s.id) && !can(s)) && <div className="space-y-1.5 text-xs text-mute"><p>Some need the helper. Run this:</p><HelperCommand className="max-w-full overflow-x-auto" /></div>}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-mute tabular-nums">{targets.length ? `${targets.length} ${targets.length === 1 ? "company" : "companies"}${mins ? `, about ${mins} min. Stop any time, it keeps what it found.` : ""}` : "Add a website to a company first."}</p>
+            <p className="text-xs text-mute tabular-nums">{targets.length ? `${targets.length} ${targets.length === 1 ? "company" : "companies"}${mins ? `, about ${mins} min` : ""}` : "Add a website to a company first."}</p>
             <div className="ml-auto flex gap-2">
               <ShimmerButton variant="ghost" onClick={onClose}>Cancel</ShimmerButton>
               <ShimmerButton variant="rind" onClick={run} disabled={!runnable.length || !targets.length}><Radar size={16} /> Find info</ShimmerButton>
@@ -287,6 +287,12 @@ function Detail({ s, nav, onClose }: { s: ScoredAccount; nav?: PanelNav; onClose
     toast(`${a.name} moved to Companies`);
     onClose();
   };
+  const lost = () => {
+    const was = ws.customers;
+    update((w) => ({ ...w, customers: w.customers.filter((c) => !buildMatcher([c])(a.name, a.domain)) }));
+    note(`${a.name} is not a customer`, "decision");
+    toast(`${a.name} is not a customer`, "ok", () => update((w) => ({ ...w, customers: was })));
+  };
   const include = () => {
     const drop = new Set(excludedBy);
     update((w) => ({ ...w, excludes: w.excludes.filter((e) => !drop.has(e)) }));
@@ -336,6 +342,7 @@ function Detail({ s, nav, onClose }: { s: ScoredAccount; nav?: PanelNav; onClose
         ))}
         <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-4">
           {prospect && <ShimmerButton size="sm" onClick={won}><Check size={14} /> Mark as customer</ShimmerButton>}
+          {s.tier === "CUSTOMER" && <ShimmerButton variant="ghost" size="sm" onClick={lost}><Undo2 size={14} /> Not a customer</ShimmerButton>}
           {excludedBy.length
             ? <ShimmerButton variant="ghost" size="sm" onClick={include}><Undo2 size={14} /> Include</ShimmerButton>
             : <ShimmerButton variant="danger" size="sm" onClick={exclude}><Ban size={14} /> Exclude</ShimmerButton>}

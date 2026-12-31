@@ -376,19 +376,19 @@ test("market: a place Potluck doesn't know is said out loud, not just counted as
   await page.getByRole("button", { name: "Count them" }).click();
   await page.getByRole("button", { name: "Turn on" }).click();
   await expect(page.getByTestId("market-size")).toBeVisible();
-  await expect(page.getByText(/Potluck didn.t know “atlantis/)).toBeVisible();
+  await expect(page.getByText(/Didn.t know “atlantis/)).toBeVisible();
   await page.getByLabel("Customers and place").fill("adults in Texas");
   await page.getByRole("button", { name: "Count them" }).click();
-  await expect(page.getByText("Potluck didn't know")).toHaveCount(0);
+  await expect(page.getByText("Didn't know")).toHaveCount(0);
 
   // A group it doesn't know: says it counted everyone, and what to do.
   await page.getByLabel("Customers and place").fill("zorbers in Texas");
   await page.getByRole("button", { name: "Count them" }).click();
-  await expect(page.getByText("Potluck didn't know “zorbers”, so this is everyone.")).toBeVisible();
+  await expect(page.getByText("Didn't know “zorbers”. This is everyone.")).toBeVisible();
   await page.getByLabel("Lowest share").fill("2");
   await page.getByLabel("Highest share").fill("2");
   await expect(page.getByTestId("market-size")).toHaveText("100,000");
-  await expect(page.getByText("Potluck didn't know")).toHaveCount(0);
+  await expect(page.getByText("Didn't know")).toHaveCount(0);
 
   // From one state on Market, Find asks for a town in it.
   await page.route((u) => u.searchParams.get("cube") === "acs_yg_housing_tenure_race_5" || u.hostname === "api.datausa.io", (r) => json(r, { data: ["Owner Occupied", "Renter Occupied"].map((t) => ({ State: "Texas", "State ID": "04000US48", "Occupied By": t, "Household Ownership": 100_000 })) }));

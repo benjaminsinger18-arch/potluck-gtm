@@ -19,7 +19,7 @@ export interface MarketAnswer {
   /** Still looking on the web. */
   checking: boolean;
 }
-export interface MarketAi { quick: Ask; search?: Ask }
+export interface MarketAi { quick: Ask; search?: Ask; /** Web search without the pages it read. */ find?: Ask }
 
 const WEB_MS = 75_000;
 const sum = (b: MarketBase) => b.rows.reduce((n, r) => n + r.value, 0);

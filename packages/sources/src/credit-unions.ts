@@ -22,7 +22,7 @@ export function findUnion(a: Account, rows: Row[]): Row | undefined {
 /** Official numbers every US credit union files each quarter. */
 export const creditUnionSource: Source = {
   id: "ncua", label: "US credit union facts (NCUA)", emoji: "🏦",
-  blurb: "For US credit unions: head office phone, members, staff, assets, deposits, late loans and branches.",
+  blurb: "US credit unions: phone, staff, assets.",
   sends: "Nothing. The official list comes with Potluck and is searched on your device.",
   hosts: [], browser: true,
   async run(a, ctx) {

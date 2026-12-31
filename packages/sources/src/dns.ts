@@ -82,7 +82,7 @@ export const dnsSource: Source = {
   id: "dns",
   label: "Tools they use",
   emoji: "🧬",
-  blurb: "Reads public DNS records to detect email provider and SaaS tools (HubSpot, Atlassian, Salesforce…).",
+  blurb: "Email provider and tools they use.",
   sends: "The company domain, to Cloudflare's public DNS-over-HTTPS resolver.",
   hosts: ["cloudflare-dns.com"],
   browser: true,

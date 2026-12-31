@@ -31,6 +31,7 @@ export function marketAi(ws: Workspace, signal?: AbortSignal): MarketAi {
   return {
     quick: async (p) => ({ text: await withFeature(tag, () => (provider.quick ? provider.quick(req(p)) : provider.complete({ ...req(p), model: ws.ai.model }))) }),
     ...(provider.search ? { search: (p: PromptPack, o?: { signal?: AbortSignal }) => withFeature(tag, () => provider.search!({ ...req(p), signal: o?.signal ?? signal })) } : {}),
+    ...(provider.find ? { find: async (p: PromptPack) => ({ text: await withFeature(tag, () => provider.find!(req(p))) }) } : {}),
   };
 }
 

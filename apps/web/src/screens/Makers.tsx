@@ -31,7 +31,7 @@ export function withPerson(a: Account, k: Box, v: string): Account {
 
 /** The people: who decides at each company, and who Potluck should look for. */
 export function Makers() {
-  const { ws, scored, update } = useWs(), [part, setPart] = useState(ws.accounts.length ? "people" : "titles"), [q, setQ] = useState(""), [max, setMax] = useState(40);
+  const { ws, scored, update } = useWs(), [part, setPart] = useState(ws.accounts.length && document.documentElement.dataset.tour !== "makers" ? "people" : "titles"), [q, setQ] = useState(""), [max, setMax] = useState(40);
   const rows = useMemo(() => {
     const some = scored.some((s) => s.account.prospect), need = q.trim().toLowerCase();
     return scored.filter((s) => (!some || s.account.prospect) && ["A", "B", "C"].includes(s.tier) && (!need || `${s.account.name} ${text(s.account.fields.contact)} ${text(s.account.fields.contact_title)}`.toLowerCase().includes(need)));

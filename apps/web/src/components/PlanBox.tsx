@@ -131,7 +131,7 @@ export function PlanBox({ start, onRead, onUsed }: { start?: "have" | "make"; on
       </div>
       {ready && !hasAi && (
         <div className="space-y-3 border-t border-line pt-4">
-          <p className="text-sm text-mute">{have ? "For a better read, use a chat app. Then paste the answer." : "Pick a chat app. Then paste the answer."}</p>
+          <p className="text-sm text-mute">Pick a chat app, then paste its answer.</p>
           <ChatApps prompt={handoff.text} onOpen={() => { setSent(handoff.map); setErr(""); }} />
           {sent && <Textarea value={answer} onChange={(e) => { const t = e.target.value; setAnswer(t); if (!t.trim()) { setErr(""); return; } show(readPlan(readJson(unshield(t, sent))), "That answer didn't work. Copy all of it."); }} aria-label="Paste answer" placeholder="Paste answer" className="min-h-20 font-mono text-xs" />}
         </div>

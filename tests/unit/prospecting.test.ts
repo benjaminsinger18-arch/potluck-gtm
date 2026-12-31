@@ -95,7 +95,7 @@ describe("resellers", () => {
 
 describe("the whole search", () => {
   const input = (over: Partial<HuntInput> = {}): HuntInput => ({ seller: { product: "cable", value: "" }, types: [{ label: "AV firms", words: ["av integrator"] }], where: "", ai: null, open: { fetch: (async () => new Response("no", { status: 500 })) as typeof fetch }, sites: null, use: ["web", "news"], known: () => false, ...over });
-  it("says what it needs without an AI", async () => expect((await hunt(input(), () => undefined)).steps.map((s) => [s.state, s.note])).toEqual([["off", "needs Groq"], ["off", "needs an AI"]]));
+  it("says what it needs without an AI", async () => expect((await hunt(input(), () => undefined)).steps.map((s) => [s.state, s.note])).toEqual([["off", "needs an AI"], ["off", "needs an AI"]]));
   it("skips yours, asks again after an empty answer, and one broken source doesn't stop the rest", async () => {
     let asks = 0;
     const pages = Array.from({ length: 12 }, (_, i) => `\u3010${i}\u2020Firm${i}\u2020firm${i}.example\u3011`).join("");
@@ -104,6 +104,28 @@ describe("the whole search", () => {
     expect(out.web.map((a) => a.domain)).toEqual(["firm1.example"]);
     expect(out.steps.map((s) => s.state)).toEqual(["ok", "busy"]);
   }, 20_000);
+  const page = (n: string) => `<html><head><title>${n}</title></head><body><h1>${n}</h1><p>${`${n} installs sound and video systems for schools and offices. `.repeat(8)}</p></body></html>`;
+  const says = '{"companies":[{"name":"Madeup","website":"madeup-firm.com"},{"name":"Realfirm","website":"realfirm.com"}]}';
+  const real = { fetch: (async (u: string) => (/\/\/(www\.)?realfirm\.com/.test(String(u)) ? new Response(page("Realfirm"), { headers: { "content-type": "text/html" } }) : Promise.reject(new TypeError("no such site")))) as typeof fetch };
+  it("an AI that can't search names companies, and only real websites stay", async () => {
+    const ai = { quick: async (p: { system?: string }) => ({ text: p.system?.includes("You know companies") ? says : "{}" }) } as unknown as HuntInput["ai"];
+    const out = await hunt(input({ ai, use: ["web"], sites: real }), () => undefined);
+    expect(out.web.map((a) => [a.domain, a.fields.found_in])).toEqual([["realfirm.com", "AI"]]);
+    expect(out.steps[0]).toMatchObject({ label: "AI", state: "ok", count: 1 });
+  }, 20_000);
+  it("an AI with its own search runs it next to what it knows, and one failing doesn't stop the other", async () => {
+    let known = 0, quiet = true;
+    const quick = async (p: { system?: string }) => { const k = p.system?.includes("You know companies"); if (k) known++; return { text: k && !quiet ? says : "{}" }; };
+    const good = await hunt(input({ ai: { quick, find: async () => ({ text: says }) } as unknown as HuntInput["ai"], use: ["web"], sites: real }), () => undefined);
+    expect([good.steps[0]!.label, good.web[0]?.fields.found_in, known]).toEqual(["Web search", "Web search", 1]);
+    quiet = false;
+    const busy = await hunt(input({ ai: { quick, find: async () => { throw new Error("Gemini is down (503)"); } } as unknown as HuntInput["ai"], use: ["web"], sites: real }), () => undefined);
+    expect([busy.steps[0]!.label, busy.web.length, known]).toEqual(["Web search", 1, 2]);
+  }, 20_000);
+  it("nothing can be checked without a website reader, so nothing is listed", async () => {
+    const out = await hunt(input({ ai: { quick: async () => ({ text: says }) } as unknown as HuntInput["ai"], use: ["web"] }), () => undefined);
+    expect([out.web.length, out.steps[0]!.note]).toEqual([0, "can't check websites"]);
+  });
   it("stops when told to", async () => {
     const c = new AbortController(); c.abort();
     await expect(hunt(input({ open: { fetch, signal: c.signal } }), () => undefined)).rejects.toThrow("Stopped");

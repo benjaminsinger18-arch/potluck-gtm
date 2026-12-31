@@ -140,7 +140,7 @@ The setup wizard runs after you create a vault. You can run it again from the co
 
 **Have a playbook?** Press **Have a playbook? Skip the questions**. Potluck reads who you sell to and picks the field for you; change it at the top if it guessed wrong. Then see [Playbook](#playbook).
 
-After setup, a short tour points at the five parts of the menu:
+After setup, a short tour points at the five parts of the menu, and at **Decision makers**, where the job titles decide which contact comes up:
 
 ![Tour](img/tour.png)
 
@@ -197,7 +197,7 @@ Find looks for companies that would buy from you, checks each one, and ranks the
 
 What happens then:
 
-- **Web search** has your AI search for each kind of company, state by state. Potluck takes the websites from the real search results, never from the AI's memory. A new press tries other states and other search words. This needs Groq, whose free plan includes web search.
+- **Web search** works with any connected AI. Groq searches state by state, and Potluck takes the websites from the real search results. Gemini searches with Google and also names companies it knows; on a free key the search is sometimes busy, and then you get the ones it knows. Any other AI names companies it knows, and the source is called **AI**. Either way only companies whose own website answers and matches are listed. A new press tries other states.
 - **News** looks for recent headlines about such companies growing or building. The headline, its date and its link become **Why now**. The free news service is often busy; the other sources don't wait for it.
 - **Networks** and **Resellers** add the best matches from public records, when you sell to networks (the *Telecom, ISPs & data centers* pack).
 - **Every company found is checked on its own website.** Ones that don't exist, are for sale, are about someone else, or show no need for what you sell are dropped. Potluck reads the homepage and the team, about and contact pages, respects robots.txt, and keeps the phone, LinkedIn page and place.
@@ -209,7 +209,7 @@ Companies you already have, your customers and excluded ones never show up. Clic
 
 **No AI connected?** Press **Search with a chat app**, let it search, and paste its answer. Those companies go through the same website check.
 
-Groq's free plan allows about 100 requests a day per model. One search uses about 4 per kind of customer. Websites are read by Potluck's own server on the live site, or by the helper app if you run Potluck yourself. Without either, companies are listed but not checked.
+Groq's free plan allows about 100 requests a day per model. One search uses about 4 per kind of customer. Websites are read by Potluck's own server on the live site, or by the helper app if you run Potluck yourself. Without either, Groq's finds are listed but not checked, and the other AIs can't be used here.
 
 | Source | What you get | What it sends, and where | Runs in |
 |:---|:---|:---|:---|
@@ -452,6 +452,8 @@ Learn which traits your existing customers share.
 
 **Most similar** lists the ten closest companies and what each one shares with your customers. **% alike** is how much of what your customers have in common that company has too: 100% means the best match on every trait you picked. Rarer traits count for more. Click a company to open it.
 
+Nothing can be deleted here. Press one of **Your customers** to open it; **Not a customer** is at the bottom of its panel.
+
 ![Similar with results](img/lookalike-results.png)
 
 ▶ **Add customers, then Find similar:**
@@ -479,7 +481,7 @@ The **Act now** tab lists new triggers on group A and B accounts that don't have
 **Prospects → Decision makers** is the page for the people. It has two parts:
 
 - **People:** one row per company, with the name, job title, phone, email and LinkedIn link of who decides there. It saves as you type. A number or address you type is marked as that person's own, and lookups leave the contacts you typed alone.
-- **Who to look for:** who Potluck looks for at each company. The founder decides in a small company; in a big one it is the head of a team, and which team depends on the industry. Potluck fills in a sensible title for 15 kinds of company in three sizes. Type over any of them, or press **Fill in with AI** to fit them to what you sell.
+- **Who to look for:** these titles decide which contact comes up at each company. A new title counts for lookups from then on; contacts already found stay. The founder decides in a small company; in a big one it is the head of a team, and which team depends on the industry. Potluck fills in a sensible title for 15 kinds of company in three sizes. Type over any of them, or press **Fill in with AI** to fit them to what you sell.
 
 When companies have nobody yet, **Find contacts** shows above the list. Press it once and Potluck looks them all up, best group first, and from then on new companies are looked up by themselves while Potluck is open, up to 500 each time you open it. It keeps going when you change pages. **Stop** ends it.
 
@@ -583,7 +585,7 @@ AI is optional. With **No AI**, drafts still work: you edit them by hand.
 | Copy-paste | Free (use any free chat app) | Only what you paste yourself |
 | Ollama / LM Studio | Free, runs on your computer | Your computer |
 | Google Gemini | Free tier available | Google |
-| Groq | Free key, no card. Searches the web for [Market](#market) | Groq |
+| Groq | Free key, no card. Searches the web for [Market](#market) and [Find](#find) | Groq |
 | OpenRouter | Some free models | OpenRouter |
 | Mistral | Free plan (needs a phone number; Mistral may train on what you send) | Mistral |
 | OpenAI, Anthropic Claude, Grok, DeepSeek, Cerebras, Together AI, Cohere, Kimi | Paid per use. An X or ChatGPT subscription doesn't include it | That provider |

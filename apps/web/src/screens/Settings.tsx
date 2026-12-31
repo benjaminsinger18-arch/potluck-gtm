@@ -293,7 +293,7 @@ function SourcesSection() {
         );
       })}
       {CAN_APOLLO && <div className="flex items-center gap-3 border-b border-line py-3.5">
-        <div className="flex-1"><p className="text-sm font-semibold">Company icons</p><p className="mt-0.5 text-sm text-mute">Each company's logo from its own website, or from Wikidata when the site blocks it. No logo gets a drawing.</p></div>
+        <div className="flex-1"><p className="text-sm font-semibold">Company icons</p><p className="mt-0.5 text-sm text-mute">From their website, or Wikidata.</p></div>
         <Switch on={!!ws.icons} label="Company icons" onChange={(on) => { update((w) => ({ ...w, icons: on })); note(`Company icons turned ${on ? "on" : "off"}`, "decision"); }} />
       </div>}
       <h3 className="pt-5 pb-1 font-display text-sm font-bold">Find and Market</h3>

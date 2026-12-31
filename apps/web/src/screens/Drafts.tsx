@@ -359,7 +359,7 @@ export function Drafts() {
       ) : (
         <div className="space-y-8">
           {slim && <Card>{sound}</Card>}
-          <p className="text-sm text-mute">Potluck fills in the green parts for each company. Add one by typing it in brackets, like [first name] or [city]. {changed && <button className="inline-flex items-center gap-1 font-semibold text-rind hover:underline" onClick={reset}><RotateCcw size={13} aria-hidden /> Use the standard one</button>}</p>
+          <p className="text-sm text-mute">Green parts fill themselves in, like [city]. {changed && <button className="inline-flex items-center gap-1 font-semibold text-rind hover:underline" onClick={reset}><RotateCcw size={13} aria-hidden /> Use the standard one</button>}</p>
           {groups.map(({ key: group, title }) => (
             <section key={group}>
               <h3 className="mb-3 font-display text-lg font-bold">{title}</h3>

@@ -40,7 +40,7 @@ type Rdap = { events?: { eventAction?: string; eventDate?: string }[] } | null;
 
 export const domainAgeSource: Source = {
   id: "domain-age", label: "Website age", emoji: "📅",
-  blurb: "The year the web address was first registered. New ones are often new companies.",
+  blurb: "The year their web address began.",
   sends: "The company domain, to the public registry for .com, .net and .org addresses.",
   hosts: ["rdap.verisign.com", "rdap.publicinterestregistry.org"], browser: true,
   async run(a, ctx) {
@@ -58,7 +58,7 @@ const tranco = lane(1050);
 
 export const webRankSource: Source = {
   id: "web-rank", label: "Website rank", emoji: "📈", late: 1,
-  blurb: "How busy the website is, from 1 to 1,000,000, and whether that is going up or down this month.",
+  blurb: "How busy their website is.",
   sends: "The company domain, to Tranco, a public university ranking of websites.",
   hosts: ["tranco-list.eu"], browser: true,
   async run(a, ctx) {
@@ -85,7 +85,7 @@ const CHIEFS: [RegExp, string][] = [[/^(?:président.*directeur général|direct
 
 export const franceSource: Source = {
   id: "france", label: "French companies", emoji: "🇫🇷",
-  blurb: "Who runs it, staff size, yearly sales, founding year and open offices, for companies in France.",
+  blurb: "France: who runs it, staff, sales.",
   sends: "The company name, to the French government's company register. Only for companies in France.",
   hosts: ["recherche-entreprises.api.gouv.fr"], browser: true,
   async run(a, ctx) {
@@ -109,7 +109,7 @@ type Norse = { organisasjonsnummer?: string; telefon?: string; mobil?: string; e
 
 export const norwaySource: Source = {
   id: "norway", label: "Norwegian companies", emoji: "🇳🇴",
-  blurb: "Who runs it, phone, email, the exact number of employees, founding year and town, for companies in Norway.",
+  blurb: "Norway: who runs it, phone, email, staff.",
   sends: "The company name, to Norway's company register. Only for companies in Norway.",
   hosts: ["data.brreg.no"], browser: true,
   async run(a, ctx) {
@@ -132,7 +132,7 @@ type Finn = { names?: { name: string; endDate?: string }[]; website?: { url?: st
 
 export const finlandSource: Source = {
   id: "finland", label: "Finnish companies", emoji: "🇫🇮",
-  blurb: "Line of business, founding year and town, and whether it went bankrupt, for companies in Finland.",
+  blurb: "Finland: business, founding year, town.",
   sends: "The company name, to Finland's company register. Only for companies in Finland.",
   hosts: ["avoindata.prh.fi"], browser: true,
   async run(a, ctx) {
@@ -152,7 +152,7 @@ type Czech = { obchodniJmeno: string; datumVzniku?: string; datumZaniku?: string
 
 export const czechSource: Source = {
   id: "czechia", label: "Czech companies", emoji: "🇨🇿",
-  blurb: "Founding year and town, for companies in Czechia.",
+  blurb: "Czechia: founding year and town.",
   sends: "The company name, to the Czech company register. Only for companies in Czechia.",
   hosts: ["ares.gov.cz"], browser: true,
   async run(a, ctx) {
@@ -174,7 +174,7 @@ const epa = lane(700), EPA = "https://echodata.epa.gov/echo/echo_rest_services";
 
 export const plantsSource: Source = {
   id: "epa", label: "Factories and plants", emoji: "🏭", late: 1,
-  blurb: "Where a US company's plants are, how often they were inspected and what they were fined. Only for companies that make, grow or move things.",
+  blurb: "US plants, inspections and fines.",
   sends: "The company name, to the US Environmental Protection Agency's public API. Other kinds of company are skipped.",
   hosts: ["echodata.epa.gov"], browser: true,
   async run(a, ctx) {
@@ -199,7 +199,7 @@ const nsf = lane(500);
 
 export const grantsSource: Source = {
   id: "nsf", label: "Research grants", emoji: "🔬", late: 1,
-  blurb: "US National Science Foundation grants of the last five years: how many, how much, and for what. Often a young company with new money.",
+  blurb: "US research grants, last five years.",
   sends: "The company name, to the National Science Foundation's public API.",
   hosts: ["api.nsf.gov"], browser: true,
   async run(a, ctx) {
@@ -222,7 +222,7 @@ type Pages = { results: { bindings: { a?: { value: string } }[] } } | null;
 
 export const wikiSource: Source = {
   id: "wikipedia", label: "Wikipedia interest", emoji: "👀",
-  blurb: "How many people read about them on Wikipedia last month, and whether that jumped. A jump often means news.",
+  blurb: "Wikipedia readers, and any jump.",
   sends: "The company domain, to Wikidata, then the name of its article, to Wikipedia's public page counts.",
   hosts: ["query.wikidata.org", "wikimedia.org"], browser: true,
   async run(a, ctx) {
@@ -251,7 +251,7 @@ type Npm = { objects?: { downloads?: { weekly?: number }; package: { name: strin
 
 export const npmSource: Source = {
   id: "npm", label: "Developer packages", emoji: "📦",
-  blurb: "How many code packages they publish on npm and how often developers download the top one. For selling to software companies.",
+  blurb: "Code packages and their downloads.",
   sends: "The company's web name (like 'acme'), to npm's public search.",
   hosts: ["registry.npmjs.org"], browser: true,
   async run(a, ctx) {
@@ -273,7 +273,7 @@ type Unsafe = { RecallID?: number; RecallDate?: string; Title?: string; Manufact
 
 export const productRecallsSource: Source = {
   id: "cpsc", label: "Product recalls", emoji: "🛑",
-  blurb: "US recalls of things people buy, like toys, bikes and kitchen tools, in the last three years.",
+  blurb: "US product recalls, last three years.",
   sends: "The company name, to the US Consumer Product Safety Commission.",
   hosts: ["www.saferproducts.gov"], browser: true,
   async run(a, ctx) {
@@ -300,7 +300,7 @@ const gleif = lane(1050);
 
 export const legalSource: Source = {
   id: "gleif", label: "Legal name and parent", emoji: "🏛️", late: 1,
-  blurb: "The registered legal name, head office and parent company, from the global company register.",
+  blurb: "Legal name, head office and parent.",
   sends: "The company name, to GLEIF, the public register of legal entities.",
   hosts: ["api.gleif.org"], browser: true,
   async run(a, ctx) {
@@ -334,7 +334,7 @@ const store = lane(3100); // about 20 searches a minute
 
 export const appSource: Source = {
   id: "app-store", label: "iPhone app", emoji: "📱", late: 3,
-  blurb: "Their iPhone app: rating, number of ratings and last update.",
+  blurb: "iPhone app rating and last update.",
   sends: "The company name, to Apple's public App Store search.",
   hosts: ["itunes.apple.com"], browser: true,
   async run(a, ctx) {
@@ -355,7 +355,7 @@ const day = (back = 0) => new Date(Date.now() - back * 864e5).toISOString().slic
 
 export const contractsSource: Source = {
   id: "contracts", label: "Government contracts", emoji: "🧾", late: 1,
-  blurb: "US federal contracts of the last two years: how much, and from which agencies.",
+  blurb: "US contracts, last two years.",
   sends: "The company name, to the US government's public spending API.",
   hosts: ["api.usaspending.gov"], browser: true,
   async run(a, ctx) {
@@ -378,7 +378,7 @@ let quiet = 0; // while the news service is down, a long list should not wait on
 
 export const headlinesSource: Source = {
   id: "headlines", label: "News headlines", emoji: "🗞️", late: 8,
-  blurb: "Recent headlines that name the company. The news service takes one question every 8 seconds, so long lists take a while.",
+  blurb: "Headlines that name them. Slow.",
   sends: "The company name, to the free GDELT news search.",
   hosts: ["api.gdeltproject.org"], browser: true,
   async run(a, ctx) {
@@ -399,7 +399,7 @@ type Recall = { results?: { recalling_firm?: string; report_date?: string; reaso
 
 export const recallsSource: Source = {
   id: "fda", label: "FDA recalls", emoji: "⚕️", late: 1,
-  blurb: "Drug, device and food recalls of the last three years. Only for health and food companies.",
+  blurb: "Health and food recalls, last three years.",
   sends: "The company name, to the FDA's public API. Companies outside health and food are skipped.",
   hosts: ["api.fda.gov"], browser: true,
   async run(a, ctx) {
@@ -422,7 +422,7 @@ type Trials = { studies?: { protocolSection?: { identificationModule?: { briefTi
 
 export const trialsSource: Source = {
   id: "trials", label: "Clinical trials", emoji: "🧪", late: 1,
-  blurb: "Clinical trials the company runs now. Only for health companies.",
+  blurb: "Clinical trials running now.",
   sends: "The company name, to ClinicalTrials.gov. Companies outside health are skipped.",
   hosts: ["clinicaltrials.gov"], browser: true,
   async run(a, ctx) {
@@ -442,7 +442,7 @@ type Org = { organization?: { ein: number }; filings_with_data?: { tax_prd_yr?: 
 
 export const nonprofitSource: Source = {
   id: "irs", label: "Nonprofit money", emoji: "🤝",
-  blurb: "For US nonprofits: yearly income and assets, from their tax filings.",
+  blurb: "US nonprofits: income and assets.",
   sends: "The name, to ProPublica's nonprofit search. Others are skipped.",
   hosts: ["projects.propublica.org"], browser: false, open: true,
   async run(a, ctx) {

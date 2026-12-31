@@ -131,7 +131,7 @@ export function Gate({ mode, onOpen, onLook, onNuked, onExists }: { mode: "new" 
 
       {hint && <ResetModal open={resetOpen} hint={hint} onClose={() => setResetOpen(false)} onDone={onOpen} onStartOver={() => { setResetOpen(false); setNukeOpen(true); }} />}
       <Modal open={nukeOpen} onClose={closeNuke} title="Start over?">
-        <p className="mb-3 text-sm text-zinc-400">{!hint && "Your password can't be recovered: only you ever had it. "}Starting over deletes everything Potluck saved in this browser. If you have a backup file, you can restore it after. Type <b>delete</b> to confirm.</p>
+        <p className="mb-3 text-sm text-zinc-400">Erases everything here for good. Type <b>delete</b>.</p>
         <form onSubmit={(e) => { e.preventDefault(); if (typedOk && !nuking) void nuke(); }}>
           <Input autoFocus aria-label="Type delete to confirm" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="delete" />
           <div className="mt-4 flex justify-end gap-2">

@@ -453,6 +453,7 @@ test("Tour: start, next through every stop, back, Escape, restart", async ({ pag
   const tour = page.getByRole("dialog", { name: "Tour" });
   await page.getByRole("button", { name: "Tour", exact: true }).click();
   await expect(tour).toBeVisible();
+  const HUBS = ["dashboard", "find", "prospects", "makers", "drafts", "settings"] as const;
   for (let i = 0; i < HUBS.length; i++) {
     await expect(tour).toContainText(`${i + 1}/${HUBS.length}`);
     await expect(page).toHaveURL(new RegExp(`#/${HUBS[i]}$`));

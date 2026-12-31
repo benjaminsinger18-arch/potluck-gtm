@@ -31,7 +31,7 @@ export function sameCarrier(r: Row, name: string, domain: string | undefined, ci
 /** Any US company that runs its own trucks, a brewery or a university as much as a carrier, files who to call about them every two years. */
 export const truckSource: Source = {
   id: "trucks", label: "Companies with trucks", emoji: "🚛",
-  blurb: "For any US company that runs its own trucks or vans: a named officer, a phone number, a work email, trucks and drivers.",
+  blurb: "US fleets: a name, phone and email.",
   sends: "The company's name, state and web address, to the US Department of Transportation's open data.",
   hosts: ["data.transportation.gov"], browser: true,
   async run(a, ctx) {

@@ -11,7 +11,7 @@ type Maker = { Mfr_CommonName?: string | null; Mfr_Name?: string | null; City?: 
 /** Whoever builds cars, trucks, trailers or their parts for the US has to tell the government who runs the place and how to reach them. */
 export const vehicleSource: Source = {
   id: "nhtsa", label: "Vehicle and parts makers", emoji: "🚚",
-  blurb: "For makers of cars, trucks, trailers and parts: who runs it, a phone number, an email, and what they build.",
+  blurb: "Vehicle makers: a name and phone.",
   sends: "The company name, to the US road safety agency's public API. Other kinds of company are skipped.",
   hosts: ["vpic.nhtsa.dot.gov"], browser: true,
   async run(a, ctx) {
@@ -40,7 +40,7 @@ type Org = { fullname?: string; isVerified?: boolean; numModels?: number; numDat
 /** What a company publishes in the open for AI developers. */
 export const aiModelsSource: Source = {
   id: "huggingface", label: "AI models", emoji: "🤗",
-  blurb: "How many AI models and datasets they publish on Hugging Face, and the most used one. For selling to companies that build with AI.",
+  blurb: "AI models they publish on Hugging Face.",
   sends: "The company's web name (like 'acme'), to Hugging Face's public API.",
   hosts: ["huggingface.co"], browser: true,
   async run(a, ctx) {

@@ -79,7 +79,7 @@ export function Hunt() {
     const l = list.filter((t) => t.on);
     if (!l.length) { setErr("Add who you're looking for"); return; }
     // Web search and News both need an AI. Without one there is nothing to turn on and nothing to wait for.
-    if (!ready && w.packId !== "infra-network") { setErr("Search needs an AI. Connect a free one in Settings, or use a chat app here."); return; }
+    if (!ready && w.packId !== "infra-network") { setErr("Search needs an AI. Connect one in Settings."); return; }
     if (toTurnOn(w).ids.length) { setAsk(true); return; }
     setErr(""); setPicked(new Set()); setType(""); setLimit(100);
     // Search words are made fresh each time, so another press finds other companies.
@@ -146,7 +146,7 @@ export function Hunt() {
         </form>
         {(chat || !ready) ? (
           <div className="mt-4 space-y-2 border-t border-line pt-4">
-            <p className="text-sm text-mute">Optional: ask your own chat app. It opens with the question filled in. Paste its answer here.</p>
+            <p className="text-sm text-mute">Or ask a chat app, then paste its answer.</p>
             <ChatApps label="Search with" prompt={asPlainPrompt(findPrompt({ seller: { product: ws.profile.product ?? "", value: ws.profile.valueProp ?? "" }, types: on.map((t) => t.label), where: where || "the United States", each: 8 }))} onOpen={() => setErr("")} />
             <Textarea value={answer} disabled={h.busy} onChange={(e) => void paste(e.target.value)} aria-label="Paste companies" placeholder="Paste answer" className="min-h-16 font-mono text-xs" />
           </div>

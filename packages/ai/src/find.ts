@@ -53,6 +53,19 @@ Return each result that is itself such a company's own website. Leave out news, 
   };
 }
 
+/** For an AI that can't search: companies it knows. Every website is read afterwards, and the made-up ones fall out there. */
+export function knowPrompt(o: { seller: Seller; type: string; where: string; each: number }): PromptPack {
+  return {
+    system: `You know companies and their websites. ${JSON_ONLY}`,
+    messages: [{ role: "user", content: `Name ${o.each} companies in ${o.where} of this kind: ${o.type}
+
+Mid-sized, independent ones first: about 20 to 2,000 people. Leave out global giants, companies that closed or were bought, directories and trade groups. Only companies whose website address you are sure of.
+I sell: ${selling(o.seller)}
+
+{"companies":[{"name":"","website":"their own site, like acme.com","type":"${o.type}","city":"","state":""}]}` }],
+  };
+}
+
 /** For a chat app: companies straight from its own web search. The only things about you in it are what you sell and what you're looking for. */
 export function findPrompt(o: { seller: Seller; types: string[]; where: string; each: number }): PromptPack {
   return {

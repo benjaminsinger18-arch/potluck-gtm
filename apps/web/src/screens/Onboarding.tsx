@@ -110,7 +110,7 @@ export function Onboarding() {
   const body: Record<(typeof STEPS)[number]["id"], ReactNode> = {
     pack: (
       <div className="space-y-6">
-        <p>Pick the one that fits best. It sets your ranking rules and examples.</p>
+        <p>Sets your ranking and examples.</p>
         {([["you", "What you are"], ["sell", "Or who you sell to"]] as const).map(([g, title]) => {
           const packs = PACKS.filter((p) => (p.group ?? "you") === g);
           if (!packs.length) return null;

@@ -10,7 +10,7 @@ type Npi = { results?: { basic?: Record<string, string>; addresses?: { address_p
 /** Every US health care organization names an official and a phone number in this public register. */
 export const careSource: Source = {
   id: "npi", label: "US health care register", emoji: "🩺",
-  blurb: "For US hospitals, clinics, dentists and pharmacies: the phone number, the official in charge with their title, and what they do.",
+  blurb: "US clinics: phone and who's in charge.",
   sends: "The company name and state, to the US government's NPI register, through Potluck's server. Others are skipped.",
   hosts: ["npiregistry.cms.hhs.gov"], browser: false, open: true,
   async run(a, ctx) {

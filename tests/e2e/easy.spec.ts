@@ -23,9 +23,13 @@ test("a playbook picks your field, and a customer can be taken off the list", as
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const mine = page.getByRole("list", { name: "Your customers" });
   await expect(mine.getByRole("listitem")).toHaveCount(1);
-  await mine.getByRole("button", { name: /^Remove/ }).click();
-  await expect(mine).toHaveCount(0);
-  await page.goto("/#/accounts");
+  // Nothing can be taken off the list here. A name opens the company, and that is where it stops being a customer.
+  await expect(mine.getByRole("button")).toHaveCount(1);
+  await mine.getByRole("button", { name: "Lakeside" }).click();
+  const panel = page.getByRole("dialog", { name: /Lakeside/ });
+  await panel.getByRole("button", { name: "Not a customer" }).click();
+  await expect(panel.getByRole("button", { name: "Not a customer" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("row", { name: /Lakeside Bank, group (?!CUSTOMER)/ })).toBeVisible();
 });
 

@@ -1,5 +1,5 @@
-import { checkPrompt, readJson, resultsPrompt, searchPrompt, storiesPrompt, wordsPrompt, type Seller } from "@potluck/ai";
-import { applyChecks, fromSite, parked, pickResults, proof, readResults, readStories, readWords, sameCompany, type Account, type CompanySite, type CustomerType } from "@potluck/core";
+import { checkPrompt, findPrompt, knowPrompt, readJson, resultsPrompt, searchPrompt, storiesPrompt, wordsPrompt, type Seller } from "@potluck/ai";
+import { applyChecks, fromSite, parked, pickResults, proof, readFound, readResults, readStories, readWords, sameCompany, type Account, type CompanySite, type CustomerType } from "@potluck/core";
 import type { MarketAi } from "../market-run";
 import type { SourceContext } from "../types";
 import { readCompany } from "./company-site";
@@ -92,9 +92,34 @@ export async function hunt(o: HuntInput, onUpdate: (r: HuntOut) => void): Promis
   })();
   const wordsOf = (t: CustomerType) => (t.words.length ? t.words : [t.label.replace(/\s*\/\s*/g, " ")]);
 
+  /** No search results to read from this AI. It names companies, and only those whose own website answers and matches stay. */
+  const ask = async (ai: MarketAi) => {
+    if (!o.sites) { set("web", { state: "off", note: "can't check websites" }); return; }
+    const p = placeOf(o.where), where = p.us && !p.state ? `the United States, mostly ${(o.spots ?? spotsFor(o.where)).join(", ")}` : p.name;
+    let failed: unknown, got = 0;
+    if (!ai.find) set("web", { label: "AI" });
+    const add = async (how: string, t: CustomerType, answer: Promise<{ text: string }>) => {
+      try {
+        const l = readFound(readJson((await answer).text), [t.label]);
+        got += l.length;
+        l.forEach((a) => { a.fields.found_in = how; });
+        await take("web", l);
+      } catch (e) { if (signal?.aborted) throw e; failed = e; }
+    };
+    for (const t of out.types) {
+      const had = out.web.length, known = () => add("AI", t, ai.quick(knowPrompt({ seller: o.seller, type: t.label, where, each: 12 })));
+      // What it knows comes in seconds, its search in up to a minute, so both run at once.
+      await Promise.all([known(), ...(ai.find ? [add("Web search", t, ai.find(findPrompt({ seller: o.seller, types: [t.label], where, each: 12 })))] : [])]);
+      // Some answers hold nothing that checks out. One more go, for others.
+      if (out.web.length === had && !signal?.aborted) await known();
+    }
+    if (!got && failed) throw failed;
+  };
+
   const jobs: Record<HuntId, () => Promise<void>> = {
     web: async () => {
-      if (!o.ai?.search) { set("web", { state: "off", note: "needs Groq" }); return; }
+      if (!o.ai) { set("web", { state: "off", note: "needs an AI" }); return; }
+      if (!o.ai.search) return ask(o.ai);
       await plan;
       for (const t of out.types) {
         const results = readResults((await o.ai.search(searchPrompt({ words: wordsOf(t).slice(0, 2), spots: o.spots ?? spotsFor(o.where) }))).pages ?? "").slice(0, 60);

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { Plus, Sparkles, Check, X } from "lucide-react";
-import { accountsFromCsv, accountsFromDomains, alike, computeLift, dedupe, features, isProspect, sayName, type FeatureDef, type ScoredAccount } from "@potluck/core";
+import { Plus, Sparkles, Check } from "lucide-react";
+import { accountsFromCsv, accountsFromDomains, alike, buildMatcher, computeLift, dedupe, features, isProspect, sayName, type FeatureDef, type ScoredAccount } from "@potluck/core";
 import { useWs } from "@/lib/store";
 import { go } from "@/lib/router";
 import { openAccounts } from "@/lib/openOn";
@@ -120,9 +120,8 @@ export function Lookalike() {
             {ws.customers.length > 0 && (
               <ul aria-label="Your customers" className="mt-3 flex flex-wrap gap-1.5">
                 {(allCustomers ? ws.customers : ws.customers.slice(0, 12)).map((c) => {
-                  const label = c.name || c.domain || "";
-                  return <li key={`${c.domain ?? ""}|${c.name ?? ""}`} className="inline-flex max-w-full items-center gap-0.5 rounded-md bg-ink-3 py-0.5 pr-0.5 pl-2 text-xs font-medium"><span className="truncate" title={c.domain}>{label}</span>
-                    <button type="button" aria-label={`Remove ${label}`} title="Not a customer" className="tap-icon rounded p-1 text-mute hover:text-flesh" onClick={() => { update((w) => ({ ...w, customers: w.customers.filter((x) => x !== c && !(x.name === c.name && x.domain === c.domain)) })); toast(`${label} is no longer a customer`); }}><X size={12} /></button></li>;
+                  const label = c.name || c.domain || "", is = buildMatcher([c]), a = customers.find((x) => is(x.name, x.domain));
+                  return <li key={`${c.domain ?? ""}|${c.name ?? ""}`} className="inline-flex max-w-full rounded-md bg-ink-3 text-xs font-medium">{a ? <button type="button" title={c.domain} className="tap truncate rounded-md px-2 py-1 hover:text-rind" onClick={() => openAccounts("all", a.id, a.prospect ? "prospects" : "accounts")}>{label}</button> : <span className="truncate px-2 py-1" title={c.domain}>{label}</span>}</li>;
                 })}
                 {ws.customers.length > 12 && !allCustomers && <li><button type="button" className="tap px-1.5 py-0.5 text-xs font-semibold text-rind hover:underline" onClick={() => setAll(true)}>+{ws.customers.length - 12} more</button></li>}
               </ul>
@@ -164,7 +163,7 @@ export function Lookalike() {
             <h2 className="mb-3 font-display text-lg font-bold">Most similar</h2>
             {!matches.length ? <Empty title="No matches yet" /> : !good.size ? (
               <Empty title={lifts.length ? "Nothing in common yet" : "No matches yet"}>
-                {!!lifts.length && <>Your customers don't share these traits more than anyone else does.
+                {!!lifts.length && <>Your customers don't stand out on these.
                   {ws.lookalike.defs.length < candidates.length && <span className="mt-3 block"><ShimmerButton size="sm" onClick={() => run(candidates)}>Try every trait</ShimmerButton></span>}</>}
               </Empty>
             ) : (
@@ -204,7 +203,7 @@ export function Lookalike() {
                 {!common.length && <li className="text-sm text-mute">None</li>}
               </ul>
               {!!rare.length && (
-                <p className="mt-4 text-xs text-mute">Rare: {rare.map((l) => nice(l.feature)).join(", ")}</p>
+                <p className="mt-4 truncate text-xs text-mute" title={rare.map((l) => nice(l.feature)).join("\n")}>Rare: {rare.map((l) => nice(l.feature)).join(", ")}</p>
               )}
             </Card>
           )}

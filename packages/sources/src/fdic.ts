@@ -27,7 +27,7 @@ export const fdicSource: Source = {
   id: "fdic",
   label: "US bank facts (FDIC)",
   emoji: "🏦",
-  blurb: "For US banks: staff, assets, profit, growth, branches opened, and banks they bought.",
+  blurb: "US banks: staff, assets, growth.",
   sends: "The bank's name or FDIC number, to the FDIC's public API. Companies that aren't banks are skipped.",
   hosts: ["api.fdic.gov"],
   browser: true,

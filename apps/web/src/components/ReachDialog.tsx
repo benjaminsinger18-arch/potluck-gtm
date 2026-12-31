@@ -54,7 +54,7 @@ function ReachDialog({ s, channel, pick, onClose }: { s: ScoredAccount; channel:
           <ShimmerButton size="sm" variant="ghost" onClick={() => { onClose(); openDraft(d); }}><FileText size={14} /> Edit the {call ? "script" : "email"}</ShimmerButton>
           {used && !d.sent && <ShimmerButton size="sm" onClick={mark}><Check size={14} /> Mark {call ? "called" : "sent"}</ShimmerButton>}
         </div>
-      </> : find.busy ? <div className="py-6 text-center" role="status"><p className="font-medium">Finding the {buyer || "right person"}</p><p className="mx-auto mt-1 max-w-sm text-sm text-mute">Asks their website, public registers and the map. They only see the company's name, town and web address.</p></div>
+      </> : find.busy ? <div className="py-6 text-center" role="status"><p className="font-medium">Finding the {buyer || "right person"}</p><p className="mx-auto mt-1 max-w-sm text-sm text-mute">Sends only the name, town and web address.</p></div>
         : <><p className="font-semibold">No {call ? "number" : "address"} found.</p>
           <a href={search.href} data-reach {...away} className={`${BIG} mt-4`}><ExternalLink size={18} aria-hidden /> {search.text}</a></>}
       {main && find.busy && <p className="mt-4 text-sm text-mute" role="status">Still looking for somebody's own {call ? "number" : "address"}</p>}

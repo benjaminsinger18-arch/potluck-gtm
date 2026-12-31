@@ -28,9 +28,9 @@ export function MakersTab() {
     finally { setBusy(false); }
   };
   return (
-    <Card>
+    <div data-titles className="rounded-2xl"><Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="max-w-2xl"><h2 className="font-display text-lg font-bold">Decision makers</h2><p className="mt-1 text-sm text-mute">The person Potluck looks for at each company. A founder decides in a small one, the head of a team in a big one. Type over any title to change it.</p></div>
+        <div className="max-w-2xl"><h2 className="font-display text-lg font-bold">Decision makers</h2><p className="mt-1 text-sm text-mute">These titles decide which contact comes up.</p></div>
         <ShimmerButton size="sm" onClick={() => void guess()} disabled={busy}><Wand2 size={14} /> {busy ? "Working" : "Fill in with AI"}</ShimmerButton>
       </div>
       <div className="mt-5 hidden grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))] gap-3 border-b border-line pb-2 text-xs text-mute md:grid"><span>Kind of company</span>{SIZES.map((s) => <span key={s.id}><span className="font-semibold text-zinc-200">{s.label}</span><span className="block">{s.hint}</span></span>)}</div>
@@ -50,6 +50,6 @@ export function MakersTab() {
         })}
       </ul>
       {here.length > 0 && rest.length > 0 && <button type="button" onClick={() => setAll(!all)} className="tap mt-3 text-sm font-semibold text-rind hover:underline">{all ? "Only the kinds on your list" : `Show ${rest.length} more kinds of company`}</button>}
-    </Card>
+    </Card></div>
   );
 }

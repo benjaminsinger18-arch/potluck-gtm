@@ -5,13 +5,14 @@ import { go, type Route } from "@/lib/router";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { GUIDE_URL } from "@/lib/meta";
 
-/** Short, surface-level walkthrough. One stop per menu item. The full guide lives in docs/guide.md. */
+/** One stop per menu item, plus Decision makers. One line each: the full guide lives in docs/guide.md. */
 const STEPS: { route: Route; title: string; text: string }[] = [
-  { route: "dashboard", title: "Dashboard", text: "This is your home page. It shows how many companies are worth a call right now, with the best ones at the top of the list. The numbers show what is waiting for you, like messages to send or people who haven't replied yet." },
-  { route: "find", title: "Find", text: "This is where you find new companies to sell to. Type the kind of company you want and where they are, and Potluck builds you a list. Market tells you how many companies or people like that exist, and Similar finds the ones most like the customers you already have." },
-  { route: "prospects", title: "Prospects", text: "These are all of your potential customers, the companies that would be good to reach out to. Gold ones are your high potential targets, silver ones are who to contact next, and copper ones are not a fit yet. Click any company to see why it got its score. Companies holds the list you already had, and Changes tells you when something new happens at one of them." },
-  { route: "drafts", title: "Drafts", text: "This is where your emails, LinkedIn messages and call scripts get written. Each one opens with something true about that company. Read it, fix anything that is highlighted, then copy it and send it yourself, because Potluck never sends anything for you. When you're done, mark it as sent so you get reminded to follow up." },
-  { route: "settings", title: "Settings", text: "This is where you tell Potluck about you and what you sell, so your messages sound like you. You can also connect an AI and choose where company data comes from. Playbook keeps your sales plan, and Ranking lets you decide what makes a company gold, silver or copper." },
+  { route: "dashboard", title: "Dashboard", text: "Who's worth a call right now." },
+  { route: "find", title: "Find", text: "Type who you sell to. Get a list." },
+  { route: "prospects", title: "Prospects", text: "Best ones on top. Click one to see why." },
+  { route: "makers", title: "Decision makers", text: "These titles decide which contact comes up." },
+  { route: "drafts", title: "Drafts", text: "Your messages, written. You press send." },
+  { route: "settings", title: "Settings", text: "Say what you sell. Connect an AI." },
 ];
 
 const SEEN = "potluck-toured";
@@ -35,7 +36,13 @@ export function Tour({ ready, quiet }: { ready: boolean; /** Never start by itse
     if (!ready) setStep(-1);
   }, [ready, quiet]);
 
-  useEffect(() => { if (step >= 0 && STEPS[step]) go(STEPS[step].route); }, [step]);
+  // The page reads this to show the part the tour is about, and index.css rings it.
+  useEffect(() => {
+    const at = STEPS[step], root = document.documentElement.dataset;
+    if (!at) { delete root.tour; return; }
+    root.tour = at.route; go(at.route);
+  }, [step]);
+  useEffect(() => () => { delete document.documentElement.dataset.tour; }, []);
 
   const close = () => setStep(-1);
   const s = STEPS[step];

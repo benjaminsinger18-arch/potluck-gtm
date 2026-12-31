@@ -11,7 +11,7 @@ const sameSite = (x?: string, y?: string) => { const [a, b] = [rootDomain(x), ro
 /** The number on the public map, for a company whose own site gives none. Has to be the same name, and the same website or town. */
 export const mapPhoneSource: Source = {
   id: "mapphone", label: "Map listing", emoji: "🗺️", late: 1.1,
-  blurb: "The phone number and email on OpenStreetMap, used as a backup when their own website gives none.",
+  blurb: "Backup phone and email from the map.",
   sends: "The company's name and town, to nominatim.openstreetmap.org. Companies that already have a number are skipped.",
   hosts: ["nominatim.openstreetmap.org"], browser: true,
   async run(a, ctx) {

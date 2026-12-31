@@ -159,10 +159,10 @@ export function Market() {
                 {result ? range(result.low, result.high) : roundCount(total)}
               </div>
               {m.q.loose && m.origin !== "you" && (!m.q.segment && !m.q.category && !result
-                ? <p className="mt-2 text-sm text-peach">Potluck didn't know “{asTyped(m.q)}”, so this is everyone. Type what share of them you mean below{ready ? "" : ", or connect a free AI to estimate it"}.</p>
-                : m.q.label === "US" && !m.q.place && !m.q.country && <p className="mt-2 text-sm text-peach">Potluck didn't know “{asTyped(m.q)}”, so this is the whole US. For a place, write it like “in Austin, TX”.</p>)}
+                ? <p className="mt-2 text-sm text-peach">Didn't know “{asTyped(m.q)}”. This is everyone.</p>
+                : m.q.label === "US" && !m.q.place && !m.q.country && <p className="mt-2 text-sm text-peach">Didn't know “{asTyped(m.q)}”. This is the whole US.</p>)}
               <div className="mt-1 text-sm text-mute">{result ? unitOf(m.q) : `${totalUnit(m.q)} in total`}</div>
-              {m.origin === "ai" && m.found?.why && <p className="mt-3 text-sm">{m.found.why}</p>}
+              {m.origin === "ai" && m.found?.why && <p className="mt-3 truncate text-sm" title={m.found.why}>{m.found.why}</p>}
 
               <dl className="mt-5 divide-y divide-line border-t border-line text-sm">
                 <div className="flex items-center justify-between gap-4 py-3">
