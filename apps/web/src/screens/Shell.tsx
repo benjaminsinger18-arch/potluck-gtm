@@ -159,6 +159,8 @@ const openStyle = () => { try { sessionStorage.setItem(SETTINGS_SECTION, "style"
 function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () => void; onLock: () => void; saving: boolean }) {
   const { ws, demo } = useWs();
   return (
+    <div className="relative isolate h-full overflow-hidden rounded-[inherit]">
+    <div className="foot-art hidden [@media(min-height:760px)]:block" aria-hidden><Wanderer className="size-full object-[72%_20%]" /></div>
     <div className="flex h-full flex-col gap-6 overflow-y-auto px-4 py-6">
       <div className="px-2"><Brand />
         {(ws.brand.logo || (ws.brand.color && ws.profile.company)) && <button type="button" onClick={() => { openStyle(); onPick?.(); }} title="Your style" className="mt-3 flex w-full items-center gap-2.5 rounded-lg bg-ink-2 px-2.5 py-2 text-left text-sm font-semibold hover:bg-ink-3">
@@ -168,8 +170,9 @@ function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () =
         <Search size={15} /> <span className="flex-1 text-left">Search</span> <Kbd>{modKey}K</Kbd>
       </button>
       <Nav active={active} onPick={onPick} />
-      <div className="mt-auto hidden [@media(min-height:760px)]:block"><Wanderer className="smith mb-5 h-48 w-full" /></div>
-      <div className="-mt-5 flex flex-col gap-1 border-t border-line pt-3 [@media(max-height:759px)]:mt-auto">
+      {/* Room for the painting, which runs behind this and the links under it. */}
+      <div className="mt-auto hidden h-44 shrink-0 [@media(min-height:760px)]:block" />
+      <div className="flex flex-col gap-1 pt-3 [@media(max-height:759px)]:mt-auto [@media(max-height:759px)]:border-t [@media(max-height:759px)]:border-line">
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => { onPick?.(); startTour(); }} className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><Compass size={15} /> Tour</button>
           <a href={GUIDE_URL} target="_blank" rel="noreferrer noopener" className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><FileText size={15} /> Guide</a>
@@ -183,6 +186,7 @@ function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () =
           <a href={REPO_URL} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 hover:text-zinc-100"><Github size={12} /> v{VERSION}</a>
         </div>
       </div>
+    </div>
     </div>
   );
 }
