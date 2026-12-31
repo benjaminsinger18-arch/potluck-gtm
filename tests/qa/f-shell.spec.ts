@@ -9,7 +9,7 @@ import { freshVault, fullVault, guard } from "./helpers";
 import { TEST_PASSPHRASE } from "../e2e/fixtures";
 
 const SHOT = "qa-out/f";
-const ROUTES = ["dashboard", "market", "find", "prospects", "accounts", "drafts", "scoring", "lookalike", "signals", "playbook", "settings"] as const;
+const ROUTES = ["dashboard", "market", "find", "prospects", "accounts", "drafts", "scoring", "lookalike", "signals", "makers", "playbook", "settings"] as const;
 /** The five menu items, and which one each screen lives under. */
 const HUBS = ["dashboard", "find", "prospects", "drafts", "settings"] as const;
 const HUB: Record<string, string> = { market: "find", lookalike: "find", accounts: "prospects", signals: "prospects", scoring: "settings", playbook: "settings" };
@@ -713,7 +713,7 @@ test("Playbook: long entry, to-do, mark done, filters, sharpen without AI, expor
 test("390 px: nothing on any screen runs past the right edge", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fullVault(page);
-  for (const r of ["dashboard", "market", "find", "prospects", "accounts", "drafts", "scoring", "lookalike", "signals", "playbook", "settings"]) {
+  for (const r of ["dashboard", "market", "find", "prospects", "accounts", "drafts", "scoring", "lookalike", "signals", "makers", "playbook", "settings"]) {
     await page.goto(`/#/${r}`);
     await page.waitForTimeout(900);
     const past = await page.locator("main").evaluate((m) => [...m.querySelectorAll("button, input, h1, h2, h3, textarea, select")].filter((e) => {

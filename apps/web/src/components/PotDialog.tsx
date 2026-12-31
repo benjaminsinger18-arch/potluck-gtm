@@ -11,7 +11,6 @@ import { ShimmerButton } from "./watermelon/shimmer-button";
 const GROUPS: { metal: Metal; label: string }[] = [
   { metal: "gold", label: "High potential targets" }, { metal: "silver", label: "Contact next" }, { metal: "copper", label: "Not a fit yet" },
 ];
-import cavern from "@/art/cavern.webp";
 const SIZE: Record<Grade, string> = { 1: "size-16", 2: "size-14", 3: "size-12" }, MORE = 48;
 
 /** The pot, opened up: every company is a coin with its logo, sorted by what it's worth. */
@@ -22,8 +21,7 @@ export function PotDialog({ open, onClose, coins, icons, onIcons, onPick }: { op
   const some = useMemo(() => { const x = only ? coins.filter((c) => c.metal === only) : coins; return [...x.filter((c) => c.metal !== "copper").slice(0, 36), ...x.filter((c) => c.metal === "copper").slice(0, matchMedia("(min-width: 640px)").matches ? 24 : 6)]; }, [coins, only]);
   return (
     <Modal open={open} onClose={onClose} title="Your pot" wide="full">
-      <div className="band relative -mx-6 overflow-hidden">
-        <img src={cavern} alt="" className="absolute inset-0 size-full object-cover object-[50%_88%] brightness-75" />
+      <div className="band pot-floor relative -mx-6 -mt-5 overflow-hidden">
         <CoinPot quiet close logos={(id) => iconOf(byId.get(id)?.domain)} coins={some} className="relative h-[42dvh] min-h-64" fallback={<PotOfGold coins={some.length} className="h-52 w-auto" />} onPick={onPick}
           label={(id) => { const c = byId.get(id); return c && <span><span className="line-clamp-2 font-semibold">{c.name}</span><span className="text-mute">{GRADE_NAME[c.metal][c.grade]}, score {c.score}</span></span>; }} />
       </div>

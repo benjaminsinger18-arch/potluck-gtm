@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Look around first" }).click();
+  await page.getByRole("button", { name: "See the sample" }).click();
   await expect(page.getByRole("note")).toContainText("made up");
 });
 

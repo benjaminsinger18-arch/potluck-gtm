@@ -123,7 +123,7 @@ export function Dashboard() {
       </div>
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <Panel flush title={list === "prospects" ? "Top prospects" : "Top companies"} to={ws.accounts.length ? () => openAccounts("all", undefined, list) : undefined}>
-          <FindContacts list={top.map((s) => s.account)} />
+          <FindContacts />
           {top.length ? <CompanyTable rows={top} reach icons={!!ws.icons} touched={touched} onOpen={(id) => openAccounts("all", id, list)} />
             : <div className="flex flex-col items-center gap-3 px-4 py-12 text-sm text-mute">None yet.{!ws.accounts.length && <ShimmerButton variant="ghost" onClick={() => openOn("potluck:import")}>Add companies</ShimmerButton>}</div>}
         </Panel>

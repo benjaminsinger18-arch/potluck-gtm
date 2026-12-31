@@ -55,7 +55,7 @@ test("follow-ups keep your first email, typed blanks count, and deleting a compa
   await expect(page.getByRole("article").locator("mark", { hasText: "first name" })).toBeVisible();
 
   await page.goto("/#/accounts");
-  await page.getByRole("row", { name: /^Lakeside Bank/ }).click();
+  await page.getByRole("row", { name: /^Lakeside Bank/ }).click({ position: { x: 150, y: 20 } });
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("button", { name: /Delete|Sure/ }).last().click();
   await page.goto("/#/drafts");

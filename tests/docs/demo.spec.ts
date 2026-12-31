@@ -7,7 +7,7 @@ test("sample shots", async ({ page }) => {
   test.setTimeout(90_000);
   const snap = async (name: string) => { await page.waitForTimeout(900); await page.screenshot({ path: `docs/img/demo-${name}.png` }); };
   await page.goto("/");
-  await page.getByRole("button", { name: "Look around first" }).click();
+  await page.getByRole("button", { name: "See the sample" }).click();
   await page.locator("main h1").waitFor();
   await snap("dashboard");
   await page.goto("/#/signals"); await snap("changes");

@@ -17,14 +17,14 @@ test("on a phone, a first visit starts at the top with the button in sight", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("button", { name: "Look around first" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "See the sample" })).toBeInViewport({ ratio: 1 });
 });
 
 test("look around: sample data without a password, nothing saved and nothing sent", async ({ page, baseURL }) => {
   const outside: string[] = [];
   page.on("request", (r) => { if (!r.url().startsWith(baseURL!) && /^https?:/.test(r.url())) outside.push(r.url()); });
   await page.goto("/");
-  await page.getByRole("button", { name: "Look around first" }).click();
+  await page.getByRole("button", { name: "See the sample" }).click();
   await expect(page.getByRole("note")).toContainText("made up");
   await expect(page.getByText(/^\d+ companies worth a call\.$/)).toBeVisible();
   for (const [route, text] of [["prospects", "Penobscot Valley Bank"], ["signals", "Granite Notch Bank"], ["lookalike", "Driftless State Bank"], ["drafts", "Prairie Junction State Bank"], ["accounts", "Pocosin Merchants Bank"], ["playbook", "Chief Lending Officer"]] as const) {

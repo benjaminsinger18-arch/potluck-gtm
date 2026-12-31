@@ -7,7 +7,6 @@ import { runPrompt } from "@/lib/ai";
 import { download, sayDay, today, cn } from "@/lib/utils";
 import { go } from "@/lib/router";
 import { PlanBox } from "@/components/PlanBox";
-import { MakersTab } from "@/components/MakersTab";
 import { Card, Chip, Input, SectionTitle, Select } from "@/components/ui";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { FluidTabs } from "@/components/watermelon/fluid-tabs";
@@ -46,7 +45,6 @@ export function Playbook() {
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState("");
   const pack = getPack(ws.packId);
-  const [part, setPart] = useState("plan");
 
   const sharpen = async () => {
     if (ws.ai.kind === "none" || ws.ai.kind === "copy") { toast("Turn on AI in Settings", "info"); return; }
@@ -70,8 +68,6 @@ export function Playbook() {
       <SectionTitle title="Playbook" doc="playbook"
         right={<ShimmerButton size="sm" variant="ghost" onClick={() => download(`potluck-playbook-${today()}.md`, playbookMarkdown({ title: `${ws.profile.company || "Potluck"} GTM playbook`, icp: ws.icp, scored, log: ws.log }), "text/markdown")}><Download size={14} /> Export</ShimmerButton>} />
 
-      <FluidTabs active={part} onChange={setPart} className="mb-5" tabs={[{ id: "plan", label: "Plan" }, { id: "makers", label: "Decision makers" }]} />
-      {part === "makers" ? <MakersTab /> : <>
       <PlanBox start={icp.length ? "have" : "make"} />
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -165,7 +161,6 @@ export function Playbook() {
           )}
         </Card>
       )}
-      </>}
     </div>
   );
 }

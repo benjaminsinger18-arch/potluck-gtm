@@ -25,7 +25,7 @@ test("five things in the menu, and every page is one tab away", async ({ page })
   await expect(menu.getByRole("button")).toHaveCount(5);
   // The grey line naming the other pages is for the eye only: the button keeps its short name.
   for (const [i, name] of five.entries()) await expect(menu.getByRole("button").nth(i)).toHaveAccessibleName(name);
-  for (const [hub, tabs] of [["Find", ["Find", "Market", "Similar"]], ["Prospects", ["Prospects", "Companies", "Changes"]], ["Settings", ["Settings", "Playbook", "Ranking"]]] as const) {
+  for (const [hub, tabs] of [["Find", ["Find", "Market", "Similar"]], ["Prospects", ["Prospects", "Decision makers", "Companies", "Changes"]], ["Settings", ["Settings", "Playbook", "Ranking"]]] as const) {
     await menu.getByRole("button", { name: hub }).click();
     const nav = page.getByRole("navigation", { name: `${hub} pages` });
     await expect(nav.getByRole("button")).toHaveText([...tabs]);

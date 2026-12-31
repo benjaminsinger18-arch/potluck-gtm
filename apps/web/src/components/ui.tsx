@@ -4,9 +4,9 @@ import { createPortal } from "react-dom";
 import { useIcon } from "@/lib/icons";
 import { Info, X } from "lucide-react";
 import { docUrl, type DocId } from "@/lib/meta";
-import { cn, hashOf } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { pictureOf } from "@/lib/pictures";
-import { Art, Fog, Horizon } from "./Art";
+import { Art } from "./Art";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
@@ -26,17 +26,17 @@ export function InfoLink({ doc, label, className }: { doc: DocId; label?: string
 /** `children` make it a tall opening: they sit under a small title, on the same painting. */
 export function SectionTitle({ title, sub, right, doc, children }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; doc?: DocId; children?: ReactNode }) {
   return (
-    <div className="band bleed lamp -mt-5 mb-8 pt-7 pb-8 md:-mt-7 md:mb-10 md:pt-10 md:pb-12">
-      <Art doc={doc} />
+    <div className={cn("bleed -mt-5 md:-mt-7", children ? "band lamp mb-8 pt-7 pb-8 md:mb-10 md:pt-10 md:pb-12" : "plain mb-5 pt-5 md:mb-7 md:pt-7")}>
+      {doc === "about" && <Art />}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-5">
       <div className="min-w-0">
-        <h1 className={cn("flex items-center gap-1.5 font-display font-bold tracking-tight text-balance", children ? "text-lg" : "text-3xl md:text-[2.5rem] md:leading-tight")}>{title}{doc && <InfoLink doc={doc} label={typeof title === "string" ? title : undefined} className="mt-1" />}</h1>
-        {sub && <p className="mt-2 max-w-2xl text-base text-mute">{sub}</p>}
+        <h1 className={cn("flex items-center gap-1.5 font-display font-bold tracking-tight text-balance", children ? "text-lg" : "text-2xl md:text-[1.75rem] md:leading-tight")}>{title}{doc && <InfoLink doc={doc} label={typeof title === "string" ? title : undefined} className="mt-1" />}</h1>
+        {sub && <p className="mt-1 max-w-2xl text-sm text-mute">{sub}</p>}
       </div>
       {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
       </div>
       {children}
-      <span className="glow" aria-hidden />
+      {children && <span className="glow" aria-hidden />}
     </div>
   );
 }
@@ -161,18 +161,17 @@ export function Segmented<T extends string>({ options, value, onChange, label, c
   );
 }
 
-const TILES = ["bg-[#0b7d47]", "bg-[#9c6300]", "bg-[#0a6aa8]", "bg-[#6b4fb0]", "bg-[#0d7f86]", "bg-[#a63d5c]"];
 /** The drawing for a company that has no logo: a bank, a truck, a shop. Takes the text color. */
 export function Picture({ name, type, className }: { name: string; type?: string; className?: string }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable="false" className={className}><path d={pictureOf(name, type)} /></svg>;
 }
 
-/** A company's own icon. Without one, a drawing of what it does on a coloured tile. The same company always looks the same. */
+/** A company's own icon. Without one, a drawing of what it does, in the quiet color of the page. */
 export function CompanyIcon({ name, domain, type, on, className }: { name: string; domain?: string; type?: string; on: boolean; className?: string }) {
   const icon = useIcon(domain, on);
   return icon
     ? <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white p-1 ring-1 ring-black/10 ring-inset", className)}><img src={icon} alt="" className="size-full rounded-md object-contain" /></span>
-    : <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white", TILES[hashOf(name) % TILES.length], className)}><Picture name={name} type={type} className="size-[58%]" /></span>;
+    : <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-ink-3 text-zinc-300 ring-1 ring-line ring-inset", className)}><Picture name={name} type={type} className="size-[58%]" /></span>;
 }
 
 /**
@@ -253,7 +252,6 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
             transition={{ duration: 0.12 }}
             className={cn("pop relative max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl p-6 shadow-2xl outline-none sm:rounded-3xl", wide === "full" ? "sm:max-w-5xl" : wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
             <div className="band pop-head -mx-6 -mt-6 mb-5 flex min-h-20 items-center justify-between gap-4 px-6 py-4">
-              <Horizon />
               <h2 id={titleId} className="font-display text-xl font-bold tracking-tight">{title}</h2>
               <IconButton label="Close" onClick={onClose}><X size={18} /></IconButton>
             </div>
@@ -270,7 +268,6 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
 export function Empty({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line px-6 py-16 text-center">
-      {!icon && <Fog className="mb-4 h-40 w-64 rounded-xl" />}
       {icon && <div className="mb-1 grid h-10 w-10 place-items-center rounded-lg bg-ink-3 text-rind">{icon}</div>}
       <h3 className="text-base font-semibold">{title}</h3>
       {children && <div className="max-w-sm text-sm text-mute">{children}</div>}

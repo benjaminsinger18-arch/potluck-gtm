@@ -1,12 +1,13 @@
 import { demo as demoState } from "@/lib/vault";
 import { toast } from "@/components/watermelon/toast";
 import { applyBrand } from "@/lib/brand";
+import { ContactRunner } from "@/components/ContactRunner";
 import { ReachHost } from "@/components/ReachDialog";
 import { SETTINGS_SECTION } from "@/lib/openOn";
 import { AnimatePresence, motion } from "motion/react";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode, useId } from "react";
 import {
-  LayoutDashboard, Building2, Target, SlidersHorizontal, Sparkles, Radar, PenLine, BookOpen, Settings, Lock, Search,
+  LayoutDashboard, UserRoundCheck, Building2, Target, SlidersHorizontal, Sparkles, Radar, PenLine, BookOpen, Settings, Lock, Search,
   ShieldCheck, Wand2, Download, Menu, X, Compass, FileText, PieChart, MapPin,
 } from "lucide-react";
 import { FaGithub as Github } from "react-icons/fa";
@@ -16,7 +17,7 @@ import { onEgress, type EgressEvent } from "@/lib/egress";
 import { openOnCompanies } from "@/lib/openOn";
 import { REPO_URL, VERSION, GUIDE_URL } from "@/lib/meta";
 import { Tour, startTour } from "@/components/Tour";
-import { Room, Wanderer } from "@/components/Art";
+import { Wanderer } from "@/components/Art";
 import { Broken } from "@/components/Broken";
 import { followPointer } from "@/lib/lamp";
 import { cn } from "@/lib/utils";
@@ -29,21 +30,22 @@ import { Onboarding } from "./Onboarding";
 // Each screen loads by itself, so the first page is quick. The rest follow while you read it.
 const parts = {
   market: () => import("./Market"), find: () => import("./Find"), accounts: () => import("./Accounts"), scoring: () => import("./Scoring"), lookalike: () => import("./Lookalike"),
-  signals: () => import("./Signals"), drafts: () => import("./Drafts"), playbook: () => import("./Playbook"), settings: () => import("./Settings"),
+  signals: () => import("./Signals"), drafts: () => import("./Drafts"), playbook: () => import("./Playbook"), makers: () => import("./Makers"), settings: () => import("./Settings"),
 };
 const Market = lazy(() => parts.market().then((m) => ({ default: m.Market }))), Find = lazy(() => parts.find().then((m) => ({ default: m.Find })));
 const Accounts = lazy(() => parts.accounts().then((m) => ({ default: m.Accounts }))), Scoring = lazy(() => parts.scoring().then((m) => ({ default: m.Scoring })));
 const Lookalike = lazy(() => parts.lookalike().then((m) => ({ default: m.Lookalike }))), Signals = lazy(() => parts.signals().then((m) => ({ default: m.Signals })));
 const Drafts = lazy(() => parts.drafts().then((m) => ({ default: m.Drafts }))), Playbook = lazy(() => parts.playbook().then((m) => ({ default: m.Playbook })));
+const Makers = lazy(() => parts.makers().then((m) => ({ default: m.Makers })));
 const SettingsScreen = lazy(() => parts.settings().then((m) => ({ default: m.SettingsScreen })));
 
 type Icon = typeof LayoutDashboard;
-const ICONS: Record<Route, Icon> = { dashboard: LayoutDashboard, find: MapPin, market: PieChart, lookalike: Sparkles, prospects: Target, accounts: Building2, signals: Radar, drafts: PenLine, settings: Settings, playbook: BookOpen, scoring: SlidersHorizontal, onboarding: Wand2 };
+const ICONS: Record<Route, Icon> = { dashboard: LayoutDashboard, find: MapPin, market: PieChart, lookalike: Sparkles, prospects: Target, accounts: Building2, signals: Radar, makers: UserRoundCheck, drafts: PenLine, settings: Settings, playbook: BookOpen, scoring: SlidersHorizontal, onboarding: Wand2 };
 const PAGES = HUBS.flatMap((h) => h.pages);
 
 const SCREENS: Record<Route, () => ReactNode> = {
   dashboard: () => <Dashboard />, market: () => <Market />, find: () => <Find />, prospects: () => <Accounts key="prospects" prospects />, accounts: () => <Accounts key="accounts" />, scoring: () => <Scoring />, lookalike: () => <Lookalike />,
-  signals: () => <Signals />, drafts: () => <Drafts />, playbook: () => <Playbook />, settings: () => <SettingsScreen />, onboarding: () => <Onboarding />,
+  signals: () => <Signals />, makers: () => <Makers />, drafts: () => <Drafts />, playbook: () => <Playbook />, settings: () => <SettingsScreen />, onboarding: () => <Onboarding />,
 };
 
 /** Live dot for outbound requests. Re-renders every second while something is recent, so the pulse stops on time. */
@@ -115,15 +117,15 @@ function PageTabs({ active }: { active: Route }) {
   const id = useId(), hub = hubOf(active);
   if (hub.pages.length < 2) return null;
   return (
-    <nav aria-label={`${hub.label} pages`} className="page-tabs band bleed -mt-5 pt-4 pb-5 md:-mt-7 md:pb-7">
+    <nav aria-label={`${hub.label} pages`} className="page-tabs bleed plain -mt-5 border-b border-line pt-3 pb-3 md:-mt-7">
       <ul className="flex gap-1 max-sm:gap-0 overflow-x-auto [scrollbar-width:none]">
         {hub.pages.map((p) => {
           const on = active === p.id, Icon = ICONS[p.id];
           return (
             <li key={p.id}>
               <button type="button" data-nav={p.id} aria-current={on ? "page" : undefined} onClick={() => go(p.id)}
-                className={cn("relative isolate inline-flex items-center gap-2 rounded-full px-3.5 max-sm:px-3 max-sm:gap-1.5 py-1.5 text-sm font-medium -outline-offset-2 transition-colors", on ? "text-on-rind" : "text-mute hover:bg-ink-2 hover:text-zinc-100")}>
-                {on && <motion.span layoutId={id} className="absolute inset-0 -z-10 rounded-full bg-rind" transition={{ type: "spring", stiffness: 480, damping: 38 }} aria-hidden />}
+                className={cn("relative isolate inline-flex items-center gap-2 rounded-lg px-3.5 whitespace-nowrap max-sm:px-3 max-sm:gap-1.5 py-1.5 text-sm font-medium -outline-offset-2 transition-colors", on ? "text-zinc-100" : "text-mute hover:text-zinc-100")}>
+                {on && <motion.span layoutId={id} className="absolute inset-0 -z-10 rounded-lg bg-ink-3" transition={{ type: "spring", stiffness: 480, damping: 38 }} aria-hidden />}
                 <Icon size={15} aria-hidden /> {p.label}
               </button>
             </li>
@@ -161,7 +163,7 @@ function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () =
   const { ws, demo } = useWs();
   return (
     <div className="relative isolate h-full overflow-hidden rounded-[inherit]">
-    <div className="foot-art hidden [@media(min-height:760px)]:block" aria-hidden><Wanderer className="size-full object-[72%_20%]" /></div>
+    {active === "dashboard" && <div className="foot-art hidden [@media(min-height:760px)]:block" aria-hidden><Wanderer className="size-full object-[72%_20%]" /></div>}
     <div className="flex h-full flex-col gap-6 overflow-y-auto px-4 py-6">
       <div className="px-2"><Brand />
         {(ws.brand.logo || (ws.brand.color && ws.profile.company)) && <button type="button" onClick={() => { openStyle(); onPick?.(); }} title="Your style" className="mt-3 flex w-full items-center gap-2.5 rounded-lg bg-ink-2 px-2.5 py-2 text-left text-sm font-semibold hover:bg-ink-3">
@@ -259,6 +261,7 @@ export function Shell() {
     <div className="flex h-full">
       {demo && <SampleLinks />}
       <ReachHost />
+      {!firstRun && <ContactRunner />}
       <Tour ready={ws.onboarded && r !== "onboarding"} quiet={demo} />
       {!firstRun && (
         <aside className="band hidden w-60 shrink-0 lg:block">
@@ -289,7 +292,6 @@ export function Shell() {
           </div>
         )}
         <main ref={main} tabIndex={-1} className="relative isolate min-w-0 flex-1 !rounded-none !outline-none overflow-x-hidden overflow-y-auto">
-          <Room page={r} />
           <div className="overflow-x-clip px-4 pt-5 pb-20 md:px-10 md:pt-7">
             {r !== "onboarding" && <div className="tabs-wrap mx-auto max-w-7xl 3xl:max-w-[100rem]"><PageTabs active={r} /></div>}
             <Broken key={r}><Suspense fallback={null}><div data-screen={r} className="mx-auto max-w-7xl 3xl:max-w-[100rem]">{SCREENS[r]()}</div></Suspense></Broken>

@@ -74,14 +74,14 @@ test("One press fills the whole list, says whose each number is, and says so whe
   await page.getByRole("main").getByRole("button", { name: /^Add/ }).first().click();
   await page.getByLabel("CSV text").fill("company,domain,city,state\nOne Works,one.example,Salina,KS\nTwo Works,two.example,Salina,KS\nThree Works,three.example,Salina,KS");
   await page.getByRole("button", { name: "Add 3", exact: true }).click();
-  await expect(page.getByText("Not looked up yet").first()).toBeVisible();
-  await page.getByRole("button", { name: "Find contacts" }).click();
+  await expect(page.getByRole("button", { name: "Find contact", exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Find contacts", exact: true }).click();
   const row = (n: string) => page.getByRole("row", { name: new RegExp(n) });
   await expect(row("One Works").getByRole("link", { name: /555-0102/ })).toContainText("Direct");
   await expect(row("One Works").getByRole("link", { name: "Lee Park on LinkedIn" })).toBeVisible();
   await expect(row("Two Works")).toContainText("Main line"); await expect(row("Two Works")).toContainText("Shared inbox");
   await expect(row("Three Works")).toContainText("No contact found");
-  await expect(page.getByRole("button", { name: "Find contacts" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Find contacts", exact: true })).toHaveCount(0);
 });
 
 test("A slow register holds nothing up, and its person is added when it answers", async ({ page }) => {
@@ -93,7 +93,7 @@ test("A slow register holds nothing up, and its person is added when it answers"
   await page.getByRole("main").getByRole("button", { name: /^Add/ }).first().click();
   await page.getByLabel("CSV text").fill("company,domain,city,state\nAcme Brewing,acme.example,Pella,IA");
   await page.getByRole("button", { name: "Add 1", exact: true }).click();
-  await page.getByRole("button", { name: "Find contacts" }).click();
+  await page.getByRole("button", { name: "Find contacts", exact: true }).click();
   const row = page.getByRole("row", { name: /Acme Brewing/ });
   await expect(row).toContainText("(401) 555-0100"); await expect(row).not.toContainText("Jan Roe");
   answer([{ legal_name: "ACME BREWING CO", phy_city: "PELLA", phy_state: "IA", phone: "4015550199", email_address: "jroe@acme.example", company_officer_1: "JAN ROE", power_units: "9", mcs150_date: `${new Date().getFullYear()}0101` }]);

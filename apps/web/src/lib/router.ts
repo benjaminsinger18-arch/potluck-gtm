@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-export type Route = "dashboard" | "market" | "find" | "prospects" | "accounts" | "scoring" | "lookalike" | "signals" | "drafts" | "playbook" | "settings" | "onboarding";
-const ROUTES: Route[] = ["dashboard", "market", "find", "prospects", "accounts", "scoring", "lookalike", "signals", "drafts", "playbook", "settings", "onboarding"];
+export type Route = "dashboard" | "market" | "find" | "prospects" | "accounts" | "scoring" | "lookalike" | "signals" | "makers" | "drafts" | "playbook" | "settings" | "onboarding";
+const ROUTES: Route[] = ["dashboard", "market", "find", "prospects", "accounts", "scoring", "lookalike", "signals", "makers", "drafts", "playbook", "settings", "onboarding"];
 
 const parse = (): Route => {
   const r = location.hash.replace(/^#\/?/, "").split(/[?/]/)[0] as Route;
@@ -30,7 +30,7 @@ export function go(r: Route) {
 export const HUBS: { id: "dashboard" | "find" | "prospects" | "drafts" | "settings"; label: string; pages: { id: Route; label: string }[] }[] = [
   { id: "dashboard", label: "Dashboard", pages: [{ id: "dashboard", label: "Dashboard" }] },
   { id: "find", label: "Find", pages: [{ id: "find", label: "Find" }, { id: "market", label: "Market" }, { id: "lookalike", label: "Similar" }] },
-  { id: "prospects", label: "Prospects", pages: [{ id: "prospects", label: "Prospects" }, { id: "accounts", label: "Companies" }, { id: "signals", label: "Changes" }] },
+  { id: "prospects", label: "Prospects", pages: [{ id: "prospects", label: "Prospects" }, { id: "makers", label: "Decision makers" }, { id: "accounts", label: "Companies" }, { id: "signals", label: "Changes" }] },
   { id: "drafts", label: "Drafts", pages: [{ id: "drafts", label: "Drafts" }] },
   { id: "settings", label: "Settings", pages: [{ id: "settings", label: "Settings" }, { id: "playbook", label: "Playbook" }, { id: "scoring", label: "Ranking" }] },
 ];

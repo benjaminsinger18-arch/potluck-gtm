@@ -14,6 +14,7 @@ Everything Potluck does and how it works. For a two-minute overview, open the ap
 - [Ranking](#ranking)
 - [Similar](#similar)
 - [Changes](#changes)
+- [Decision makers](#decision-makers)
 - [Drafts](#drafts)
 - [Playbook](#playbook)
 - [AI providers](#ai-providers)
@@ -473,6 +474,15 @@ It shows what changed between two points in time.
 
 The **Act now** tab lists new triggers on group A and B accounts that don't have a draft yet. That's your best next batch. Click a change to open the company.
 
+## Decision makers
+
+**Prospects → Decision makers** is the page for the people. It has two parts:
+
+- **People:** one row per company, with the name, job title, phone, email and LinkedIn link of who decides there. Type in any box and it saves by itself. A number or address you type is marked as that person's own, and lookups leave the contacts you typed alone.
+- **Who to look for:** who Potluck looks for at each company. The founder decides in a small company; in a big one it is the head of a team, and which team depends on the industry. Potluck fills in a sensible title for 15 kinds of company in three sizes. Type over any of them, or press **Fill in with AI** to fit them to what you sell.
+
+Companies with nobody yet show **Find contact**. Press it once and Potluck looks up that company, then the rest, and from then on new companies are looked up by themselves while Potluck is open, up to 500 each time you open it. It keeps going when you change pages. **Stop** ends it.
+
 ## Drafts
 
 ![Drafts](img/drafts-letter.png)
@@ -557,7 +567,7 @@ If the bar at the top says something is missing (your product, postal address, o
 You then see every part: product, buyer, who to find, ranking rules, email, LinkedIn message, call script, follow-ups, companies to leave alone, and to-dos. What it says about good customers waits for you in the box on Ranking. Switch off what you don't want and press **Use all**. Each part goes where it is used: Ranking, Find, Drafts, Settings and the log. **Undo** puts everything back.
 
 - **Target:** your field and buyer. **Improve with AI** asks your AI to tighten the profile.
-- **Decision makers** (the second tab): who Potluck looks for at each company. The founder decides in a small company; in a big one it is the head of a team, and which team depends on the industry. Potluck fills in a sensible title for 15 kinds of company in three sizes. Type over any of them, or press **Fill in with AI** to fit them to what you sell.
+- **Who to look for** has its own page: [Decision makers](#decision-makers).
 - **Your pack's card:** channels, buyers, rules to follow, free data sources.
 - **Log:** a dated record of decisions, weight changes and notes. Add your own as a decision, a to-do or a note.
 - **Export** the playbook and log as Markdown (it drops straight into Obsidian or any notes app).
@@ -778,15 +788,10 @@ From the command line, `potluck weekly accounts.csv` does steps 1 to 3 in one go
 
 ## Paintings
 
-The pictures in Potluck are real paintings, all old enough to be in the public domain. The files come from Wikimedia Commons.
+The front page and the Dashboard show real paintings, all old enough to be in the public domain. The files come from Wikimedia Commons.
 
 | Where | Painting |
 |---|---|
-| Sign-in, Find, Market, Similar, group A | Theodor Kittelsen, *Far, far away Soria Moria Palace shimmered like gold*, 1900 |
-| Dashboard, group C | Joseph Wright of Derby, *Cavern, near Naples*, 1774 |
-| Prospects | Joseph Wright of Derby, *The Iron Forge Viewed from Without*, 1773 |
-| Settings, Playbook, Ranking, group B | Joseph Wright of Derby, *An Iron Forge*, 1772 |
-| Drafts | Arthur Rackham, Mime at the anvil, from *Siegfried & The Twilight of the Gods*, 1911 |
-| The menu | Arthur Rackham, Mime and the Wanderer, from the same book, 1911 |
-| Changes | Theodor Kittelsen, *Nøkken*, 1904 |
-| Companies, unsorted, empty pages | Theodor Kittelsen, *The Huldra Disappeared*, 1908 |
+| Front page | Albert Bierstadt, *Sunset in the Yosemite Valley*, 1868 |
+| Dashboard | Frederic Edwin Church, *El Rio de Luz (The River of Light)*, 1877 |
+| Dashboard menu | Arthur Rackham, Mime and the Wanderer, from *Siegfried & The Twilight of the Gods*, 1911 |

@@ -20,7 +20,7 @@ function Reach({ s, words }: { s: ScoredAccount; words?: boolean }) {
   return (
     <span className={cn("flex", words ? "gap-1" : "gap-0.5")}>
       {CHANNELS.map((c) => {
-        const Icon = CHANNEL_ICON[c.id], look = cn("inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-rind hover:bg-rind/10", words ? "gap-1 border border-line px-2 text-xs font-semibold" : "w-9"), inside = <><Icon size={words ? 14 : 17} aria-hidden />{words && c.label}</>;
+        const Icon = CHANNEL_ICON[c.id], look = cn("inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-zinc-300 hover:bg-rind/10 hover:text-rind", words ? "gap-1 border border-line px-2 text-xs font-semibold" : "w-9"), inside = <><Icon size={words ? 14 : 17} aria-hidden />{words && c.label}</>;
         if (c.id === "linkedin") return <LinkedInLink key={c.id} icon a={s.account} label={`LinkedIn for ${s.account.name}`} className={look}>{inside}</LinkedInLink>;
         const id = c.id, say = id === "call" ? "Call" : "Email";
         return <button key={id} type="button" title={say} aria-label={`${say} ${s.account.name}`} onClick={() => openReach(s.account.id, id)} className={look}>{inside}</button>;

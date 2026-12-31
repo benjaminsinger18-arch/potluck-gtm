@@ -469,7 +469,7 @@ export function Accounts({ prospects = false }: { prospects?: boolean }) {
               {q && <button onClick={() => setQ("")} aria-label="Clear search" className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-mute hover:text-zinc-100"><X size={14} /></button>}
             </div>
           </div>
-          {prospects && <FindContacts list={sorted.slice(0, limit).filter((s) => ["A", "B", "C"].includes(s.tier)).map((s) => s.account)} />}
+          {prospects && <FindContacts />}
           <div className="overflow-x-auto">
             <CompanyTable rows={sorted.slice(0, limit)} reach icons={!!ws.icons} open={sel} onOpen={open} touched={touched}
               head={{ sorted: sort, group: <SortBy k="group" label="Group" sort={sort} onSort={toggleSort} />, name: <SortBy k="name" label="Company" sort={sort} onSort={toggleSort} />, score: <SortBy k="score" label="Score" sort={sort} onSort={toggleSort} /> }} />
