@@ -124,7 +124,7 @@ function StyleSection() {
       <Panel title="Your voice" doc="style" icon={<PenLine size={18} className="text-rind" />} right={<button onClick={() => doc.current?.click()} disabled={busy} className="inline-flex items-center gap-1.5 text-xs font-semibold text-mute hover:text-rind"><Upload size={13} /> Add a file</button>}>
         <input ref={doc} type="file" accept={DOC_TYPES} hidden onChange={(e) => { add(e.target.files?.[0]); e.target.value = ""; }} />
         <div className="space-y-4 py-4">
-          <p className="text-sm text-mute">Every message AI writes for you will sound like this.</p>
+          <p className="text-sm text-mute">AI messages will sound like this.</p>
           {area("samples", "Things you wrote", "Paste a few emails or posts, or your company's style guide", true)}
           {habits.length > 0 && <div className="flex flex-wrap gap-1.5" aria-label="What Potluck noticed">{habits.map((h) => <Chip key={h}>{h}</Chip>)}</div>}
           {area("sound", "How it should sound", "Friendly and short. Like texting a smart friend.")}

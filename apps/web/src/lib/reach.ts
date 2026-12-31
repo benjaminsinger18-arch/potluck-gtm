@@ -24,7 +24,11 @@ export function linkedinWay(a: Account, buyer: string): Way {
   const profile = text(a.fields.contact_linkedin);
   if (/^https:\/\/([a-z]+\.)?linkedin\.com\/in\//i.test(profile) && text(a.fields.contact)) return { href: profile, text: `${text(a.fields.contact)} on LinkedIn`, known: true };
   if (/^https:\/\/([a-z]+\.)?linkedin\.com\/in\//i.test(own)) return { href: own, text: who || "LinkedIn profile", known: true };
-  return { href: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${short(a.name)} ${who || buyer}`.trim())}`, text: who ? `${who} on LinkedIn` : buyer ? `${buyer} on LinkedIn` : "People on LinkedIn", known: !!who };
+  // LinkedIn has no address you can work out from a name. DuckDuckGo's "!ducky" opens its first result, and that is the profile itself.
+  const exact = (x: string) => `"${x.replace(/[",]/g, " ").replace(/\s+/g, " ").trim()}"`;
+  // A name finds the person. A job title alone finds someone at another company with a similar name, so then the company has to match word for word.
+  const q = `!ducky site:linkedin.com/in ${who ? `${exact(who)} ${short(a.name)}` : `${exact(short(a.name))} ${buyer}`}`.trim();
+  return { href: `https://duckduckgo.com/?q=${encodeURIComponent(q)}`, text: who ? `${who} on LinkedIn` : buyer ? `${buyer} on LinkedIn` : "People on LinkedIn", known: !!who };
 }
 
 /** Whose number or address it is, in words. A list you brought along doesn't say, so then neither do we. */
@@ -47,9 +51,9 @@ export function phoneWay(a: Account): Way {
 /** Only an address someone published: theirs, or the company's shared inbox. Never a guess. */
 export function emailWay(a: Account, buyer: string, letter?: { subject: string; body: string }): Way {
   const shared = (a.lists?.role_emails ?? []).find((e) => !/^(?:noc|support)@/i.test(e)), email = [text(a.fields.email), text(shared)].find((e) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e));
-  // Many companies print no address at all. Their own contact form still reaches the right building.
+  // Many companies print no address at all. Their form for vendors, partners or business does the job, never the one for their customers.
   const form = text(a.fields.contact_page);
-  if (!email && /^https:\/\//.test(form)) return { href: form, text: "Their contact form", whose: "On their website", known: false };
+  if (!email && /^https:\/\//.test(form)) return { href: form, text: text(a.fields.contact_page_for) || "Contact page", whose: "On their website", known: false };
   if (!email) return { href: google(`${short(a.name)} ${text(a.fields.contact) || buyer} email`), text: "Find the email", known: false };
   const whose = email === text(a.fields.email) ? whoseIs(a, "email", email) : "Shared inbox";
   return { href: mailto(email, letter), text: email, whose, known: true };

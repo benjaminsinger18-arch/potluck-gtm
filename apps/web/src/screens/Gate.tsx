@@ -8,8 +8,8 @@ import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { Input, Modal, field } from "@/components/ui";
 import { toast } from "@/components/watermelon/toast";
 import { cn } from "@/lib/utils";
-import sunset from "@/art/sunset.webp";
-import sunsetSmall from "@/art/sunset-s.webp";
+import seeker from "@/art/seeker.webp";
+import seekerSmall from "@/art/seeker-s.webp";
 import { CAN_RESET, REPO_URL, docUrl } from "@/lib/meta";
 
 const FACTS = [
@@ -80,7 +80,7 @@ export function Gate({ mode, onOpen, onLook, onNuked, onExists }: { mode: "new" 
     <div className="band min-h-full lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(26rem,34%)]">
       <div className="scene relative h-[58svh] min-h-96 lg:h-auto lg:min-h-full">
         <div className="scene-box" aria-hidden>
-          <picture><source media="(max-width: 40rem)" srcSet={sunsetSmall} /><img src={sunset} alt="" fetchPriority="high" /></picture>
+          <picture><source media="(max-width: 40rem)" srcSet={seekerSmall} /><img src={seeker} alt="" fetchPriority="high" /></picture>
           <span className="gleam" />
         </div>
         <h1 className="relative px-6 pt-10 text-center font-brand text-[2.6rem] leading-[0.95] font-extrabold tracking-[-0.035em] text-white sm:text-6xl lg:px-14 lg:pt-20 xl:text-7xl">Find your<br />pot of gold.</h1>
@@ -88,7 +88,7 @@ export function Gate({ mode, onOpen, onLook, onNuked, onExists }: { mode: "new" 
       <div className="flex flex-col justify-center px-6 py-12 lg:px-12 lg:py-14">
         <div className="mx-auto w-full max-w-sm text-center">
           <p className="font-display text-3xl font-bold tracking-tight text-balance text-zinc-100">Prospecting that pans out.</p>
-          <div className="mt-7 flex flex-col items-center gap-3"><ShimmerButton size="lg" type="button" variant={isNew ? "melon" : "ghost"} disabled={looking} onClick={() => { setLooking(true); void Promise.resolve(onLook()).finally(() => setLooking(false)); }}>{looking ? "Opening…" : "See the sample"}</ShimmerButton><span className="text-sm text-mute">{isNew ? "Sample data. No password." : "Yours stays locked."}</span></div>
+          <div className="mt-7 flex flex-col items-center gap-3"><ShimmerButton size="lg" type="button" variant={isNew ? "melon" : "ghost"} disabled={looking} onClick={() => { setLooking(true); void Promise.resolve(onLook()).finally(() => setLooking(false)); }}>{looking ? "Opening…" : "See the sample"}</ShimmerButton></div>
           <motion.div key={shake} animate={shake ? { x: [0, -8, 8, -5, 5, 0] } : {}} transition={{ duration: 0.35 }}
             className="relative mt-12 border-t border-line pt-10">
             <h2 className="font-display text-2xl font-bold">{isNew ? "Set a password" : "Welcome back"}</h2>

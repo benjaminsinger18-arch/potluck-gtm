@@ -17,7 +17,7 @@ export async function POST(req: Request): Promise<Response> {
   if (!sameSite(req)) return reply({ error: "Not allowed" }, 403);
   const b = await read(req, 1000), d = typeof b?.domain === "string" ? b.domain.toLowerCase() : "", path = typeof b?.path === "string" ? b.path : "";
   if (!HOST.test(d) || !ok(new URL(`https://${d}/`)) || !PATH.test(path) || path.includes("..")) return reply({ error: "Bad request" }, 400);
-  if (tooMany(`site ${visitor(req)}`, 3000, 3600_000)) return reply({ error: "Too many lookups. Wait an hour." }, 429);
+  if (tooMany(`site ${visitor(req)}`, 9000, 3600_000)) return reply({ error: "Too many lookups. Wait an hour." }, 429);
   const end = Date.now() + 9000;
   for (const host of [d, d.startsWith("www.") ? d.slice(4) : `www.${d}`]) {
     const r = await get(new URL(`https://${host}/${path}`), 1_500_000, true, end);

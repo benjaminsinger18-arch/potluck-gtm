@@ -12,7 +12,7 @@ import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
 /** Different for every company, or about the record and not the company: nothing to share. */
-const NOT_TRAITS = new Set(["place_id", "phone", "address", "email", "contact", "contact_source", "contact_linkedin", "contact_checked", "ncua_charter", "phone_for", "email_for", "email_likely", "email_style", "main_phone", "contact_page", "about", "linkedin", "careers_page", "acquired", "legal_name", "bank_facts_date", "fdic_cert", "trigger", "trigger_date", "email_subject", "email_body", "app_name", "app_updated", "npm_top", "github_org"]);
+const NOT_TRAITS = new Set(["place_id", "phone", "address", "email", "contact", "contact_source", "contact_linkedin", "contact_checked", "ncua_charter", "phone_for", "email_for", "email_likely", "email_style", "main_phone", "contact_page", "contact_page_for", "about", "linkedin", "careers_page", "acquired", "legal_name", "bank_facts_date", "fdic_cert", "trigger", "trigger_date", "email_subject", "email_body", "app_name", "app_updated", "npm_top", "github_org"]);
 /** "loan_growth_pct=8-14" → "Loan growth, 1 year: 8-14%". */
 const nice = (f: string) => { const [k = "", v = ""] = f.split(/=(.*)/s); return pct(nameOf(k), CHARTER[v.toUpperCase()] && k === "charter_type" ? CHARTER[v.toUpperCase()] : (/^[a-z]{2}$/.test(v) ? v.toUpperCase() : k === "core_provider" ? v.replace(/^./, (c) => c.toUpperCase()).replace(/ ./g, (c) => c.toUpperCase()) : v).replace(/\d{5,}/g, (n) => Number(n).toLocaleString("en-US", { notation: "compact" }))).join(": "); };
 const times = (lift: number) => { const x = Math.exp(lift); return x >= 10 ? `${Math.round(x)}×` : `${x.toFixed(1)}×`; };
@@ -174,7 +174,7 @@ export function Lookalike() {
                     <TierBadge tier={s.tier} />
                     <div className="min-w-0 flex-1">
                       <button type="button" className="line-clamp-2 text-left font-semibold after:absolute after:inset-0 after:content-['']" title={s.account.name} onClick={() => openAccounts("all", s.account.id, isProspect(s) ? "prospects" : "accounts")}>{sayName(s.account.name)}</button>
-                      <div className="line-clamp-3 text-xs text-mute">{shares(s).slice(0, 5).map(nice).join(", ") || "Nothing in common yet"}</div>
+                      <div className="truncate text-xs text-mute" title={shares(s).map(nice).join("\n")}>{shares(s).slice(0, 1).map(nice)[0] ?? "Nothing in common yet"}</div>
                     </div>
                     <div className="shrink-0 text-right" title="How much of what your customers have in common this company has too">
                       <div className="font-display text-lg leading-tight font-bold tabular-nums">{match}% <span className="text-xs font-medium text-mute">alike</span></div>

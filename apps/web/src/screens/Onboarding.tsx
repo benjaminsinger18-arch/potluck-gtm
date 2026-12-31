@@ -182,7 +182,7 @@ export function Onboarding() {
 
   return (
     <div ref={top} className="mx-auto max-w-3xl scroll-mt-20">
-      <div className="band bleed lamp -mt-5 mb-7 pt-6 pb-7 md:-mt-7 md:pt-8">
+      <div className="band bleed -mt-5 mb-7 pt-6 pb-7 md:-mt-7 md:pt-8">
       <ol className="mb-8 flex gap-1.5" aria-label="Setup steps">
         {STEPS.map((x, i) => (
           <li key={x.id} className="flex-1">

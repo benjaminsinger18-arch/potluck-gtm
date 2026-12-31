@@ -107,7 +107,7 @@ export function Dashboard() {
                     </button>
                   </li>
                 ))}
-                {left > 0 && left < inPot && <li className="basis-full text-sm text-mute">That's A and B, minus the {(inPot - left).toLocaleString()} you already contacted.</li>}
+                {left > 0 && left < inPot && <li className="basis-full text-sm text-mute">{(inPot - left).toLocaleString()} of these already contacted.</li>}
               </ul>
             ) : <p className="mt-6 max-w-xs text-lg text-mute">Every company you add becomes a coin. The best ones land on top.</p>}
           <PotDialog open={potOpen} onClose={() => setPotOpen(false)} coins={coins} icons={logos} onIcons={CAN_APOLLO && !demo ? () => update((w) => ({ ...w, icons: true })) : undefined} onPick={(id) => { setPotOpen(false); openAccounts("all", id, list); }} />

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 type Variant = "melon" | "ghost" | "rind" | "danger";
 interface Props extends ComponentProps<"button"> { variant?: Variant; size?: "sm" | "md" | "lg" }
 
-const solid = "pop-press bg-rind text-on-rind";
+const solid = "pop-press bg-(--btn) text-(--on-btn)";
 const styles: Record<Variant, string> = {
   melon: solid, rind: solid,
   ghost: "border border-line bg-ink-2 text-zinc-100 hover:bg-ink-3",

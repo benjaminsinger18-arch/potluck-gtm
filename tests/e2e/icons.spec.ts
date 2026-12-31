@@ -112,3 +112,22 @@ test("Find info: only the companies on screen, one PeeringDB load, and it says w
   await page.waitForTimeout(500);
   await page.screenshot({ path: "qa-out/find-info-panel.png" });
 });
+
+test("a busy server is not an answer: nobody gets \"No contact found\", and it takes a break", async ({ page }) => {
+  let busy = true, asked = 0;
+  await page.route(/^https:\/\//, (r) => r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }));
+  await page.route("**/api/open", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+  await page.route("**/api/site", (r) => { asked++; return busy ? r.fulfill({ status: 429, contentType: "application/json", body: "{}" }) : r.fulfill({ contentType: "application/json", body: JSON.stringify({ text: r.request().postDataJSON().path ? null : `<a href="tel:4015550123">Call</a>` }) }); });
+  await start(page);
+  await page.goto("/#/prospects");
+  await page.getByRole("main").getByRole("button", { name: /^Add/ }).first().click();
+  await page.getByLabel("CSV text").fill("company,domain\nP One,p1.example\nP Two,p2.example");
+  await page.getByRole("button", { name: "Add 2", exact: true }).click();
+  await page.getByRole("button", { name: /^Find contacts/ }).first().click();
+  await expect(page.getByText(/^Taking a break/)).toBeVisible();
+  await expect(page.getByText("No contact found")).toHaveCount(0);
+  const n = asked; await page.waitForTimeout(1500); expect(asked).toBe(n); // it really rests
+  busy = false;
+  await page.getByRole("button", { name: /^Find contacts/ }).first().click();
+  await expect(page.getByRole("row", { name: /P One/ })).toContainText("(401) 555-0123", { timeout: 20_000 });
+});

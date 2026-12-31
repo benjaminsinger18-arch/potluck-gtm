@@ -283,7 +283,7 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
 
   await page.getByRole("button", { name: "Fill in 1 of yours" }).click();
   await expect(page.getByRole("button", { name: /^Fill in/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Rank Companies this way" })).toHaveCount(0); // this pack already does
+  await expect(page.getByRole("button", { name: "Rank companies" })).toHaveCount(0); // this pack already does
 
   // Find follows the user's own rules.
   await page.goto("/#/scoring");
@@ -292,7 +292,7 @@ test("networks: no place needed, filters, yours set apart, fill in, add, busy se
   await page.getByRole("button", { name: "Load", exact: true }).click();
   await expect(page.getByLabel("Rule name")).toHaveCount(1);
   await page.goto("/#/find");
-  await expect(page.getByRole("button", { name: "Rank Companies this way" })).toBeVisible(); // your own rules now
+  await expect(page.getByRole("button", { name: "Rank companies" })).toBeVisible(); // your own rules now
   await expect(results.getByRole("listitem").first()).toContainText("Colo Barn");
   await expect(results.getByRole("listitem").first()).toContainText(/9\d|8\d/);
   await expect(results.getByText(/Beta Carrier|Delta Broadband/)).toHaveCount(0);

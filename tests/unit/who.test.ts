@@ -42,8 +42,9 @@ describe("whose number and address it is", () => {
   });
   it("says no contact was found only after every place was asked", () => {
     expect(contactLine(co("A"))).toBe(""); expect(wants(co("A"))).toBe(true);
-    const done = co("A", { contact_checked: "2026-12-29" });
-    expect(contactLine(done)).toBe("No contact found"); expect(wasChecked(done)).toBe(true); expect(wants(done)).toBe(false);
+    const done = co("A", { contact_checked: "2026-12-29 v2" });
+    expect(contactLine(done)).toBe("No contact found"); expect(wants(co("A", { contact_checked: "2026-12-29" }))).toBe(true); // an older mark is asked again
+     expect(wasChecked(done)).toBe(true); expect(wants(done)).toBe(false);
     expect(reachable(co("A", { contact_page: "https://a.com/contact" }))).toBe(true);
   });
 });

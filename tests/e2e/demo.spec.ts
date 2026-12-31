@@ -109,7 +109,7 @@ test("the numbers agree from page to page", async ({ page }) => {
   const main = page.locator("main"), stat = async (name: RegExp) => Number((await main.getByRole("button", { name }).first().innerText()).match(/\d+/)![0]);
   await expect(main.getByText(/worth a call\.$/)).toBeVisible();
   const worth = Number((await main.getByText(/worth a call\.$/).innerText()).match(/\d+/)![0]);
-  const reached = Number((await main.getByText(/already contacted\.$/).innerText()).match(/\d+/)![0]);
+  const reached = Number((await main.getByText(/of these already contacted\.$/).innerText()).match(/\d+/)![0]);
   expect((await stat(/^A \d+ High potential targets$/)) + (await stat(/^B \d+ Contact next$/))).toBe(worth + reached);
   const toSend = await stat(/^\d+ To send$/), toAct = await stat(/^\d+ New changes$/);
   await page.goto("/#/signals");
@@ -141,7 +141,7 @@ test("write or call straight from a row, with the number in sight", async ({ pag
   await box.getByRole("button", { name: "Close" }).click();
   // LinkedIn needs no box: it opens the person in a new tab.
   const li = main.getByRole("link", { name: "LinkedIn for Driftless State Bank" });
-  await expect(li).toHaveAttribute("target", "_blank"); await expect(li).toHaveAttribute("href", /linkedin\.com\/(?:in|search\/results\/people)\//);
+  await expect(li).toHaveAttribute("target", "_blank"); await expect(li).toHaveAttribute("href", /linkedin\.com(?:\/|%2F)in/);
   await page.goto("/#/prospects");
   await page.getByRole("row", { name: /^Penobscot Valley Bank/ }).click();
   const panel = page.getByRole("dialog");

@@ -1,3 +1,4 @@
+import { formFor } from "./forms";
 import { norm, rootDomain, type Account } from "@potluck/core";
 import type { Source, SourceResult } from "./types";
 import { ownFile } from "./own-file";
@@ -97,7 +98,7 @@ export const websiteSource: Source = {
   browser: false,
   async run(a, ctx) {
     if (!a.domain) return {};
-    const buyer = (ctx.buyer ?? "").trim(), key = `site7:${a.domain}:${buyer.toLowerCase()}`, had = await ctx.cache?.get(key);
+    const buyer = (ctx.buyer ?? "").trim(), key = `site8:${a.domain}:${buyer.toLowerCase()}`, had = await ctx.cache?.get(key);
     if (had) return keepYours(a, had as SourceResult);
     let landed = "";
     const load = async (path: string, dead?: () => void) => {
@@ -129,9 +130,9 @@ export const websiteSource: Source = {
     // With no buyer to look for, the person in charge.
     const got = reachFor(all, host, buyer, main), who = got.contact ?? (buyer ? undefined : boss), from = who && all.find((p) => p.html.toLowerCase().includes(who.name.split(" ").at(-1)!.toLowerCase()) && p.html.includes(who.title.split(/[,/&]/)[0]!.trim().slice(0, 12)))?.path;
     const profile = who && profileOf(html, who.name);
-    const form = links.find((l) => own(l.url) && PAGES.contact.test(l.url.pathname))?.url.href;
+    const form = formFor([...links, ...all.slice(1).flatMap((p) => linksFrom(p.html, `https://${host}/${p.path}`))].filter((l) => own(l.url)), all);
     const out: SourceResult = {
-      fields: { ...(about ? { about } : {}), ...(got.phone ? { phone: got.phone, phone_for: got.phone_for! } : {}), ...(got.email ? { email: got.email, email_for: got.email_for! } : {}), ...(got.likely ? { email_likely: got.likely } : {}), ...(got.style ? { email_style: got.style } : {}), ...(got.main ? { main_phone: got.main } : {}), contact_backup: got.stand_in ?? "", ...(form ? { contact_page: form } : {}), ...(linkedin ? { linkedin } : {}), ...(jobs ? { careers_page: jobs } : {}), ...(hiring ? { site_hiring: true } : {}), ...(who ? { contact: who.name, contact_title: who.title, ...(profile ? { contact_linkedin: profile } : {}), contact_source: `https://${host}/${from ?? ""}` } : {}) },
+      fields: { ...(about ? { about } : {}), ...(got.phone ? { phone: got.phone, phone_for: got.phone_for! } : {}), ...(got.email ? { email: got.email, email_for: got.email_for! } : {}), ...(got.likely ? { email_likely: got.likely } : {}), ...(got.style ? { email_style: got.style } : {}), ...(got.main ? { main_phone: got.main } : {}), contact_backup: got.stand_in ?? "", contact_page: form?.url ?? "", contact_page_for: form?.what ?? "", ...(linkedin ? { linkedin } : {}), ...(jobs ? { careers_page: jobs } : {}), ...(hiring ? { site_hiring: true } : {}), ...(who ? { contact: who.name, contact_title: who.title, ...(profile ? { contact_linkedin: profile } : {}), contact_source: `https://${host}/${from ?? ""}` } : {}) },
       lists: { ...(got.others?.length ? { other_contacts: got.others } : {}), ...(people.length ? { people: people.map((p) => `${p.name}, ${p.title}`) } : {}), news, role_emails: roleEmails, keyword_hits: hits },
       notes: roleEmails.length ? ["Role inboxes found: use only for a first touch you'd be happy to defend; never market to NOC/support."] : [],
     };

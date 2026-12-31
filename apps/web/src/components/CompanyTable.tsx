@@ -1,3 +1,4 @@
+import { whyPicker } from "@/lib/why";
 import type { ReactNode } from "react";
 import { CHANNELS, groupOf, sayName, typeOf, type ScoredAccount } from "@potluck/core";
 import { CAN_APOLLO } from "@/lib/meta";
@@ -46,8 +47,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
   const typed = rows.filter((s) => typeOf(s.account)).length > rows.length / 3, placed = rows.some((s) => placeText(s));
   const reachable = !!canReach && rows.some((s) => ["A", "B", "C"].includes(s.tier)), reach = reachable || rows.some((s) => contactLine(s.account));
   const long = rows.some((s) => groupOf(s).length > 2);
-  const reasons = (s: ScoredAccount) => s.why.filter((w) => w.startsWith("+")).sort((x, y) => parseFloat(y) - parseFloat(x)).map((w) => w.replace(/^\+[\d.]+ /, ""));
-  const why = rows.some((s) => reasons(s).length > 0);
+  const reason = whyPicker(rows), why = rows.some((s) => reason(s));
   // Reasons, type and contact together leave the name no room at any width, so the type stays under the name then.
   const typeCol = typed && !(reach && why);
   const whyAt = reach ? at["3xl"] : reachable ? at.xl : at.md, wide = reach || (reachable && why), typeAt = wide ? at["3xl"] : at.xl;
@@ -93,7 +93,7 @@ export function CompanyTable({ rows, icons, picked, onPick, onAll, onOpen, open,
                   </div>
                 </div>
               </td>
-              {why && <td className={cn(cell, whyAt, "text-[13px] leading-snug text-zinc-400")}><span className="line-clamp-2" title={reasons(s).join("\n")}>{reasons(s).join(", ")}</span></td>}
+              {why && <td className={cn(cell, whyAt, "text-[13px] leading-snug text-zinc-400")}>{reason(s)}</td>}
               {typeCol && <td className={cn(cell, typeAt, "truncate text-zinc-300")} title={type}>{type}</td>}
               {placed && <td className={cn(cell, at.md, "truncate text-zinc-300")} title={place}>{place}</td>}
               {reach && <td className={cn(cell, at.lg)}><ContactCell a={a} /></td>}

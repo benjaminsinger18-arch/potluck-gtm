@@ -151,7 +151,7 @@ export function Scoring() {
             {cuts && <ShimmerButton size="sm" variant="ghost" aria-label="Auto cutoffs" disabled={cuts.A === draft.tiers.A && cuts.B === draft.tiers.B} onClick={() => setDraft((d) => ({ ...d, tiers: cuts }))}>Auto</ShimmerButton>}
           </span>
         </div>
-        <div className="relative h-24" aria-hidden>
+        <div className="relative mt-7 h-24" aria-hidden>
           <div className="flex h-full items-end gap-[3px]">
             {bins.map((b, i) => {
               const mid = b.from + span / 2;
@@ -163,7 +163,7 @@ export function Scoring() {
           </div>
           {(["A", "B"] as const).map((t) => (
             <motion.div key={t} className="absolute top-0 bottom-0 border-l-2 border-dashed border-fg/40" animate={{ left: pos(draft.tiers[t]) }} transition={{ type: "spring", stiffness: 300, damping: 30 }}>
-              <span className="absolute -top-1 left-1 text-[11px] font-bold text-fg/70">{t}</span>
+              <span className="absolute -top-5 left-0 -translate-x-1/2 text-xs font-bold text-fg/80">{t}</span>
             </motion.div>
           ))}
         </div>

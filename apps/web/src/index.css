@@ -70,6 +70,10 @@
   --z100: #f1f3f8; --z200: #dfe4ee; --z300: #c6cedd; --z400: #a5afc5; --z500: #7f8aa3; --z600: #5f6a84; --z700: #434e68; --z800: #2f384e;
 }
 
+/* The main button is gold everywhere, light or dark, so it always looks like the same button. Your own color replaces it. */
+:root { --btn: #f0c050; --on-btn: #2a1d00; }
+:root[data-brand], :root[data-brand] .band { --btn: var(--rind); --on-btn: var(--on-rind); }
+
 /* Your own color, for buttons and links. The hue is yours; the lightness is held where text on it stays readable. The room keeps its own colors, so nothing clashes. */
 :root[data-brand] { --rind: oklch(from var(--brand) min(l, 0.5) min(c, 0.2) h); --rind-2: oklch(from var(--brand) 0.6 min(c, 0.18) h); --on-rind: #ffffff; }
 .dark[data-brand] { --rind: oklch(from var(--brand) max(l, 0.76) min(c, 0.15) h); --rind-2: oklch(from var(--brand) 0.84 min(c, 0.12) h); --on-rind: #10140f; }
@@ -107,33 +111,18 @@
 .page-tabs::before { display: none; }
 .tabs-wrap:has(.page-tabs) + * .bleed:first-child::before, .tabs-wrap:has(.page-tabs) + * .bleed:first-child > .art { top: -3rem; }
 
-/* The lamp: a small gold light follows the pointer over a page head. */
-[data-screen] { --lamp: #f0c050; }
 
 /* Sign-in: the whole painting, sized so the gold on the horizon can be lit wherever it lands. */
 .scene { container-type: size; overflow: hidden; }
-.scene-box { --w: max(100cqw, 100cqh * 1.4635); position: absolute; width: var(--w); aspect-ratio: 1.4635; left: calc((100cqw - var(--w)) * .4); top: calc((100cqh - var(--w) / 1.4635) * .3); }
+.scene-box { --w: max(100cqw, 100cqh * 1.6284); position: absolute; width: var(--w); aspect-ratio: 1.6284; left: calc((100cqw - var(--w)) * .4); top: calc((100cqh - var(--w) / 1.6284) * .3); }
 .scene-box img { width: 100%; height: 100%; object-fit: cover; }
 .scene-box::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(27 34 51 / .62), rgb(27 34 51 / .28) 26%, transparent 42%); }
-.gleam { position: absolute; z-index: 1; left: 72%; top: 57%; width: 46%; height: 40%; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 205 92 / .75), rgb(255 190 70 / .25) 45%, transparent); mix-blend-mode: screen; animation: gleam 5s ease-in-out infinite alternate; }
+.gleam { position: absolute; z-index: 1; left: 49%; top: 35.3%; width: 34%; height: 23.5%; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 205 92 / .75), rgb(255 190 70 / .25) 45%, transparent); mix-blend-mode: screen; animation: gleam 5s ease-in-out infinite alternate; }
 @keyframes gleam { from { opacity: .25; scale: .9; } to { opacity: 1; scale: 1.08; } }
-/* The painting is the floor of the menu: edge to edge, melting up into the band and down behind the links. */
-.foot-art { position: absolute; z-index: -1; inset: auto 0 0; height: 23rem; isolation: isolate; background: var(--ink); pointer-events: none; }
-.foot-art img { filter: brightness(.85); }
-.foot-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--ink), transparent 34%, transparent 42%, color-mix(in srgb, var(--ink) 88%, transparent) 66%, var(--ink)); }
-/* With your own color, it is painted in that color. */
-:root[data-brand] .foot-art img { mix-blend-mode: luminosity; filter: brightness(.95) contrast(.9); }
 .edge-top::before { content: ""; position: absolute; inset: -1px 0 auto; height: 1px; background: var(--line); }
-/* Page tabs and the title under them are one band with one lamp. */
+/* Page tabs and the title under them are one band. */
 .page-tabs::after { display: none; }
 .tabs-wrap:has(.page-tabs) + * .bleed:first-child::after { top: -4rem; }
-@keyframes lamp-on { from { opacity: 0; } }
-.lamp > .glow {
-  position: absolute; z-index: -1; left: 0; top: 0; width: 24rem; height: 24rem; margin: -12rem 0 0 -12rem; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .3s;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--lamp, #f0c050) 24%, transparent), transparent);
-  transform: translate(var(--mx, 0), var(--my, 0));
-}
-.lamp:hover > .glow { opacity: 1; }
 
 /* Things you can pick up lift a little and catch the light. */
 .lift { transition: transform .18s cubic-bezier(.2, .8, .3, 1), box-shadow .18s, border-color .18s; }
@@ -150,7 +139,7 @@
 /* The main button. */
 .pop-press { box-shadow: 0 1px 2px rgb(27 34 51 / .28), inset 0 1px 0 rgb(255 255 255 / .18); }
 .pop-press { position: relative; overflow: hidden; }
-.pop-press:hover:not(:disabled) { background: color-mix(in srgb, var(--rind) 88%, white); }
+.pop-press:hover:not(:disabled) { background: color-mix(in srgb, var(--btn) 88%, white); }
 .pop-press:active:not(:disabled) { transform: translateY(1px); }
 .pop-press:disabled { box-shadow: none; }
 

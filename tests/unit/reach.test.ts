@@ -3,20 +3,20 @@ import { buyerOf, emailWay, emailWays, likelyWay, linkedinWay, phoneWay, phoneWa
 import type { Account } from "../../packages/core/src/index";
 
 const co = (name: string, fields: Account["fields"] = {}, lists: Account["lists"] = {}): Account => ({ id: "x", name, fields, lists, updatedAt: "" });
-const words = (href: string) => new URL(href).searchParams.get("keywords");
+const words = (h: string) => new URL(h).searchParams.get("q");
 
 describe("where the LinkedIn, phone and email buttons lead", () => {
   it("LinkedIn looks for people, with the name people use and the job you sell to", () => {
     const w = linkedinWay(co("Esquire Bank, National Association"), "Chief Lending Officer");
-    expect(w.href).toMatch(/^https:\/\/www\.linkedin\.com\/search\/results\/people\//);
-    expect(words(w.href)).toBe("Esquire Bank Chief Lending Officer");
-    expect(words(linkedinWay(co("The Juniata Valley Bank"), "CFO").href)).toBe("Juniata Valley Bank CFO");
+    expect(w.href).toMatch(/^https:\/\/duckduckgo\.com\/\?q=!ducky/);
+    expect(words(w.href)).toBe('!ducky site:linkedin.com/in "Esquire Bank" Chief Lending Officer');
+    expect(words(linkedinWay(co("The Juniata Valley Bank"), "CFO").href)).toBe('!ducky site:linkedin.com/in "Juniata Valley Bank" CFO');
   });
   it("goes to the person when we know them", () => {
-    expect(words(linkedinWay(co("Acme, Inc.", { contact: "Jo Park" }), "CFO").href)).toBe("Acme Jo Park");
+    expect(words(linkedinWay(co("Acme, Inc.", { contact: "Jo Park" }), "CFO").href)).toBe('!ducky site:linkedin.com/in "Jo Park" Acme');
     expect(linkedinWay(co("Acme", { linkedin: "https://www.linkedin.com/in/jopark" }), "CFO").href).toBe("https://www.linkedin.com/in/jopark");
     // A company page is not a person.
-    expect(linkedinWay(co("Acme", { linkedin: "https://www.linkedin.com/company/acme" }), "CFO").href).toContain("/results/people/");
+    expect(linkedinWay(co("Acme", { linkedin: "https://www.linkedin.com/company/acme" }), "CFO").href).toContain("duckduckgo.com");
   });
   it("uses the reader's own buyer, then the usual one in their field", () => {
     expect(buyerOf({ icp: { buyer: "Head of Ops, COO" }, packId: "financial-services" } as never)).toBe("Head of Ops");
@@ -28,7 +28,7 @@ describe("where the LinkedIn, phone and email buttons lead", () => {
     expect(emailWays(a, "CFO").map((w) => [w.text, w.whose])).toEqual([["pmoss@acme.com", "Pat Moss, likely address"], ["info@acme.com", "Shared inbox"]]);
     expect(phoneWays(co("Acme", { contact: "Jo Park", phone: "(401) 555-0102", phone_for: "Jo Park", main_phone: "(401) 555-0100" })).map((w) => w.whose)).toEqual(["Jo Park", "Main line"]);
     expect(likelyWay(co("Acme", { contact: "Jo Park", email_style: "first.last@acme.com" }))!.text).toBe("jo.park@acme.com");
-    expect(words(linkedinWay(a, "CFO").href)).toBe("Acme Pat Moss"); // a person, always
+    expect(words(linkedinWay(a, "CFO").href)).toBe('!ducky site:linkedin.com/in "Pat Moss" Acme'); // a person, always
     const direct = co("Acme", { contact: "Jo Park", phone: "(401) 555-0102", phone_for: "Jo Park", email: "jo@acme.com", email_for: "Jo Park" });
     for (const w of [phoneWay(direct), emailWay(direct, "CFO")]) expect(w.whose).toBe("Jo Park");
   });

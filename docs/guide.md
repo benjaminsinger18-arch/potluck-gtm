@@ -228,7 +228,7 @@ Shows when you sell to networks (the *Telecom, ISPs & data centers* pack). Every
 - **Click a row** to see its type, exchanges, ports and the reasons behind its score.
 - **Most like yours** appears once five of your companies are matched. It moves up networks that share their type, size, port speed and state.
 - **Fill in** adds the website and network details to companies you already have. What you entered stays.
-- **Rank Companies this way** replaces your ranking rules with the network ones, so Companies uses the same scores. Your templates stay.
+- **Rank companies** replaces your ranking rules with the network ones, so Companies uses the same scores. Your templates stay.
 - **Huge** means 100 or more sites, or 2 Tbps or more of fast ports. A site is an exchange or a data center.
 
 One row is one owner, even with several networks. PeeringDB is filled in by the networks themselves, so smaller ones can be missing or out of date. Its contacts are for network operations, so Potluck doesn't load them; never use them for marketing. The list is kept, encrypted, and refreshed after 24 hours. PeeringDB gives out each list about once an hour per internet connection; if you hit that, Potluck uses its last list, up to a week old, or says how long to wait.
@@ -478,7 +478,7 @@ The **Act now** tab lists new triggers on group A and B accounts that don't have
 
 **Prospects → Decision makers** is the page for the people. It has two parts:
 
-- **People:** one row per company, with the name, job title, phone, email and LinkedIn link of who decides there. Type in any box and it saves by itself. A number or address you type is marked as that person's own, and lookups leave the contacts you typed alone.
+- **People:** one row per company, with the name, job title, phone, email and LinkedIn link of who decides there. It saves as you type. A number or address you type is marked as that person's own, and lookups leave the contacts you typed alone.
 - **Who to look for:** who Potluck looks for at each company. The founder decides in a small company; in a big one it is the head of a team, and which team depends on the industry. Potluck fills in a sensible title for 15 kinds of company in three sizes. Type over any of them, or press **Fill in with AI** to fit them to what you sell.
 
 When companies have nobody yet, **Find contacts** shows above the list. Press it once and Potluck looks them all up, best group first, and from then on new companies are looked up by themselves while Potluck is open, up to 500 each time you open it. It keeps going when you change pages. **Stop** ends it.
@@ -491,13 +491,14 @@ When companies have nobody yet, **Find contacts** shows above the list. Press it
 
 **Who to reach** sits on top of every company and every draft: a name and job title, a phone number, an email address and LinkedIn. Press **Find the ... on their website** and Potluck reads the company's own pages for whoever holds the job you sell to (the first buyer in your playbook). A named person always comes first: their own number and address, then a colleague's in the same department, then the department's, then a senior person's. The main line and shared inboxes come last, and each one says whose it is. Fax, lost-card and phone banking lines are never used. When the site gives no number, a second button asks OpenStreetMap; it sends the company's name and town, and the number is marked **Map listing**.
 
-When the best answer isn't there, Potluck uses the next best one and says whose it is: a senior person who can point you on, the main line, a shared inbox, their contact form, or a search. A **likely address** is worked out only when at least two colleagues' printed addresses follow one pattern, and it is marked as not confirmed. LinkedIn opens a people search for that person at that company; Potluck doesn't read LinkedIn.
+When the best answer isn't there, Potluck uses the next best one and says whose it is: a senior person who can point you on, the main line, a shared inbox, a form, or a search. A form is one for vendors, partners or business when they have it, else the general one, never the form for their own customers. A **likely address** is worked out only when at least two colleagues' printed addresses follow one pattern, and it is marked as not confirmed. LinkedIn opens the person's own profile; Potluck doesn't read LinkedIn.
 
 In every list, the three icons do one thing each. They work the same on the Dashboard, in Prospects, on a company and on a draft.
 
 - **Call** shows who it is, their number and your script. On a phone, **Call now** dials. On a computer, scan the code with your phone's camera to dial there, or press **Call with Google Voice**. The code is drawn on your own screen; nothing is sent.
 - **Email** shows the message to that person. **Open in Gmail** starts it in a new tab with the address, subject and text filled in. Pick **Outlook** or **Mail app** under it, and Potluck remembers. You press send.
-- **LinkedIn** opens the person in a new tab, with your message already copied, ready to paste. Their own page when the company links to it, else a search for their name and company.
+- **LinkedIn** opens the person in a new tab, with your message already copied, ready to paste. When the company links to their profile, it opens that. Else your browser asks DuckDuckGo for their name and company and goes straight to the first profile, so check it is them before you send. With no name yet, it opens someone with your buyer's job title.
+- **Sent?** After you open an email or a profile, a small card in the corner asks. **Yes** marks it sent and starts the follow-up clock. The first time, you pick where you write (Gmail, Outlook or your mail app). From then on, the email icon opens the finished email there whenever the person's own address is known. You always press send yourself.
 
 When nobody is known yet, pressing Call or Email looks for them first: on the company's website, in public registers and on the map.
 
@@ -792,6 +793,5 @@ The front page and the Dashboard show real paintings, all old enough to be in th
 
 | Where | Painting |
 |---|---|
-| Front page | Albert Bierstadt, *Sunset in the Yosemite Valley*, 1868 |
+| Front page | Theodor Kittelsen, *Far, far away Soria Moria Palace shimmered like gold*, 1900 |
 | Dashboard | Frederic Edwin Church, *El Rio de Luz (The River of Light)*, 1877 |
-| Dashboard menu | Arthur Rackham, Mime and the Wanderer, from *Siegfried & The Twilight of the Gods*, 1911 |

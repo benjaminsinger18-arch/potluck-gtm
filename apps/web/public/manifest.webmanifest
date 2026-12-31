@@ -1,7 +1,7 @@
 {
   "name": "Potluck",
   "short_name": "Potluck",
-  "description": "Free go-to-market for everyone. Private, on your device.",
+  "description": "Prospecting that pans out.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

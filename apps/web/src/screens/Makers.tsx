@@ -39,20 +39,20 @@ export function Makers() {
   const save = (id: string, k: Box, v: string) => update((w) => ({ ...w, accounts: w.accounts.map((a) => (a.id === id && text(a.fields[k]) !== v.trim() ? withPerson(a, k, v) : a)) }));
   return (
     <div>
-      <SectionTitle title="Decision makers" doc="makers" sub="Who says yes at each company, and how to reach them." />
+      <SectionTitle title="Decision makers" doc="makers" />
       <FluidTabs active={part} onChange={setPart} className="mb-5" tabs={[{ id: "people", label: "People" }, { id: "titles", label: "Who to look for" }]} />
       {part === "titles" ? <MakersTab /> : !ws.accounts.length ? <Empty title="No companies yet" action={<ShimmerButton onClick={() => go("find")}>Find prospects</ShimmerButton>} /> : (
         <div className="panel overflow-hidden rounded-xl">
           <FindContacts />
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-            <p className="text-sm text-mute">Type in any box. It saves by itself.</p>
+            <p className="text-sm text-mute">Saves as you type.</p>
             <label className="relative w-full sm:w-64"><Search size={14} className="absolute top-1/2 left-3 -translate-y-1/2 text-mute" aria-hidden /><Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search people" placeholder="Search" className="py-2 pl-9 text-sm" /></label>
           </div>
           <div className="hidden gap-x-1 border-b border-line px-4 py-2 text-xs text-mute xl:grid xl:grid-cols-(--cols)" style={COLS} aria-hidden><span>Company</span>{BOXES.map(([k, label]) => <span key={k} className="px-2.5">{label}</span>)}</div>
           <ul style={COLS}>
             {rows.slice(0, max).map(({ account: a, tier }) => (
               <li key={a.id} className="grid gap-x-3 gap-y-2 border-b border-line px-4 py-4 last:border-0 hover:bg-ink-3/40 sm:grid-cols-2 xl:grid-cols-(--cols) xl:items-center xl:gap-x-1 xl:py-2">
-                <div className="flex min-w-0 items-center gap-3 sm:col-span-2 xl:col-span-1"><TierBadge static tier={tier} /><div className="min-w-0"><div className="truncate font-semibold" title={a.name}>{a.name}</div>{buyerOf(ws, a) && <div className="truncate text-xs text-mute" title={buyerOf(ws, a)}>Looks for: {buyerOf(ws, a)}</div>}</div></div>
+                <div className="flex min-w-0 items-center gap-3 sm:col-span-2 xl:col-span-1"><TierBadge static tier={tier} /><div className="min-w-0"><div className="truncate font-semibold" title={a.name}>{a.name}</div>{!a.fields.contact && buyerOf(ws, a) && <div className="truncate text-xs text-mute" title={buyerOf(ws, a)}>Looks for: {buyerOf(ws, a)}</div>}</div></div>
                 {BOXES.map(([k, label]) => (
                   <label key={k} className="min-w-0 text-xs text-mute"><span className="xl:hidden">{label}</span>
                     <Input key={text(a.fields[k])} defaultValue={text(a.fields[k])} aria-label={`${label}, ${a.name}`} maxLength={200} title={text(a.fields[k])} placeholder={k === "contact" ? "Add a name" : "Add"} type={k === "email" ? "email" : k === "phone" ? "tel" : "text"} onBlur={(e) => save(a.id, k, e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="mt-1 truncate py-2 text-sm xl:mt-0 xl:border-transparent xl:bg-transparent xl:px-2.5 xl:shadow-none xl:placeholder:text-zinc-500 xl:hover:border-line xl:focus:bg-ink" /></label>

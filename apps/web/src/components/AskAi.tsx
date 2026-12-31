@@ -10,8 +10,13 @@ import { ShimmerButton } from "@/components/watermelon/shimmer-button";
 import { toast } from "@/components/watermelon/toast";
 
 export async function copyText(text: string, done = "Copied") {
-  try { await navigator.clipboard.writeText(text); toast(done); }
-  catch { toast("Copy blocked by the browser. Select and copy by hand.", "err"); }
+  // Done inside the click itself. The newer way finishes later, and a link that opens a new tab has taken the focus by then, so it fails.
+  const box = document.createElement("textarea"), was = document.activeElement as HTMLElement | null;
+  box.value = text; box.readOnly = true; box.style.cssText = "position:fixed;top:0;opacity:0"; (was?.closest("dialog, [role=dialog]") ?? document.body).append(box); box.select();
+  let ok = false; try { ok = document.execCommand("copy"); } catch { /* not here */ }
+  box.remove(); was?.focus?.({ preventScroll: true });
+  if (!ok) try { await navigator.clipboard.writeText(text); ok = true; } catch { /* said below */ }
+  if (ok) toast(done); else toast("Copy blocked by the browser. Select and copy by hand.", "err");
 }
 
 /** Say what you want in plain words. Your AI does it, or any chat app when no AI is connected. */

@@ -1,9 +1,9 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, FileText, Mail, Phone } from "lucide-react";
 import type { ScoredAccount } from "@potluck/core";
 import { ensureDraft, openDraft, keyOf } from "@/lib/draft";
 import { useLookup } from "@/lib/lookup";
-import { MAIL_APPS, composeTo, mailApp, onReach, setMailApp, telFor, voiceFor, type ReachAsk } from "@/lib/motion-out";
+import { MAIL_APPS, composeTo, mailApp, mailAppPicked, onReach, openedOne, setMailApp, telFor, voiceFor, type ReachAsk } from "@/lib/motion-out";
 import { buyerOf, emailWays, othersAt, phoneWay, phoneWays, type Way } from "@/lib/reach";
 import { useWs } from "@/lib/store";
 import { cn, today } from "@/lib/utils";
@@ -28,7 +28,7 @@ function ReachDialog({ s, channel, pick, onClose }: { s: ScoredAccount; channel:
   const mine = !!main && main.whose === who, search = call ? phoneWay(a) : emailWays(a, buyer, d, true)[0]!, form = !!main && /^https?:/.test(main.href);
   const said = !main ? "" : mine ? title : main.whose?.includes(", ") ? "" : who ? `Ask for ${who}${title ? `, ${title}` : ""}` : buyer ? `Ask for the ${buyer}` : "";
   const mark = () => { update((w) => ({ ...w, drafts: w.drafts.map((x) => (keyOf(x) === keyOf(d) ? { ...x, sent: today() } : x)) })); note(`${call ? "Called" : "Wrote to"} ${a.name}`, "decision"); onClose(); };
-  const did = () => setUsed(true), away = { target: "_blank", rel: "noreferrer noopener" }, phone = canDial();
+  const did = () => setUsed(true), left = () => { openedOne({ key: keyOf(d), id: a.id, name: who || a.name, channel: "email" }); setTimeout(onClose, 0); }, away = { target: "_blank", rel: "noreferrer noopener" }, phone = canDial();
   // A colleague's email shouldn't start with somebody else's name.
   const first = main && !mine && main.whose?.includes(", ") ? main.whose.split(" ")[0]! : "", letter = first ? { subject: d.subject, body: d.body.replace(/^(Hi|Hello|Hey) [^\n,]+/, `$1 ${first}`) } : d;
   return (
@@ -43,9 +43,9 @@ function ReachDialog({ s, channel, pick, onClose }: { s: ScoredAccount; channel:
               : <a href={voiceFor(main.text)} data-reach onClick={did} {...away} className={`${BIG} mt-4`}><Phone size={18} className="shrink-0" aria-hidden /> Call with Google Voice</a>}
           </div>
           {!phone && <figure className="mx-auto shrink-0 text-center"><Suspense fallback={<div className="size-32 rounded-xl bg-white" />}><ScanCode value={telFor(main.text)} label={`Scan to call ${main.text}`} /></Suspense><figcaption className="mt-1.5 text-xs text-mute">Scan to call from your phone</figcaption></figure>}
-        </div> : form ? <a href={main.href} data-reach onClick={() => { did(); void copyText(d.body, "Message copied. Paste it in their form."); }} {...away} className={`${BIG} mt-4`}><ExternalLink size={18} className="shrink-0" aria-hidden /> Open their contact form</a> : <>
+        </div> : form ? <a href={main.href} data-reach onClick={() => { left(); void copyText(d.body, "Message copied. Paste it in their form."); }} {...away} className={`${BIG} mt-4`}><ExternalLink size={18} className="shrink-0" aria-hidden /> Open their contact form</a> : <>
           <p className="mt-1 font-semibold break-all">{main.text}</p>
-          <a href={composeTo(app, main.text, letter)} data-reach onClick={did} {...(app === "app" ? {} : away)} className={`${BIG} mt-4`}><Mail size={18} className="shrink-0" aria-hidden /> Open in {MAIL_APPS.find((m) => m.id === app)!.label}</a>
+          <a href={composeTo(app, main.text, letter)} data-reach onClick={() => { setMailApp(app); left(); }} {...(app === "app" ? {} : away)} className={`${BIG} mt-4`}><Mail size={18} className="shrink-0" aria-hidden /> Open in {MAIL_APPS.find((m) => m.id === app)!.label}</a>
           <div role="group" aria-label="Where to write it" className="mt-2 flex justify-center gap-1 text-xs">{MAIL_APPS.map((m) => <button key={m.id} type="button" aria-pressed={m.id === app} onClick={() => { setApp(m.id); setMailApp(m.id); }} className={cn("tap rounded-lg px-2.5 py-1 font-medium", m.id === app ? "bg-ink-3 text-fg" : "text-mute hover:text-fg")}>{m.label}</button>)}</div>
         </>}
         <div className="mt-4 max-h-[34dvh] overflow-y-auto rounded-xl border border-line bg-ink-2 p-4 text-sm">{!call && <p className="mb-2 font-semibold">{d.subject}</p>}<p className="leading-6 whitespace-pre-wrap text-zinc-300">{letter.body}</p></div>
@@ -66,7 +66,21 @@ function ReachDialog({ s, channel, pick, onClose }: { s: ScoredAccount; channel:
 
 /** Listens for a press on any call or email icon, wherever it is. */
 export function ReachHost() {
-  const { scored } = useWs(), [ask, setAsk] = useState<ReachAsk | null>(null), s = ask && scored.find((x) => x.account.id === ask.id);
-  useEffect(() => onReach(setAsk), []);
+  const { ws, scored, update, demo } = useWs(), [ask, setAsk] = useState<ReachAsk | null>(null), s = ask && scored.find((x) => x.account.id === ask.id);
+  // Their own address is known and you've picked your mail: the icon opens the finished email, with no box in between.
+  const straight = (x: ReachAsk) => {
+    const s = scored.find((y) => y.account.id === x.id), who = String(s?.account.fields.contact ?? "").trim();
+    if (!s || demo || x.channel !== "email" || !who || !mailAppPicked()) return false;
+    const best = emailWays(s.account, buyerOf(ws, s.account))[0];
+    if (!best?.known || best.whose !== who || (x.way && x.way.text !== best.text)) return false;
+    const d = ensureDraft(update, ws, s, "email"), app = mailApp();
+    if (d.sent) return false;
+    const url = composeTo(app, best.text, d);
+    if (app === "app") location.href = url; else window.open(url, "_blank", "noopener");
+    openedOne({ key: keyOf(d), id: s.account.id, name: who, channel: "email" });
+    return true;
+  };
+  const go = useRef(straight); go.current = straight;
+  useEffect(() => onReach((x) => { if (!go.current(x)) setAsk(x); }), []);
   return ask && s ? <ReachDialog key={`${ask.id} ${ask.channel}`} s={s} channel={ask.channel} pick={ask.way} onClose={() => setAsk(null)} /> : null;
 }

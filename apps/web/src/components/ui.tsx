@@ -26,7 +26,7 @@ export function InfoLink({ doc, label, className }: { doc: DocId; label?: string
 /** `children` make it a tall opening: they sit under a small title, on the same painting. */
 export function SectionTitle({ title, sub, right, doc, children }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; doc?: DocId; children?: ReactNode }) {
   return (
-    <div className={cn("bleed -mt-5 md:-mt-7", children ? "band lamp mb-8 pt-7 pb-8 md:mb-10 md:pt-10 md:pb-12" : "plain mb-5 pt-5 md:mb-7 md:pt-7")}>
+    <div className={cn("bleed -mt-5 md:-mt-7", children ? "band mb-8 pt-7 pb-8 md:mb-10 md:pt-10 md:pb-12" : "plain mb-5 pt-5 md:mb-7 md:pt-7")}>
       {doc === "about" && <Art />}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-5">
       <div className="min-w-0">
@@ -36,7 +36,7 @@ export function SectionTitle({ title, sub, right, doc, children }: { title: Reac
       {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
       </div>
       {children}
-      {children && <span className="glow" aria-hidden />}
+      
     </div>
   );
 }

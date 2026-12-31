@@ -182,7 +182,7 @@ export function Networks() {
           {(thin.length > 0 || (!ranked && ws.accounts.length > 0)) && (
             <div className="mb-4 flex flex-wrap gap-2">
               {thin.length > 0 && <ShimmerButton size="sm" variant="ghost" onClick={fill}><Sparkles size={14} /> Fill in {thin.length} of yours</ShimmerButton>}
-              {!ranked && ws.accounts.length > 0 && <ShimmerButton size="sm" variant="ghost" onClick={rank}>Rank Companies this way</ShimmerButton>}
+              {!ranked && ws.accounts.length > 0 && <ShimmerButton size="sm" variant="ghost" onClick={rank}>Rank companies</ShimmerButton>}
             </div>
           )}
 

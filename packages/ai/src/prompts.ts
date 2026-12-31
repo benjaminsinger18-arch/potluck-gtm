@@ -45,7 +45,7 @@ const PLAN_SHAPE = (fields: { field: string; facts: string }[]) => `Reply with J
 {"company":"","product":"","what_it_does":"","icp":{"pain":"","buyer":"job titles","user":"","size":"","regions":"","triggers":"signs a company is ready to buy","disqualifiers":""},"who":["kinds of company, plural, 2 to 4 words"],"good_customer":"what makes a good customer, one or two sentences","tone":"","rules":[{"label":"","field":"","op":"","value":0,"points":10}],"messages":{"email":{"subject":"","body":""},"linkedin":"","call":"","follow_ups":[""]},"objections":[{"they":"","you":""}],"avoid":["companies not to contact"],"todo":["next steps"]}
 
 - what_it_does: words that can follow the product name and make a sentence. Start with a verb that ends in s: "screens loan applications in minutes".
-- rules: 4 to 10. A company gets the points when the rule matches. ops: eq, in (list), gte, lte, between ([min, max]), contains, exists, missing, truthy, listHas (list), listCount (minimum). points: whole numbers, 20 to 30 for the strongest signs, 5 to 15 for weak ones, below 0 for bad fits. label: up to 6 plain words. missing means the field is empty and takes no value. Skip a sign that none of the fields can show: never test a place in industry or jobs. Use only these fields, spelled exactly:
+- rules: 4 to 10. A company gets the points when the rule matches. ops: eq, in (list), gte, lte, between ([min, max]), contains, exists, missing, truthy, listHas (list), listCount (minimum). points: whole numbers, 20 to 30 for the strongest signs, 5 to 15 for weak ones, below 0 for bad fits. label: 5 plain words at most. missing means the field is empty and takes no value. Skip a sign that none of the fields can show: never test a place in industry or jobs. Use only these fields, spelled exactly:
 ${fields.map((f) => `  - ${f.field}: ${f.facts}`).join("\n")}
 - messages: templates that work for every company, plain text. Use these blanks exactly where that detail goes: [first name] [company] [something real about them] [my product] [what it does] [my name] [my company]. "[something real about them]" is already a whole sentence, so give it its own line, never inside another sentence and never in a subject. Use no other blanks except [their city] and [their industry]: rewrite a line that needs one so it works without. Never write a fact about [company] yourself. Email under 80 words with no sign-off, LinkedIn under 55 words, call script under 170 words with short headings on their own line. ${PLAIN_WORDS}`;
 
@@ -82,7 +82,7 @@ How to write them:
 - ops: eq, in (value is a list), gte, lte, between (value is [min, max]), contains, exists, missing, truthy. For lists: listHas (value is a list), listCount (value is a minimum).
 - points: -50 to 50, whole numbers. Strongest signs 20 to 30, weak ones 5 to 10, bad fits below 0.
 - To avoid something, match it and take points away: {"op":"eq","value":"Education","points":-20}. Don't also reward it in another rule.
-- label: up to 6 plain words.`,
+- label: 5 plain words at most.`,
     ].filter(Boolean).join("\n") }],
   };
 }

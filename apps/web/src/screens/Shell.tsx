@@ -2,6 +2,7 @@ import { demo as demoState } from "@/lib/vault";
 import { toast } from "@/components/watermelon/toast";
 import { applyBrand } from "@/lib/brand";
 import { ContactRunner } from "@/components/ContactRunner";
+import { SentAsk } from "@/components/SentAsk";
 import { ReachHost } from "@/components/ReachDialog";
 import { SETTINGS_SECTION } from "@/lib/openOn";
 import { AnimatePresence, motion } from "motion/react";
@@ -17,9 +18,7 @@ import { onEgress, type EgressEvent } from "@/lib/egress";
 import { openOnCompanies } from "@/lib/openOn";
 import { REPO_URL, VERSION, GUIDE_URL } from "@/lib/meta";
 import { Tour, startTour } from "@/components/Tour";
-import { Wanderer } from "@/components/Art";
 import { Broken } from "@/components/Broken";
-import { followPointer } from "@/lib/lamp";
 import { cn } from "@/lib/utils";
 import { CommandPalette, type CommandItem } from "@/components/watermelon/command-search";
 import { IconButton, Kbd, modKey, useFocusTrap } from "@/components/ui";
@@ -115,10 +114,13 @@ function Nav({ active, onPick }: { active: Route; onPick?: () => void }) {
 /** The other pages of the menu item you are in, as tabs above the page title. */
 function PageTabs({ active }: { active: Route }) {
   const id = useId(), hub = hubOf(active);
+  const row = useRef<HTMLUListElement>(null);
+  // On a phone the tabs run off the side: bring the open one into view.
+  useEffect(() => { const ul = row.current, on = ul?.querySelector<HTMLElement>("[aria-current]"); if (ul && on) ul.scrollLeft = on.offsetLeft - (ul.clientWidth - on.offsetWidth) / 2; }, [active]);
   if (hub.pages.length < 2) return null;
   return (
     <nav aria-label={`${hub.label} pages`} className="page-tabs bleed plain -mt-5 border-b border-line pt-3 pb-3 md:-mt-7">
-      <ul className="flex gap-1 max-sm:gap-0 overflow-x-auto [scrollbar-width:none]">
+      <ul ref={row} className="relative flex gap-1 max-sm:gap-0 overflow-x-auto [scrollbar-width:none]">
         {hub.pages.map((p) => {
           const on = active === p.id, Icon = ICONS[p.id];
           return (
@@ -163,7 +165,6 @@ function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () =
   const { ws, demo } = useWs();
   return (
     <div className="relative isolate h-full overflow-hidden rounded-[inherit]">
-    {active === "dashboard" && <div className="foot-art hidden [@media(min-height:760px)]:block" aria-hidden><Wanderer className="size-full object-[72%_20%]" /></div>}
     <div className="flex h-full flex-col gap-6 overflow-y-auto px-4 py-6">
       <div className="px-2"><Brand />
         {(ws.brand.logo || (ws.brand.color && ws.profile.company)) && <button type="button" onClick={() => { openStyle(); onPick?.(); }} title="Your style" className="mt-3 flex w-full items-center gap-2.5 rounded-lg bg-ink-2 px-2.5 py-2 text-left text-sm font-semibold hover:bg-ink-3">
@@ -173,9 +174,7 @@ function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () =
         <Search size={15} /> <span className="flex-1 text-left">Search</span> <Kbd>{modKey}K</Kbd>
       </button>
       <Nav active={active} onPick={onPick} />
-      {/* Room for the painting, which runs behind this and the links under it. */}
-      <div className="mt-auto hidden h-44 shrink-0 [@media(min-height:760px)]:block" />
-      <div className="flex flex-col gap-1 pt-3 [@media(max-height:759px)]:mt-auto [@media(max-height:759px)]:border-t [@media(max-height:759px)]:border-line">
+      <div className="mt-auto flex flex-col gap-1 border-t border-line pt-3">
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => { onPick?.(); startTour(); }} className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><Compass size={15} /> Tour</button>
           <a href={GUIDE_URL} target="_blank" rel="noreferrer noopener" className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><FileText size={15} /> Guide</a>
@@ -242,7 +241,6 @@ export function Shell() {
     const t = setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) main.current?.focus({ preventScroll: true }); }, 350);
     return () => clearTimeout(t);
   }, [r]);
-  useEffect(followPointer, []);
   useEffect(() => { applyBrand(ws.brand.paint ? ws.brand.color : ""); return () => applyBrand(""); }, [ws.brand.color, ws.brand.paint]);
 
   const commands: CommandItem[] = useMemo(() => [
@@ -260,7 +258,7 @@ export function Shell() {
   return (
     <div className="flex h-full">
       {demo && <SampleLinks />}
-      <ReachHost />
+      <ReachHost /><SentAsk />
       {!firstRun && <ContactRunner />}
       <Tour ready={ws.onboarded && r !== "onboarding"} quiet={demo} />
       {!firstRun && (
