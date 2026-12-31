@@ -56,6 +56,13 @@ export async function startHunt(ws: Workspace, types: CustomerType[], where: str
   finally { void sourceCache.flush().catch(() => undefined); if (run === ctl) { run = null; set({ busy: false }); } }
 }
 
+/** The sample has no AI, so it shows made-up companies after a moment. Nothing goes out. */
+export function sampleHunt(types: CustomerType[], web: Account[]) {
+  run?.abort(); const ctl = new AbortController(); run = ctl;
+  set({ ...EMPTY, busy: true, types, steps: [{ id: "web", label: "Web", state: "wait", count: 0 }] });
+  setTimeout(() => { if (run === ctl) { run = null; set({ busy: false, web, steps: [{ id: "web", label: "Web", state: "ok", count: web.length }] }); } }, 900);
+}
+
 /** Companies from a chat app's answer go through the same website check. Returns how many held up. */
 export async function addFound(ws: Workspace, found: Account[]): Promise<{ kept: number; dropped: number }> {
   const ctl = new AbortController(), known = knower(ws), have = new Set(state.web.map((a) => a.domain));

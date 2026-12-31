@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { go, type Route } from "@/lib/router";
 import { ShimmerButton } from "@/components/watermelon/shimmer-button";
-import { GUIDE_URL } from "@/lib/meta";
 
 /** One stop per menu item, plus Decision makers. One line each: the full guide lives in docs/guide.md. */
 const STEPS: { route: Route; title: string; text: string }[] = [
@@ -84,7 +83,7 @@ export function Tour({ ready, quiet }: { ready: boolean; /** Never start by itse
           </AnimatePresence>
           <div className="mt-4 flex items-center gap-3">
             <span className="text-xs text-mute tabular-nums">{step + 1}/{STEPS.length}</span>
-            <a href={GUIDE_URL} target="_blank" rel="noreferrer noopener" className="text-xs text-mute hover:text-rind">Guide</a>
+            <button type="button" onClick={() => { close(); go("guide"); }} className="text-xs text-mute hover:text-rind">Guide</button>
             <div className="ml-auto flex gap-2">
               {step > 0 && <ShimmerButton variant="ghost" size="sm" onClick={() => setStep(step - 1)}>Back</ShimmerButton>}
               <ShimmerButton size="sm" onClick={() => (last ? close() : setStep(step + 1))}>{last ? "Done" : "Next"}</ShimmerButton>

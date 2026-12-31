@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-export type Route = "dashboard" | "market" | "find" | "prospects" | "accounts" | "scoring" | "lookalike" | "signals" | "makers" | "drafts" | "playbook" | "settings" | "onboarding";
-const ROUTES: Route[] = ["dashboard", "market", "find", "prospects", "accounts", "scoring", "lookalike", "signals", "makers", "drafts", "playbook", "settings", "onboarding"];
+export type Route = "dashboard" | "market" | "find" | "prospects" | "accounts" | "scoring" | "lookalike" | "signals" | "makers" | "drafts" | "playbook" | "settings" | "guide" | "onboarding";
+const ROUTES: Route[] = ["dashboard", "market", "find", "prospects", "accounts", "scoring", "lookalike", "signals", "makers", "drafts", "playbook", "settings", "guide", "onboarding"];
 
 const parse = (): Route => {
   const r = location.hash.replace(/^#\/?/, "").split(/[?/]/)[0] as Route;
@@ -34,4 +34,5 @@ export const HUBS: { id: "dashboard" | "find" | "prospects" | "drafts" | "settin
   { id: "drafts", label: "Drafts", pages: [{ id: "drafts", label: "Drafts" }] },
   { id: "settings", label: "Settings", pages: [{ id: "settings", label: "Settings" }, { id: "playbook", label: "Playbook" }, { id: "scoring", label: "Ranking" }] },
 ];
-export const hubOf = (r: Route) => HUBS.find((h) => h.pages.some((p) => p.id === r)) ?? HUBS[0]!;
+/** Nothing for the guide: it isn't part of a menu item. */
+export const hubOf = (r: Route) => HUBS.find((h) => h.pages.some((p) => p.id === r)) ?? (r === "guide" ? undefined : HUBS[0]!);

@@ -6,7 +6,8 @@ import { asPlainPrompt, findPrompt, readJson } from "@potluck/ai";
 import { matchOwn, mergeFound, placeOf } from "@potluck/sources";
 import { useWs } from "@/lib/store";
 import { aiReady } from "@/lib/marketAi";
-import { addFound, startHunt, toTurnOn, useHunt } from "@/lib/hunt";
+import { demoFinds } from "@/lib/demo";
+import { addFound, sampleHunt, startHunt, toTurnOn, useHunt } from "@/lib/hunt";
 import { cn } from "@/lib/utils";
 import { Card, Empty, IconButton, Select, Textarea } from "@/components/ui";
 import { ChatApps } from "@/components/ChatApps";
@@ -39,7 +40,7 @@ export const kindsIn = (t: string) => [...new Map(t.split(/[,;\n]/).map((x) => x
 
 /** Runs every source, and shows one ranked list of companies that checked out. */
 export function Hunt({ req, where }: { req: FindRequest | null; where: string }) {
-  const { ws, update, note } = useWs();
+  const { ws, update, note, demo } = useWs();
   const h = useHunt();
   const [ask, setAsk] = useState(false);
   const [err, setErr] = useState("");
@@ -51,8 +52,11 @@ export function Hunt({ req, where }: { req: FindRequest | null; where: string })
 
   const ready = aiReady(ws);
   const kinds0 = kindsIn(req?.what ?? "");
+  // The sample can look for banks in Kansas, or anywhere in the US.
+  const sample = demo && !ready && kinds0.some((k) => /\bbank/i.test(k)) && [undefined, "KS"].includes(placeOf(where).state) && placeOf(where).us;
   const go = (w = ws) => {
     setErr("");
+    if (sample) { setPicked(new Set()); sampleHunt(kinds0.map((label) => ({ label, words: [] })), demoFinds()); return; }
     // Web search and News both need an AI. Without one there is nothing to turn on and nothing to wait for.
     if (!ready && w.packId !== "infra-network") { setErr("Connect an AI in Settings to search the web."); return; }
     if (toTurnOn(w).ids.length) { setAsk(true); return; }
@@ -104,7 +108,7 @@ export function Hunt({ req, where }: { req: FindRequest | null; where: string })
         setTimeout(() => go(next), 0); // the new permission has to be in place first
       }} />
       {(err || h.error) && <p role="alert" className="mb-4 text-sm font-medium text-flesh">{err || h.error}</p>}
-      {!!req && !ready && (
+      {!!req && !ready && !sample && (
         <Card className="mb-5 space-y-3">
           <p className="text-sm text-mute">Or ask a chat app, then paste its answer.</p>
           <ChatApps label="Search with" prompt={asPlainPrompt(findPrompt({ seller: { product: ws.profile.product ?? "", value: ws.profile.valueProp ?? "" }, types: kinds0, where: where || "the United States", each: 8 }))} onOpen={() => setErr("")} />

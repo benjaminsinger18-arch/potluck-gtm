@@ -19,7 +19,7 @@ import { useWs } from "@/lib/store";
 import { HUBS, hubOf, useRoute, go, type Route } from "@/lib/router";
 import { onEgress, type EgressEvent } from "@/lib/egress";
 import { openOnCompanies } from "@/lib/openOn";
-import { REPO_URL, VERSION, GUIDE_URL } from "@/lib/meta";
+import { REPO_URL, VERSION } from "@/lib/meta";
 import { Tour, startTour } from "@/components/Tour";
 import { Broken } from "@/components/Broken";
 import { cn } from "@/lib/utils";
@@ -32,22 +32,23 @@ import { Onboarding } from "./Onboarding";
 // Each screen loads by itself, so the first page is quick. The rest follow while you read it.
 const parts = {
   market: () => import("./Market"), find: () => import("./Find"), accounts: () => import("./Accounts"), scoring: () => import("./Scoring"), lookalike: () => import("./Lookalike"),
-  signals: () => import("./Signals"), drafts: () => import("./Drafts"), playbook: () => import("./Playbook"), makers: () => import("./Makers"), settings: () => import("./Settings"),
+  signals: () => import("./Signals"), drafts: () => import("./Drafts"), playbook: () => import("./Playbook"), makers: () => import("./Makers"), settings: () => import("./Settings"), guide: () => import("./Guide"),
 };
 const Market = lazy(() => parts.market().then((m) => ({ default: m.Market }))), Find = lazy(() => parts.find().then((m) => ({ default: m.Find })));
 const Accounts = lazy(() => parts.accounts().then((m) => ({ default: m.Accounts }))), Scoring = lazy(() => parts.scoring().then((m) => ({ default: m.Scoring })));
 const Lookalike = lazy(() => parts.lookalike().then((m) => ({ default: m.Lookalike }))), Signals = lazy(() => parts.signals().then((m) => ({ default: m.Signals })));
 const Drafts = lazy(() => parts.drafts().then((m) => ({ default: m.Drafts }))), Playbook = lazy(() => parts.playbook().then((m) => ({ default: m.Playbook })));
+const Guide = lazy(() => parts.guide().then((m) => ({ default: m.Guide })));
 const Makers = lazy(() => parts.makers().then((m) => ({ default: m.Makers })));
 const SettingsScreen = lazy(() => parts.settings().then((m) => ({ default: m.SettingsScreen })));
 
 type Icon = typeof LayoutDashboard;
-const ICONS: Record<Route, Icon> = { dashboard: LayoutDashboard, find: MapPin, market: PieChart, lookalike: Sparkles, prospects: Target, accounts: Building2, signals: Radar, makers: UserRoundCheck, drafts: PenLine, settings: Settings, playbook: BookOpen, scoring: SlidersHorizontal, onboarding: Wand2 };
+const ICONS: Record<Route, Icon> = { dashboard: LayoutDashboard, find: MapPin, market: PieChart, lookalike: Sparkles, prospects: Target, accounts: Building2, signals: Radar, makers: UserRoundCheck, drafts: PenLine, settings: Settings, playbook: BookOpen, scoring: SlidersHorizontal, guide: FileText, onboarding: Wand2 };
 const PAGES = HUBS.flatMap((h) => h.pages);
 
 const SCREENS: Record<Route, () => ReactNode> = {
   dashboard: () => <Dashboard />, market: () => <Market />, find: () => <Find />, prospects: () => <Accounts key="prospects" prospects />, accounts: () => <Accounts key="accounts" />, scoring: () => <Scoring />, lookalike: () => <Lookalike />,
-  signals: () => <Signals />, makers: () => <Makers />, drafts: () => <Drafts />, playbook: () => <Playbook />, settings: () => <SettingsScreen />, onboarding: () => <Onboarding />,
+  signals: () => <Signals />, makers: () => <Makers />, drafts: () => <Drafts />, playbook: () => <Playbook />, settings: () => <SettingsScreen />, guide: () => <Guide />, onboarding: () => <Onboarding />,
 };
 
 /** Live dot for outbound requests. Re-renders every second while something is recent, so the pulse stops on time. */
@@ -120,7 +121,7 @@ function PageTabs({ active }: { active: Route }) {
   const row = useRef<HTMLUListElement>(null);
   // On a phone the tabs run off the side: bring the open one into view.
   useEffect(() => { const ul = row.current, on = ul?.querySelector<HTMLElement>("[aria-current]"); if (ul && on) ul.scrollLeft = on.offsetLeft - (ul.clientWidth - on.offsetWidth) / 2; }, [active]);
-  if (hub.pages.length < 2) return null;
+  if (!hub || hub.pages.length < 2) return null;
   return (
     <nav aria-label={`${hub.label} pages`} className="page-tabs bleed plain -mt-5 border-b border-line pt-3 pb-3 md:-mt-7">
       <ul ref={row} className="relative flex gap-1 max-sm:gap-0 overflow-x-auto [scrollbar-width:none]">
@@ -180,7 +181,7 @@ function Side({ active, onPick, onLock, saving }: { active: Route; onPick?: () =
       <div className="mt-auto flex flex-col gap-1 border-t border-line pt-3">
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => { onPick?.(); startTour(); }} className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><Compass size={15} /> Tour</button>
-          <a href={GUIDE_URL} target="_blank" rel="noreferrer noopener" className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><FileText size={15} /> Guide</a>
+          <button type="button" aria-current={active === "guide" ? "page" : undefined} onClick={() => { onPick?.(); go("guide"); }} className="inline-flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-ink-3 hover:text-zinc-100"><FileText size={15} /> Guide</button>
         </div>
         <div className="flex items-center justify-between gap-1 pl-1">
           <EgressPulse />
@@ -252,11 +253,12 @@ export function Shell() {
     { id: "enrich", title: "Find info", section: "Do", icon: <Radar size={16} />, action: () => openOnCompanies("potluck:enrich") },
     { id: "batch", title: "Write drafts", section: "Do", icon: <PenLine size={16} />, action: () => go("drafts") },
     { id: "tour", title: "Tour", section: "Help", icon: <Compass size={16} />, action: () => startTour() },
+    { id: "guide", title: "Guide", section: "Help", icon: <FileText size={16} />, action: () => go("guide") },
     { id: "wizard", title: "Redo setup", section: "Help", icon: <Wand2 size={16} />, action: () => go("onboarding") },
     { id: "lock", title: "Lock", section: "Help", icon: <Lock size={16} />, action: () => lockNow() },
   ], [lockNow]);
 
-  const label = r === "onboarding" ? "Setup" : PAGES.find((p) => p.id === r)?.label;
+  const label = r === "onboarding" ? "Setup" : r === "guide" ? "Guide" : PAGES.find((p) => p.id === r)?.label;
 
   return (
     <div className="flex h-full">

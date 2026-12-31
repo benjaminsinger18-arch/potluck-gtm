@@ -37,6 +37,26 @@ const CUSTOMERS: Row[] = [
 const idOf = (n: string) => `${n.toLowerCase().replace(/&/g, "").replace(/\s+bank\b.*$/, "").replace(/[^a-z]/g, "")}.bank`;
 const RULES = ["Commercial Loan Officer", "Credit Analyst", "SBA Loan Processor", "Loan Documentation Specialist"];
 
+const account = ([name, city, state, assets, deposits, loans, businessPct, roa, cost, staff, offices, late, loanUp, depositUp, who, title, phone]: Row, prospect: boolean, day: string): Account => ({
+  id: idOf(name), name, domain: idOf(name), prospect, updatedAt: `${day}T15:12:00.000Z`, lists: {},
+  fields: {
+    segment: "Community bank", industry: "banking", city, state, country: "US", employees: staff, offices,
+    total_assets_usd: Math.round(assets * 1e6), deposits_usd: Math.round(deposits * 1e6), business_loans_usd: Math.round(loans * businessPct * 1e4), business_loan_share_pct: businessPct,
+    roa_pct: roa, cost_to_income_pct: cost, bad_loans_pct: late, loan_growth_pct: loanUp, deposit_growth_pct: depositUp, bank_facts_date: "2026-09-30",
+    ...(who ? { contact: who, contact_title: title!, email: `${who.split(" ")[0]!.toLowerCase()}.${who.split(" ").at(-1)!.toLowerCase()}@${idOf(name)}` } : {}), ...(who ? { email_for: who } : {}), ...(phone ? { phone, phone_for: who! } : {}),
+  },
+});
+
+/** What Find turns up in the sample, which has no AI to search with. */
+const FINDS: Row[] = [
+  ["Cottonwood Falls Trust Bank", "Emporia", "KS", 846.2, 731.9, 602.4, 26.1, 1.14, 61.8, 126, 10, 0.49, 13.6, 7.1, "Janelle Friesen", "Chief Lending Officer", "(620) 555-0158"],
+  ["Ninnescah River Bank", "Pratt", "KS", 512.6, 446.3, 371.8, 28.4, 1.21, 60.2, 79, 7, 0.36, 15.8, 8.8, "Curtis Unruh", "SVP, Commercial Lending", "(620) 555-0126"],
+  ["Flint Hills Merchants Bank", "Manhattan", "KS", 1287.5, 1094.1, 948.3, 21.9, 1.05, 63.7, 171, 13, 0.58, 10.9, 5.4, "Denise Albers", "Director of Business Banking", "(785) 555-0164"],
+  ["Smoky Bluff State Bank", "Hays", "KS", 388.4, 341.7, 268.9, 19.6, 0.93, 70.4, 63, 6, 0.87, 6.2, 2.9, "Roy Dinkel", "President & CEO", "(785) 555-0193"],
+  ["Chisholm Crossing Bank", "Newton", "KS", 231.9, 204.6, 158.2, 12.7, 0.68, 78.1, 44, 4, 1.12, 2.4, 1.1],
+];
+export const demoFinds = (now = new Date()): Account[] => FINDS.map((r) => account(r, false, localDate(now)));
+
 /** What a rep at this company would have settled on after a week of tuning. */
 const RANKING: [label: string, field: string, op: Rule["op"], value: Rule["value"], points: number][] = [
   ["$250M to $3B in assets", "total_assets_usd", "between", [250e6, 3e9], 20], ["Merged in the last 2 years", "months_since_merger", "lte", 24, 25], ["Loans grew 10% or more", "loan_growth_pct", "gte", 10, 15],
@@ -46,15 +66,7 @@ const RANKING: [label: string, field: string, op: Rule["op"], value: Rule["value
 
 export function demoWorkspace(now = new Date()): Workspace {
   const today = localDate(now), ago = (n: number) => addDays(today, -n), month = (n: number) => ago(n).slice(0, 10);
-  const make = ([name, city, state, assets, deposits, loans, businessPct, roa, cost, staff, offices, late, loanUp, depositUp, who, title, phone]: Row, prospect: boolean): Account => ({
-    id: idOf(name), name, domain: idOf(name), prospect, updatedAt: `${ago(1)}T15:12:00.000Z`, lists: {},
-    fields: {
-      segment: "Community bank", industry: "banking", city, state, country: "US", employees: staff, offices,
-      total_assets_usd: Math.round(assets * 1e6), deposits_usd: Math.round(deposits * 1e6), business_loans_usd: Math.round(loans * businessPct * 1e4), business_loan_share_pct: businessPct,
-      roa_pct: roa, cost_to_income_pct: cost, bad_loans_pct: late, loan_growth_pct: loanUp, deposit_growth_pct: depositUp, bank_facts_date: "2026-09-30",
-      ...(who ? { contact: who, contact_title: title!, email: `${who.split(" ")[0]!.toLowerCase()}.${who.split(" ").at(-1)!.toLowerCase()}@${idOf(name)}` } : {}), ...(who ? { email_for: who } : {}), ...(phone ? { phone, phone_for: who! } : {}),
-    },
-  });
+  const make = (r: Row, prospect: boolean) => account(r, prospect, ago(1));
   const all = [...PROSPECTS.map((r) => make(r, true)), ...CUSTOMERS.map((r) => make(r, false))], by = (n: string) => all.find((a) => a.name.startsWith(n))!;
   const add = (n: string, fields: Account["fields"], lists: Record<string, string[]> = {}) => { const a = by(n); Object.assign(a.fields, fields); a.lists = { ...a.lists, ...lists }; };
   add("Penobscot", { months_since_merger: 7, acquired: "Moosehorn Savings Bank", founded: 1889, core_provider: "Jack Henry", about: "Mutual holding company serving central and northern Maine." }, { tech: ["Microsoft 365", "DocuSign"] });

@@ -22,6 +22,7 @@ export function cspFor(extra: string[] = []): string {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     `connect-src 'self' ${[...CONNECT_HOSTS, ...extra].join(" ")}`,
+    "frame-src 'self'", // the Guide runs the sample in a window
     "manifest-src 'self'",
     "worker-src 'self' blob:",
     "object-src 'none'",

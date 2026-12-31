@@ -224,3 +224,10 @@ button:disabled { cursor: not-allowed; }
 [data-tour="makers"] .page-tabs [data-nav="makers"], [data-tour="makers"] [data-screen="makers"] [data-tab="titles"], [data-tour="makers"] [data-titles] { outline: 2px solid var(--rind); outline-offset: -2px; }
 
 /* Carts on the Prospects screen roll a little when you point at them. */
+
+/* The mouse in the Guide's demo, and the ring when it presses. */
+.demo-mouse { transition-property: transform; transition-timing-function: cubic-bezier(.45, .05, .2, 1); filter: drop-shadow(0 2px 3px rgb(0 0 0 / .35)); }
+.demo-mouse::before { content: ""; position: absolute; left: -17px; top: -17px; width: 42px; height: 42px; border-radius: 50%; border: 3px solid #f0c050; opacity: 0; transform: scale(.4); }
+.demo-mouse[data-down]::before { opacity: 1; transform: scale(1); transition: transform .22s ease-out, opacity .1s; }
+.demo-mouse svg { transition: transform .12s; transform-origin: 3px 3px; }
+.demo-mouse[data-down] svg { transform: scale(.85); }
