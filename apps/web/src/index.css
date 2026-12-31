@@ -99,7 +99,7 @@
 
 /* The painting behind a page title: on the right, melting into the band on the left, where the words are. */
 .art { position: absolute; z-index: -1; inset-block: 0; left: 50%; width: calc(var(--mw) + 1.5rem); transform: translateX(-50%); overflow: hidden; pointer-events: none; }
-.art img { position: absolute; inset-block: 0; right: 0; width: min(100%, 58rem); height: 100%; object-fit: cover; mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / .5) 38%, #000 70%); animation: lamp-on .8s ease-out both; }
+.art img { position: absolute; inset-block: 0; right: 0; width: min(100%, 58rem); height: 100%; object-fit: cover; mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / .5) 38%, #000 70%); }
 .art-wide img { width: 100%; mask-image: none; filter: brightness(1.05) saturate(.85); }
 .art-wide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 82%, transparent), color-mix(in srgb, var(--ink) 45%, transparent) 42%, transparent 68%); }
 @media (max-width: 47.99rem) { .art:not(.art-wide) img { right: 0; mask-image: linear-gradient(90deg, rgb(0 0 0 / .12), rgb(0 0 0 / .75)); } .art-wide::after { background: color-mix(in srgb, var(--ink) 62%, transparent); } }
@@ -112,6 +112,8 @@
 .tabs-wrap:has(.page-tabs) + * .bleed:first-child::before, .tabs-wrap:has(.page-tabs) + * .bleed:first-child > .art { top: -3rem; }
 
 
+/* The sign-in card lies on the painting, so nothing on the page is empty. */
+.gate-card { background: color-mix(in srgb, var(--ink) 94%, transparent); border: 1px solid rgb(255 255 255 / .1); box-shadow: 0 24px 60px -20px rgb(10 14 24 / .7); }
 /* Sign-in: the whole painting, sized so the gold on the horizon can be lit wherever it lands. */
 .scene { container-type: size; overflow: hidden; }
 .scene-box { --w: max(100cqw, 100cqh * 1.6284); position: absolute; width: var(--w); aspect-ratio: 1.6284; left: calc((100cqw - var(--w)) * .4); top: calc((100cqh - var(--w) / 1.6284) * .3); }

@@ -77,21 +77,21 @@ export function Gate({ mode, onOpen, onLook, onNuked, onExists }: { mode: "new" 
   };
 
   return (
-    <div className="band min-h-full lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(26rem,34%)]">
-      <div className="scene relative h-[58svh] min-h-96 lg:h-auto lg:min-h-full">
+    <div className="band relative min-h-full lg:grid lg:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="scene absolute inset-x-0 top-0 h-[52svh] min-h-96 lg:h-full">
         <div className="scene-box" aria-hidden>
           <picture><source media="(max-width: 40rem)" srcSet={seekerSmall} /><img src={seeker} alt="" fetchPriority="high" /></picture>
           <span className="gleam" />
         </div>
-        <h1 className="relative px-6 pt-10 text-center font-brand text-[2.6rem] leading-[0.95] font-extrabold tracking-[-0.035em] text-white sm:text-6xl lg:px-14 lg:pt-20 xl:text-7xl">Find your<br />pot of gold.</h1>
       </div>
-      <div className="flex flex-col justify-center px-6 py-12 lg:px-12 lg:py-14">
-        <div className="mx-auto w-full max-w-sm text-center">
-          <p className="font-display text-3xl font-bold tracking-tight text-balance text-zinc-100">Prospecting that pans out.</p>
-          <div className="mt-7 flex flex-col items-center gap-3"><ShimmerButton size="lg" type="button" variant={isNew ? "melon" : "ghost"} disabled={looking} onClick={() => { setLooking(true); void Promise.resolve(onLook()).finally(() => setLooking(false)); }}>{looking ? "Opening…" : "See the sample"}</ShimmerButton></div>
+      <h1 className="relative h-[calc(max(52svh,24rem)-3.5rem)] px-6 pt-10 text-center font-brand text-[2.6rem] leading-[0.95] font-extrabold tracking-[-0.035em] text-white sm:text-6xl lg:h-auto lg:pt-[9vh] lg:pl-14 lg:pr-0 xl:text-7xl 2xl:text-8xl">Find your<br />pot of gold.</h1>
+      <div className="relative flex flex-col justify-center px-4 pb-8 lg:py-8 lg:pr-[max(2rem,5vw)] lg:pl-8">
+        <div className="gate-card mx-auto w-full max-w-md rounded-2xl p-7 text-center lg:w-[25rem] lg:p-8">
+          <p className="font-display text-2xl font-bold tracking-tight whitespace-nowrap text-zinc-100">Prospecting that pans out.</p>
+          <div className="mt-5 flex flex-col items-center gap-3"><ShimmerButton size="lg" type="button" variant={isNew ? "melon" : "ghost"} disabled={looking} onClick={() => { setLooking(true); void Promise.resolve(onLook()).finally(() => setLooking(false)); }}>{looking ? "Opening…" : "See the sample"}</ShimmerButton></div>
           <motion.div key={shake} animate={shake ? { x: [0, -8, 8, -5, 5, 0] } : {}} transition={{ duration: 0.35 }}
-            className="relative mt-12 border-t border-line pt-10">
-            <h2 className="font-display text-2xl font-bold">{isNew ? "Set a password" : "Welcome back"}</h2>
+            className="relative mt-7 border-t border-line pt-6">
+            <h2 className="font-display text-xl font-bold">{isNew ? "Set a password" : "Welcome back"}</h2>
             {isNew && !CAN_RESET && <p className="mt-1 text-sm text-mute">No reset. Write it down.</p>}
             <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="mt-5 space-y-3" noValidate>
               <div className="relative">
@@ -119,7 +119,7 @@ export function Gate({ mode, onOpen, onLook, onNuked, onExists }: { mode: "new" 
               <button type="button" onClick={() => (hint ? setResetOpen(true) : setNukeOpen(true))} className="tap mx-auto mt-4 block text-xs text-mute hover:text-flesh">Forgot it?</button>
             )}
           </motion.div>
-          <ul className="mt-12 flex flex-wrap justify-center gap-x-5 gap-y-2.5 text-sm text-mute" aria-label="About">
+          <ul className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-mute" aria-label="About">
             {FACTS.map((f) => (
               <li key={f.text} className="inline-flex items-center gap-1.5"><f.icon size={15} className="text-rind" /> {f.text}</li>
             ))}
