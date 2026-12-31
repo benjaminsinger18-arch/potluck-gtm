@@ -25,10 +25,9 @@ export function ContactRunner() {
   const now = useRef({ ws, todo, on }); now.current = { ws, todo, on };
   const stop = useRef<AbortController | null>(null), stopped = useRef(false), tried = useRef(new Set<string>());
 
-  const run = async (asked: boolean, first?: string) => {
+  const run = async (asked: boolean) => {
     if (stop.current || demo) return;
-    const s = now.current, all = asked ? s.todo : s.todo.filter((a) => !tried.current.has(a.id)).slice(0, Math.max(0, AUTO - tried.current.size));
-    const left = first ? [...all.filter((a) => a.id === first), ...all.filter((a) => a.id !== first)] : all;
+    const s = now.current, left = asked ? s.todo : s.todo.filter((a) => !tried.current.has(a.id)).slice(0, Math.max(0, AUTO - tried.current.size));
     if (!left.length) return;
     const ctl = stop.current = new AbortController(); if (asked) stopped.current = false;
     if (asked && !s.on) { update((w) => ({ ...w, sources: [...new Set([...w.sources, ...CONTACT_SOURCES])] })); note("Contact lookup turned on", "decision"); }
@@ -49,7 +48,7 @@ export function ContactRunner() {
     stop.current = null; setRun(null);
     if (asked && !(ctl.signal.aborted && !stopped.current)) toast(failed ? `Stopped: ${failed}` : ctl.signal.aborted ? "Stopped. It keeps what it found." : `Someone to reach at ${found} of ${left.length}`, failed ? "info" : "ok");
   };
-  useEffect(() => { hostRun((first) => void run(true, first), () => { stopped.current = true; stop.current?.abort(); }); });
+  useEffect(() => { hostRun(() => void run(true), () => { stopped.current = true; stop.current?.abort(); }); });
   useEffect(() => () => { stop.current?.abort(); hostRun(null, null); setRun(null); }, []);
   const fresh = todo.filter((a) => !tried.current.has(a.id)).length;
   useEffect(() => { if (on && !demo && fresh && !at && !stopped.current) void run(false); }, [on, demo, fresh, at]); // eslint-disable-line react-hooks/exhaustive-deps

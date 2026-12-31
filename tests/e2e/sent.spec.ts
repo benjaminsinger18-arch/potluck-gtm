@@ -69,7 +69,7 @@ test("mark sent, follow-up comes due, reply ends it, and it all survives a lock"
   await page.getByLabel("Contacted").selectOption("waiting");
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(rows).toHaveCount(2);
-  await page.getByRole("row", { name: /Lakeside Bank/ }).click({ position: { x: 150, y: 20 } });
+  await page.getByRole("row", { name: /Lakeside Bank/ }).click();
   await expect(page.getByRole("dialog").getByText("Emailed Dec 26, replied Dec 29")).toBeVisible();
 
   // Both marks can be taken back.

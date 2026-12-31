@@ -119,7 +119,7 @@ test("Add button count matches what will actually be added (duplicates)", async 
 test("duplicates merge: same domain written differently, same name without domain", async ({ page, baseURL }) => {
   const g = await setup(page, baseURL);
   await importText(page, fx("duplicates.csv"));
-  await expect(page.getByRole("status")).toContainText("2 added, 3 merged");
+  await expect(page.getByRole("status").filter({ hasText: "added" })).toContainText("2 added, 3 merged");
   await expect(rows(page)).toHaveCount(2);
   await rows(page).filter({ hasText: "kite.example" }).click();
   expect((await fieldsOf(page, "Kite Co")).employees).toBe("100"); // first non-empty value wins

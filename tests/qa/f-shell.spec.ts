@@ -12,14 +12,14 @@ const SHOT = "qa-out/f";
 const ROUTES = ["dashboard", "market", "find", "prospects", "accounts", "drafts", "scoring", "lookalike", "signals", "makers", "playbook", "settings"] as const;
 /** The five menu items, and which one each screen lives under. */
 const HUBS = ["dashboard", "find", "prospects", "drafts", "settings"] as const;
-const HUB: Record<string, string> = { market: "find", lookalike: "find", accounts: "prospects", signals: "prospects", scoring: "settings", playbook: "settings" };
+const HUB: Record<string, string> = { market: "find", lookalike: "find", accounts: "prospects", signals: "prospects", makers: "prospects", scoring: "settings", playbook: "settings" };
 /** The way a person gets there: the menu, then the tab on top. */
 async function open(page: Page, r: string) {
   const tab = page.locator(`main [data-nav="${r}"]`);
   await page.locator(`[data-nav="${HUB[r] ?? r}"]`).first().click();
   if (HUB[r]) await tab.click();
 }
-const TITLES: Record<string, string> = { dashboard: "Dashboard", market: "Market", find: "Find", prospects: "Prospects", accounts: "Companies", drafts: "Drafts", scoring: "Ranking", lookalike: "Similar", signals: "Changes", playbook: "Playbook", settings: "Settings" };
+const TITLES: Record<string, string> = { dashboard: "Dashboard", market: "Market", find: "Find", prospects: "Prospects", accounts: "Companies", drafts: "Drafts", scoring: "Ranking", lookalike: "Similar", signals: "Changes", makers: "Decision makers", playbook: "Playbook", settings: "Settings" };
 
 const PROVIDERS = [
   { label: "OpenAI", host: "api.openai.com" },

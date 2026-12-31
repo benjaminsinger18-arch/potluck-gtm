@@ -74,7 +74,6 @@ test("One press fills the whole list, says whose each number is, and says so whe
   await page.getByRole("main").getByRole("button", { name: /^Add/ }).first().click();
   await page.getByLabel("CSV text").fill("company,domain,city,state\nOne Works,one.example,Salina,KS\nTwo Works,two.example,Salina,KS\nThree Works,three.example,Salina,KS");
   await page.getByRole("button", { name: "Add 3", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Find contact", exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Find contacts", exact: true }).click();
   const row = (n: string) => page.getByRole("row", { name: new RegExp(n) });
   await expect(row("One Works").getByRole("link", { name: /555-0102/ })).toContainText("Direct");

@@ -1,6 +1,6 @@
 import { ExternalLink, Mail, Phone, UserRound } from "lucide-react";
 import type { Account } from "@potluck/core";
-import { startRun, useRun } from "@/lib/contact-run";
+import { useRun } from "@/lib/contact-run";
 import { wasChecked } from "@/lib/contacts";
 import { openReach } from "@/lib/motion-out";
 import { emailWays, phoneWay, type Way } from "@/lib/reach";
@@ -8,10 +8,9 @@ import { LinkedInLink } from "./LinkedInLink";
 
 const text = (v: unknown) => String(v ?? "").trim();
 
-/** Nobody known yet: it is looking, or one press makes it look. */
-function Find({ id }: { id: string }) {
-  return useRun() ? <span className="text-xs text-mute">Looking</span>
-    : <button type="button" onClick={(e) => { e.stopPropagation(); startRun(id); }} className="tap text-xs font-semibold text-rind hover:underline">Find contact</button>;
+/** Nobody known yet. A click here opens the company, like the rest of the row; the button above the list looks everyone up. */
+function Missing() {
+  return <span className="text-xs text-mute">{useRun() ? "Looking" : <><span aria-hidden>–</span><span className="sr-only">No contact yet</span></>}</span>;
 }
 
 /** Who to reach at a company, in a list: the person, then each number and address with whose it is. */
@@ -25,7 +24,7 @@ export function ContactCell({ a }: { a: Account }) {
         : <span className="min-w-0"><span className="block truncate text-zinc-200 group-hover:text-rind group-hover:underline">{w.text}</span><span className="block truncate text-mute">{whose}</span></span>}
     </a>
   );
-  if (!who && !phone.known && !email) return wasChecked(a) ? <span className="text-xs text-mute">No contact found</span> : <Find id={a.id} />;
+  if (!who && !phone.known && !email) return wasChecked(a) ? <span className="text-xs text-mute">No contact found</span> : <Missing />;
   return (
     <div className="min-w-0">
       {who && <div className="flex min-w-0 items-start gap-1.5"><UserRound size={13} className="mt-1 shrink-0 text-mute" aria-hidden /><div className="min-w-0"><div className="flex min-w-0 items-baseline gap-1.5"><span className="truncate font-medium text-zinc-100" title={who}>{who}</span><LinkedInLink a={a} label={`${who} on LinkedIn`} className="shrink-0 text-xs text-mute hover:text-rind hover:underline">LinkedIn</LinkedInLink></div>{title && <div className="truncate text-xs text-mute" title={title}>{title}</div>}</div></div>}

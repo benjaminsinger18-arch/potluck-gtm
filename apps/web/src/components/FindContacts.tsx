@@ -13,7 +13,7 @@ export function FindContacts() {
       <UserSearch size={18} className="shrink-0 text-rind" aria-hidden />
       {at ? <p className="min-w-0 flex-1 text-sm font-medium tabular-nums">Finding contacts, {at.done} of {at.of}</p>
         : <p className="min-w-0 flex-1 basis-56 text-sm"><b className="font-semibold">{todo === 1 ? "1 company is" : `${todo.toLocaleString()} companies are`} missing a contact.</b> <span className="text-mute">Reads their website, then public registers, Wikidata and the map. They see the company's name, town or web address, never your list.</span></p>}
-      {at ? <ShimmerButton size="sm" variant="ghost" onClick={stopRun}>Stop</ShimmerButton> : <ShimmerButton size="sm" variant="rind" onClick={() => startRun()}>Find contacts</ShimmerButton>}
+      {at ? <ShimmerButton size="sm" variant="ghost" onClick={stopRun}>Stop</ShimmerButton> : <ShimmerButton size="sm" variant="rind" onClick={startRun}>Find contacts</ShimmerButton>}
     </div>
   );
 }

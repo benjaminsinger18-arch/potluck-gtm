@@ -481,7 +481,7 @@ The **Act now** tab lists new triggers on group A and B accounts that don't have
 - **People:** one row per company, with the name, job title, phone, email and LinkedIn link of who decides there. Type in any box and it saves by itself. A number or address you type is marked as that person's own, and lookups leave the contacts you typed alone.
 - **Who to look for:** who Potluck looks for at each company. The founder decides in a small company; in a big one it is the head of a team, and which team depends on the industry. Potluck fills in a sensible title for 15 kinds of company in three sizes. Type over any of them, or press **Fill in with AI** to fit them to what you sell.
 
-Companies with nobody yet show **Find contact**. Press it once and Potluck looks up that company, then the rest, and from then on new companies are looked up by themselves while Potluck is open, up to 500 each time you open it. It keeps going when you change pages. **Stop** ends it.
+When companies have nobody yet, **Find contacts** shows above the list. Press it once and Potluck looks them all up, best group first, and from then on new companies are looked up by themselves while Potluck is open, up to 500 each time you open it. It keeps going when you change pages. **Stop** ends it.
 
 ## Drafts
 
